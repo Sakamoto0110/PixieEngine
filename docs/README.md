@@ -65,6 +65,7 @@ Headers own the public API; the reference explains its contract.
 | World replacement and stable entity IDs | [Entity identity and lifetime](modules/runtime/REFERENCE.md#entity-identity-and-lifetime) |
 | Reflection and Inspector descriptors | [Reflection](modules/runtime/REFERENCE.md#reflection) |
 | Collision layers, colliders, bodies and motors | [Authored scene movement](modules/runtime/REFERENCE.md#authored-scene-movement) |
+| Independent Scene destinations | [Runtime destination contract](modules/runtime/REFERENCE.md#independent-destinations) |
 | v1, v2 and v3 admission | [Scene families](modules/runtime/REFERENCE.md#scene-families) |
 | Window/context ownership and player teardown | [Host and player](architecture.md#host-and-player) |
 

@@ -742,6 +742,47 @@ makes a new project in a folder that is empty or does not exist yet: the project
 folder's name, and gets its project file and a start scene whose one entity, `shape`, is a circle
 at the origin.
 
+### Independent destinations
+
+A version 2 project catalog opts into independent destinations. Its ordered
+`independentScenes` array contains objects with exactly `id`, `name`, and `path`.
+IDs are unique nonzero unsigned 64-bit values, written as 16 lowercase hexadecimal
+digits. Names are UTF-8 display labels and can repeat. World has ID 0 and still uses
+`startScene`. Each registered path addresses its own project-relative `.scene`
+file. IDs, names and paths are catalog data. Renaming a destination keeps its ID
+and file. Existing scene payloads retain their v1, v2 or v3 semantics. A legacy
+v2 scope and an authored entity Scene ID each belong to their own domains.
+
+Explicit destination creation publishes the catalog and a new empty v2 scene
+payload. Legacy project creation and legacy scope editing keep their existing
+formats. In Edit, selecting another destination loads its saved payload after
+the host handles pending edits. A failed load keeps the live storage and revision.
+Save, snapshots and explicit scene-format conversion address the selected Edit
+payload.
+
+Play enters the saved World. Stop restores the retained Edit storage, its unsaved
+data and native camera context. Each successful replacement changes the World
+revision. Hosts rebind views, gestures and selection using both the destination
+and the authored entity ID. Save during independent Play is refused.
+
+Game code includes [ProjectDestination.hpp](../../../runtime/include/pixie/runtime/ProjectDestination.hpp).
+`ActiveDestination(world)` identifies the World in a callback or candidate Build.
+`RequestDestination(world, id)` queues one request during a live simulation step
+or its `BeforeStep`. A second request while it is pending returns Busy. A request
+for the current destination returns AlreadyActive when the slot is free. Other
+Worlds, candidate Build and calls outside the step return Unavailable. Once
+the entire step returns, the session loads and builds the destination and commits
+it on success. A refusal leaves the old World and its completed step intact.
+`LatestDestinationTransition(world)` exposes the result and a borrowed diagnostic.
+Reentering a destination reloads its saved data with fresh physics, clock and
+triggers. The host clears held game controls after successful publication.
+
+Independent destinations use a fresh Project factory with the cooperative
+candidate lifecycle described below. Code may explicitly share progress values
+through its factory or an owned module value. Keep registry pointers, entity
+handles and simulation resources bound to their World. Build and teardown avoid
+side effects on the live destination or shared progress.
+
 ### Edit and play
 
 `OpenProject(folder)`, before or after `Start`, opens a project folder in a session; it fails, with
@@ -755,11 +796,11 @@ A session with a project has two modes (`SessionMode`):
 - `Edit`, where it starts: `Advance`, `StepOnce`, and `Update` run no step and the project's
   `BeforeStep` is not called; `Advance` pans and zooms the camera (`PanAndZoom`: middle button and
   wheel). Edits change the World, which stays the only copy of the state.
-- `Play`: `Play()` writes the scene's entities to memory and builds the World again from them,
+- Legacy `Play`: `Play()` writes the scene's entities to memory and builds the World again from them,
   unpaused; `StopPlaying()` builds it again from that copy and returns to `Edit`, so nothing done in
   play stays. The camera is kept across both.
 
-`Reset` builds the World again from the scene's entities as they are now. `Save()` writes the
+For a legacy project, `Reset` builds the World from the scene's current entities. `Save()` writes the
 scene's entities to the start scene's file through the shared private save guard; in `Play`, it writes the ones
 `Play` kept. `MarkChanged()` notes an edit, and is ignored outside `Edit`; `HasUnsavedChanges()`
 reports it until the next save. `ProjectName()` is the project file's name, or the `Project`'s
