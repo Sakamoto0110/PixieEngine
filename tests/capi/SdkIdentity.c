@@ -40,7 +40,7 @@ static void Queries(void) {
     CHECK(pixie_sdk_identity(identity, length + 1) == length);
     CHECK(identity[length] == '\0' && (int32_t)strlen(identity) == length);
     CHECK(strcmp(identity, PIXIE_SDK_RUNTIME_IDENTITY_JSON) == 0);
-    CHECK(pixie_api_version() == 28);
+    CHECK(pixie_api_version() == PIXIE_CAPI_VERSION);
     CHECK(pixie_capabilities() == PIXIE_SDK_EXPECTED_CAPABILITIES);
     CHECK(pixie_sdk_identity(&sentinel, 0) == length && sentinel == 'Q');
     memset(guarded, 'Q', (size_t)length + 3);

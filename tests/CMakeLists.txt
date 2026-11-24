@@ -110,6 +110,14 @@ target_compile_definitions(runtime-tests PRIVATE
 pixie_target_defaults(runtime-tests)
 add_test(NAME runtime-tests COMMAND runtime-tests)
 
+add_executable(independent-destinations-tests TestMain.cpp runtime/IndependentDestinations.cpp)
+target_include_directories(independent-destinations-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(independent-destinations-tests PRIVATE Pixie::Shared)
+pixie_target_defaults(independent-destinations-tests)
+set_target_properties(independent-destinations-tests PROPERTIES FOLDER tests)
+add_test(NAME independent-destinations COMMAND independent-destinations-tests)
+set_tests_properties(independent-destinations PROPERTIES TIMEOUT 90)
+
 # Explicit experimental scope-gravity qualification; does not enable a runtime feature.
 add_executable(local-gravity-runtime-probe qualification/local-gravity/runtime.cpp)
 target_link_libraries(local-gravity-runtime-probe PRIVATE Pixie::Runtime)
