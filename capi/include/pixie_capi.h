@@ -33,7 +33,7 @@ extern "C" {
 #endif
 
 /// C ABI revision. Compare it independently of the native SDK tuple and optional module contracts.
-#define PIXIE_CAPI_VERSION 28
+#define PIXIE_CAPI_VERSION 29
 
 /// Schema for the typed SDK compatibility tuple. Candidate authoring has a separate opt-in.
 #define PIXIE_SDK_IDENTITY_SCHEMA 1
@@ -359,10 +359,33 @@ PIXIE_API PixieResult pixie_project_revision(PixieSession* session, PixieSceneEd
 PIXIE_API PixieResult pixie_project_edit_status(PixieSession* session, uint64_t* revision);
 PIXIE_API PixieResult pixie_project_edit_scene(PixieSession* session, const PixieSceneEditToken* expected,
     const char* snapshot, PixieSceneEditReceipt* receipt);
+/* Playable destinations, separate from the v2 scope catalog and entity Scene IDs.
+ * World is ID 0 and catalog index 0. The owner thread calls these between frames.
+ * Text lengths are UTF-8 bytes excluding NUL. A null buffer and capacity 0 measure.
+ * Create and rename persist catalog edits without changing the active authoring World.
+ * Select requires Edit and refuses dirty authorship before replacing source storage. */
+typedef enum PixieDestinationTransitionStatus {
+    PIXIE_DESTINATION_TRANSITION_NONE = 0,
+    PIXIE_DESTINATION_TRANSITION_PENDING = 1,
+    PIXIE_DESTINATION_TRANSITION_COMPLETED = 2,
+    PIXIE_DESTINATION_TRANSITION_REFUSED = 3
+} PixieDestinationTransitionStatus;
+
+PIXIE_API PixieResult pixie_project_destination_count(PixieSession* session, int32_t* count);
+PIXIE_API PixieResult pixie_project_destination_at(PixieSession* session, int32_t index,
+    uint64_t* id, char* name, int32_t capacity, int32_t* length);
+PIXIE_API PixieResult pixie_project_destination_active(PixieSession* session, uint64_t* id);
+PIXIE_API PixieResult pixie_project_destination_create(PixieSession* session, const char* name, uint64_t* id);
+PIXIE_API PixieResult pixie_project_destination_rename(PixieSession* session, uint64_t id, const char* name);
+PIXIE_API PixieResult pixie_project_destination_select(PixieSession* session, uint64_t id);
+/* Query outcome separately from the result of this query. Refused retains the old revision. */
+PIXIE_API PixieResult pixie_project_destination_transition(PixieSession* session, int32_t* status,
+    uint64_t* requested_id, char* diagnostic, int32_t capacity, int32_t* length);
+
 /* Read-only format/membership. Scope 0 means directly in World; invalid entities fail. */
 PIXIE_API PixieResult pixie_project_scene_version(PixieSession* session, int32_t* version);
 PIXIE_API PixieResult pixie_entity_scene_scope(PixieSession* session, uint32_t entity, uint64_t* scope);
-/* Explicitly saves current authorship and converts the start scene with a .v1-backup.
+/* Explicitly saves current authorship and converts the active Edit payload with a .v1-backup.
  * Same admission/token contract as candidate editing; no World replacement or format undo. */
 PIXIE_API PixieResult pixie_project_convert_scene_v2(PixieSession* session, const PixieSceneEditToken* expected);
 
@@ -397,8 +420,9 @@ PIXIE_API PixieResult pixie_scene_scope_at(PixieSession* session, int32_t index,
     char* name, int32_t capacity, int32_t* length);
 
 /* Modes. A session without a project always plays. In edit mode, advance and step run no step;
- * the middle button and the wheel move the camera. Play keeps the scene's entities and builds the
- * World again from them, playing and unpaused; stop builds it again from what play kept, in edit
+ * the middle button and the wheel move the camera. Legacy Play rebuilds the current authorship.
+ * With independent destinations, Play starts in saved World and Stop restores the retained Edit
+ * destination. Play is unpaused and both mode changes replace World storage. Return to edit
  * mode, so nothing done in play stays. Both need a project. */
 PIXIE_API int32_t pixie_session_mode(PixieSession* session);
 PIXIE_API PixieResult pixie_session_play(PixieSession* session);

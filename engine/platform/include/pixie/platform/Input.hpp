@@ -132,6 +132,9 @@ public:
     // pending presses/movement/scroll, and keep the current cursor position.
     PIXIE_PLATFORM_API void ReleaseAll();
 
+    // A new simulation receives no controls held by retired storage. Keeps the pointer position.
+    PIXIE_PLATFORM_API void ResetControls();
+
     PIXIE_PLATFORM_API bool IsDown(Key key) const;
     // Pressed at least once since the previous update, even if released again.
     PIXIE_PLATFORM_API bool WasPressed(Key key) const;

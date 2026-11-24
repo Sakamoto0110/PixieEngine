@@ -55,6 +55,10 @@ static_assert(static_cast<int>(pixie::FieldKind::Text) == PIXIE_FIELD_TEXT);
 static_assert(static_cast<int>(pixie::FieldKind::PointList) == PIXIE_FIELD_POINT_LIST);
 static_assert(static_cast<int>(pixie::FieldKind::RecordList) == PIXIE_FIELD_RECORD_LIST);
 static_assert(static_cast<int>(pixie::SessionMode::Edit) == PIXIE_MODE_EDIT);
+static_assert(static_cast<int>(pixie::DestinationTransitionStatus::None) == PIXIE_DESTINATION_TRANSITION_NONE);
+static_assert(static_cast<int>(pixie::DestinationTransitionStatus::Pending) == PIXIE_DESTINATION_TRANSITION_PENDING);
+static_assert(static_cast<int>(pixie::DestinationTransitionStatus::Completed) == PIXIE_DESTINATION_TRANSITION_COMPLETED);
+static_assert(static_cast<int>(pixie::DestinationTransitionStatus::Refused) == PIXIE_DESTINATION_TRANSITION_REFUSED);
 static_assert(static_cast<int>(pixie::EnvironmentSelectionKind2D::LegacyWorld) == PIXIE_ENVIRONMENT_LEGACY_WORLD);
 static_assert(static_cast<int>(pixie::EnvironmentSelectionKind2D::Scene) == PIXIE_ENVIRONMENT_SCENE);
 static_assert(static_cast<int>(pixie::EnvironmentResolutionKind2D::LegacyWorld) == PIXIE_ENVIRONMENT_RESOLVED_WORLD);
@@ -199,13 +203,16 @@ PixieResult Open(int32_t width, int32_t height, uint64_t seed, const char* folde
     settings.seed = seed;
     std::unique_ptr<pixie::Project> project;
     pixie::ProjectSession::ProjectFactory candidateFactory;
+    pixie::ProjectSession::ProjectFactory destinationFactory;
     bool candidateAuthoring = false;
 #ifdef PIXIE_CAPI_FACTORY
     project = pixie::CreateProject();
+    destinationFactory = pixie::CreateProject;
 #endif
 #ifdef PIXIE_DEVELOPMENT
     if (moduleLease) {
         project.reset(moduleLease->create());
+        destinationFactory = {};
         if (!project) return Fail(PIXIE_ERROR_INTERNAL, "game module factory returned no project");
         if (moduleLease->candidateContract == 1) {
             candidateFactory = [moduleLease] { return std::unique_ptr<pixie::Project>(moduleLease->create()); };
@@ -215,11 +222,13 @@ PixieResult Open(int32_t width, int32_t height, uint64_t seed, const char* folde
 #endif
     if (!project) {
         project = std::make_unique<pixie::SceneProject>();
+        destinationFactory = [] { return std::make_unique<pixie::SceneProject>(); };
 #ifndef PIXIE_CAPI_FACTORY
         candidateAuthoring = true;
 #endif
     }
-    auto created = std::make_unique<PixieSession>(std::move(project), settings, candidateAuthoring, std::move(candidateFactory));
+    auto created = std::make_unique<PixieSession>(std::move(project), settings, candidateAuthoring,
+                                                  std::move(candidateFactory), std::move(destinationFactory));
 #ifdef PIXIE_DEVELOPMENT
     created->module = moduleLease;
 #endif
@@ -587,6 +596,98 @@ PixieResult pixie_project_revision(PixieSession* s, PixieSceneEditToken* token) 
     if (s->ownerThread != std::this_thread::get_id()) return Fail(PIXIE_ERROR_ARGUMENT, "project token requires owner thread");
     *token = {s->session.Identity(), s->session.WorldRevision(), s->session.AuthoredRevision()};
     return PIXIE_OK;
+}
+
+namespace {
+
+PixieResult RequireDestinationSession(PixieSession* s, bool edit = false) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (s->ownerThread != std::this_thread::get_id() || !s->session.HasProject() ||
+        (edit && s->session.Mode() != pixie::SessionMode::Edit)) {
+        return Fail(PIXIE_ERROR_ARGUMENT, edit ? "an open project in Edit on its owner thread is required"
+                                              : "an open project on its owner thread is required");
+    }
+    return PIXIE_OK;
+}
+
+} // namespace
+
+PixieResult pixie_project_destination_count(PixieSession* s, int32_t* count) {
+    if (const auto status = RequireDestinationSession(s); status != PIXIE_OK) return status;
+    if (!count) return Fail(PIXIE_ERROR_ARGUMENT, "null destination count output");
+    *count = 1 + static_cast<int32_t>(s->session.OpenedProjectInfo().file.independentScenes.size());
+    return PIXIE_OK;
+}
+
+PixieResult pixie_project_destination_at(PixieSession* s, int32_t index, uint64_t* id,
+                                        char* name, int32_t capacity, int32_t* length) {
+    if (const auto status = RequireDestinationSession(s); status != PIXIE_OK) return status;
+    if (!id || !length || capacity < 0 || (!name && capacity > 0))
+        return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination catalog output");
+    return Guard([&] {
+        const auto& scenes = s->session.OpenedProjectInfo().file.independentScenes;
+        if (index < 0 || static_cast<std::size_t>(index) > scenes.size())
+            return Fail(PIXIE_ERROR_NOT_FOUND, "destination catalog index is out of range");
+        const auto* scene = index == 0 ? nullptr : &scenes[static_cast<std::size_t>(index - 1)];
+        const std::string_view label = scene ? std::string_view(scene->name) : "World";
+        *id = scene ? scene->id : pixie::kWorldDestination;
+        *length = static_cast<int32_t>(label.size());
+        return capacity == 0 ? PIXIE_OK : Copy(label, name, capacity);
+    });
+}
+
+PixieResult pixie_project_destination_active(PixieSession* s, uint64_t* id) {
+    if (const auto status = RequireDestinationSession(s); status != PIXIE_OK) return status;
+    if (!id) return Fail(PIXIE_ERROR_ARGUMENT, "null active destination output");
+    *id = s->session.ActiveDestinationId();
+    return PIXIE_OK;
+}
+
+PixieResult pixie_project_destination_create(PixieSession* s, const char* name, uint64_t* id) {
+    if (const auto status = RequireDestinationSession(s, true); status != PIXIE_OK) return status;
+    if (!name || !id || !s->session.SupportsIndependentDestinations())
+        return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination output, name or project factory");
+    return Guard([&] {
+        if (!pixie::IsProjectDestinationName(name)) return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination name");
+        return s->session.CreateDestination(name, *id) ? PIXIE_OK : Fail(PIXIE_ERROR_IO, s->session.Error());
+    });
+}
+
+PixieResult pixie_project_destination_rename(PixieSession* s, uint64_t id, const char* name) {
+    if (const auto status = RequireDestinationSession(s, true); status != PIXIE_OK) return status;
+    if (!name || id == pixie::kWorldDestination) return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination or name");
+    return Guard([&] {
+        if (!pixie::IsProjectDestinationName(name)) return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination name");
+        if (!s->session.OpenedProjectInfo().file.FindDestination(id))
+            return Fail(PIXIE_ERROR_NOT_FOUND, "unknown independent destination");
+        return s->session.RenameDestination(id, name) ? PIXIE_OK : Fail(PIXIE_ERROR_IO, s->session.Error());
+    });
+}
+
+PixieResult pixie_project_destination_select(PixieSession* s, uint64_t id) {
+    if (const auto status = RequireDestinationSession(s, true); status != PIXIE_OK) return status;
+    return Guard([&] {
+        if (id != pixie::kWorldDestination && !s->session.OpenedProjectInfo().file.FindDestination(id))
+            return Fail(PIXIE_ERROR_NOT_FOUND, "unknown independent destination");
+        if (id != s->session.ActiveDestinationId() && s->session.HasUnsavedChanges())
+            return Fail(PIXIE_ERROR_ARGUMENT, "save the current authoring destination before switching");
+        s->surface.MakeCurrent();
+        return s->session.SelectDestination(id) ? PIXIE_OK : Fail(PIXIE_ERROR_IO, s->session.Error());
+    });
+}
+
+PixieResult pixie_project_destination_transition(PixieSession* s, int32_t* status, uint64_t* requested_id,
+                                                char* diagnostic, int32_t capacity, int32_t* length) {
+    if (const auto admission = RequireDestinationSession(s); admission != PIXIE_OK) return admission;
+    if (!status || !requested_id || !length || capacity < 0 || (!diagnostic && capacity > 0))
+        return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination transition output");
+    return Guard([&] {
+        const auto result = s->session.DestinationOutcome();
+        *status = static_cast<int32_t>(result.status);
+        *requested_id = result.requested;
+        *length = static_cast<int32_t>(result.diagnostic.size());
+        return capacity == 0 ? PIXIE_OK : Copy(result.diagnostic, diagnostic, capacity);
+    });
 }
 
 PixieResult pixie_project_scene_version(PixieSession* s, int32_t* version) {

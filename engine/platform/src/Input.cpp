@@ -138,6 +138,13 @@ void Input::ReleaseAll() {
     cursorAtLastUpdate_ = cursor_;
 }
 
+void Input::ResetControls() {
+    keys_.fill(0);
+    buttons_.fill(0);
+    modifiers_ = InputModifiers::None;
+    EndUpdate();
+}
+
 bool Input::IsDown(Key key) const {
     return (StateOf(keys_, static_cast<int>(key)) & kDown) != 0;
 }

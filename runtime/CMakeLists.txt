@@ -20,6 +20,7 @@ add_library(pixie_runtime OBJECT
     src/PathDrawing.cpp
     src/Parenting2D.cpp
     src/ProjectApp.cpp
+    src/ProjectDestination.cpp
     src/ProjectFile.cpp
     src/ProjectSession.cpp
     src/Random.cpp

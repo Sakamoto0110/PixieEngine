@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <utility>
 
 namespace pixie {
 
@@ -30,7 +31,9 @@ bool ProjectApp::Start(Window& window) {
 
 void ProjectApp::Update(const FrameTime& time, const Input& input) {
     session_.Resize(window_->GetFramebufferSize());
+    const auto revision = session_.WorldRevision();
     session_.Update(time.delta, input);
+    resetInput_ = session_.WorldRevision() != revision;
     if (PlayerExitRequested(session_.GetWorld())) window_->Close();
 
     const double milliseconds = session_.LastStepMilliseconds();
@@ -52,6 +55,10 @@ void ProjectApp::Update(const FrameTime& time, const Input& input) {
 void ProjectApp::Render(const FrameTime& time, const Input&) {
     session_.Resize(window_->GetFramebufferSize());
     session_.Render(time.alpha);
+}
+
+bool ProjectApp::ConsumeInputReset() {
+    return std::exchange(resetInput_, false);
 }
 
 void ProjectApp::Stop() {

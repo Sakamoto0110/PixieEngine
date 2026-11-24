@@ -27,6 +27,8 @@ public:
     // Optional non-owning view for native debug display/control; valid until the next App callback.
     // The collector stays owned by the app/session. Existing apps need not provide one.
     virtual Telemetry* GetTelemetry() { return nullptr; }
+    // Gives a newly published simulation fresh input instead of the previous storage's controls.
+    virtual bool ConsumeInputReset() { return false; }
 };
 
 } // namespace pixie

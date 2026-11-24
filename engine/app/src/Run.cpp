@@ -255,7 +255,8 @@ int Run(App& app, const RunConfig& config) {
                 const TelemetryScope measure(telemetry,updateMetric);
                 app.Update(time, input.game);
             }
-            input.game.EndUpdate();
+            if (app.ConsumeInputReset()) input.game.ResetControls();
+            else input.game.EndUpdate();
             meter.CountUpdate();
         });
 #ifdef PIXIE_DEVELOPMENT

@@ -15,14 +15,16 @@ namespace pixie {
 // project folder open in the session (OpenProject, before Run), it plays the start scene.
 class ProjectApp final : public App {
 public:
-    ProjectApp(std::unique_ptr<Project> project, SessionSettings settings)
-        : session_(std::move(project), settings) {}
+    ProjectApp(std::unique_ptr<Project> project, SessionSettings settings,
+               ProjectSession::ProjectFactory destinationFactory = {})
+        : session_(std::move(project), settings, {}, std::move(destinationFactory)) {}
 
     PIXIE_RUNTIME_API bool Start(Window& window) override;
     PIXIE_RUNTIME_API void Update(const FrameTime& time, const Input& input) override;
     PIXIE_RUNTIME_API void Render(const FrameTime& time, const Input& input) override;
     PIXIE_RUNTIME_API void Stop() override;
     Telemetry* GetTelemetry() override { return session_.GetTelemetry(); }
+    PIXIE_RUNTIME_API bool ConsumeInputReset() override;
 
     ProjectSession& Session() { return session_; }
 
@@ -33,6 +35,7 @@ private:
     double totalMilliseconds_ = 0.0;
     double slowestMilliseconds_ = 0.0;
     int steps_ = 0;
+    bool resetInput_ = false;
 };
 
 } // namespace pixie
