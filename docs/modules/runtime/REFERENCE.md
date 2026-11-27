@@ -774,6 +774,12 @@ Worlds, candidate Build and calls outside the step return Unavailable. Once
 the entire step returns, the session loads and builds the destination and commits
 it on success. A refusal leaves the old World and its completed step intact.
 `LatestDestinationTransition(world)` exposes the result and a borrowed diagnostic.
+The three-argument `RequestDestination(world, id, arrival)` supplies a
+project-owned arrival marker to the successful destination Build. This lets
+stairs and an elevator enter the same World at different authored positions.
+Use `SetDestinationPreloadTargets(world, targets)` in Build to tell the session
+which outgoing destinations to read ahead. An empty list disables preloading
+for that World. Projects that omit the declaration use adjacent catalog entries.
 Reentering a destination reloads its saved data with fresh physics, clock and
 triggers. The host clears held game controls after successful publication.
 
@@ -926,6 +932,18 @@ folder of `PROJECT_DIR`, or else the first folder above the executable that hold
 `ProjectApp`, titled with the project's name. It takes the options every player takes
 (`pixie/app/RunOptions.hpp` in the App boundary: `--ups`, `--fps`, `--vsync`, `--quit-after`,
 `--screenshot`).
+
+### Session audio
+
+`SceneAudio(World&)` borrows the session's `AudioPlayer` during the game update.
+The first preload opens the playback device and decodes a project-relative WAV.
+A load or device failure returns `false`, so the game can continue. Preload clips
+before playback to keep decoding out of interaction and transition paths.
+
+`Play` restarts the specified clip and mixes it with other clips. `Loop` starts
+or adjusts a loop while retaining its playback cursor. `SetVolume` controls all
+voices in the session. Independent destinations share the same cache and device.
+Leaving Play, opening another project or stopping the session releases playback.
 
 ## Drawing
 
@@ -1415,8 +1433,20 @@ sensor pairs are directional. [Lifetimes, reasons and qualification](../../body-
 define the usage limits; motor sensor registration remains pending. The motor
 uses capsule queries for its own motion. Its kinematic proxy participates in body contacts
 and particle queries while remaining outside published contact/sensor begin/end events.
-Motor queries skip proxies. See [character proxies](../../character-body-coupling.md#character-proxies).
+Motor queries skip proxies. `impactVelocityHalfLife` enables a decaying external
+velocity from received contact impulses. The configured push speed caps that
+velocity, and capsule sweeps clip it against colliders. At zero, received
+impulses displace the character during the impact tick only.
+See [character proxies](../../character-body-coupling.md#character-proxies).
 
+
+### Revolute joints
+
+`CollisionWorld2D::AddRevoluteJoint` joins two live bodies at local anchors in
+world units. At least one body is dynamic. The constraint holds the anchors
+together and allows relative rotation. The handle belongs to that physics service.
+Removing either body retires the joint. Game code can recreate the joint after a
+scene rebuild by resolving the new body handles through `SceneBody2D`.
 
 ### Physics phase, contact snapshots and pool diagnostics
 
