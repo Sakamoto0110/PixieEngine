@@ -55,11 +55,13 @@ bool CollectPlane(b2ShapeId shape, const b2PlaneResult* result, void* context) {
 
 struct CollisionWorld2D::Impl {
     struct Shape { b2ShapeId shape{}; ColliderHandle2D handle; std::uint64_t body = 0; bool sensor = false, proxy = false; };
+    struct Joint { b2JointId id; std::uint64_t a, b; };
     struct Body { b2BodyId body{}; std::vector<ColliderHandle2D> shapes; double area = 0; std::uint64_t revision = 1; };
     double units;
     pxVec2 gravity{0, 0};
     b2WorldId world;
     std::map<std::uint64_t, Body> bodies;
+    std::map<std::uint64_t, Joint> joints;
     std::map<std::uint64_t, Shape> shapes;
     Telemetry* telemetry;
     MetricHandle moveTime, rayTime, bodyCount, iterationCount, stepTime, staticCount;
@@ -419,6 +421,42 @@ void CollisionWorld2D::PlaceCharacterProxy(BodyHandle2D proxy, pxPoint center) {
 bool CollisionWorld2D::ContainsBody(BodyHandle2D body) const {
     return body.owner == impl_.get() && impl_->bodies.contains(body.value);
 }
+JointHandle2D CollisionWorld2D::AddRevoluteJoint(BodyHandle2D a, BodyHandle2D b, const RevoluteJoint2D& definition) {
+    auto& physics = *impl_;
+    const auto bodyA = physics.Get(a).body;
+    const auto bodyB = physics.Get(b).body;
+    if (a == b || (b2Body_GetType(bodyA) != b2_dynamicBody && b2Body_GetType(bodyB) != b2_dynamicBody)) {
+        throw std::invalid_argument("revolute joint requires two distinct bodies and at least one dynamic body");
+    }
+
+    auto joint = b2DefaultRevoluteJointDef();
+    joint.base.bodyIdA = bodyA;
+    joint.base.bodyIdB = bodyB;
+    joint.base.localFrameA.p = physics.Position(definition.localAnchorA);
+    joint.base.localFrameB.p = physics.Position(definition.localAnchorB);
+    joint.base.collideConnected = definition.collideConnected;
+
+    const JointHandle2D handle{&physics, Identity()};
+    auto& record = physics.joints.emplace(handle.value, Impl::Joint{{}, a.value, b.value}).first->second;
+    record.id = b2CreateRevoluteJoint(physics.world, &joint);
+    if (!b2Joint_IsValid(record.id)) {
+        physics.joints.erase(handle.value);
+        throw std::runtime_error("could not create revolute joint");
+    }
+    return handle;
+}
+
+bool CollisionWorld2D::ContainsJoint(JointHandle2D joint) const {
+    return joint.owner == impl_.get() && impl_->joints.contains(joint.value);
+}
+
+bool CollisionWorld2D::RemoveJoint(JointHandle2D joint) {
+    if (!ContainsJoint(joint)) return false;
+    b2DestroyJoint(impl_->joints.at(joint.value).id);
+    impl_->joints.erase(joint.value);
+    return true;
+}
+
 bool CollisionWorld2D::RemoveBody(BodyHandle2D body, PhysicsEndReason2D reason) {
     if (!ContainsBody(body)) return false;
     const auto& record = impl_->Get(body);
@@ -431,6 +469,9 @@ bool CollisionWorld2D::RemoveBody(BodyHandle2D body, PhysicsEndReason2D reason) 
         if (shape.sensor) --impl_->sensorCount;
     }
     b2DestroyBody(record.body);
+    std::erase_if(impl_->joints, [&](const auto& item) {
+        return item.second.a == body.value || item.second.b == body.value;
+    });
     for (auto shape : record.shapes) impl_->shapes.erase(shape.value);
     impl_->bodies.erase(body.value);
     impl_->Count();

@@ -88,6 +88,7 @@ struct CharacterMotor2D {
     // which bodies and particle pools stop against it.
     int category = 1;
     int mask = 0x7fffffff;
+    double impactVelocityHalfLife = 0; // Seconds. Retains a decaying velocity after a body impact.
     bool operator==(const CharacterMotor2D&) const = default;
 };
 

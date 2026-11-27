@@ -333,6 +333,26 @@ TEST(CharacterFallingBodyCrushReportsFailureWithoutReversingTheBody) {
     CHECK(actor.State().position == lastValid);
     CHECK(world.BodyMotion(box).velocity.y == 60);
 }
+TEST(CharacterStopsAtNarrowingGapWithoutLosingValidPlacement) {
+    CollisionWorld2D world;
+    world.AddBox({440, 332}, {440, 22});
+    const auto corner = world.AddBox({612.1133, 241.3133}, {32, 23}, -0.30529);
+    CharacterSettings2D settings;
+    settings.maxSpeed = 235;
+    settings.acceleration = settings.maxSpeed / dt;
+    const pxPoint start{572.9829, 286.1600};
+    CharacterController2D actor(start, settings);
+
+    Tick(world, actor, 1);
+    CHECK(!actor.Coupling().unsafePlacement);
+    CHECK(actor.State().grounded);
+    CHECK(std::abs(actor.State().position.x - start.x) < 0.1);
+
+    world.Remove(corner);
+    Tick(world, actor, 1);
+    CHECK(actor.State().position.x > start.x + 3);
+}
+
 TEST(CharacterCoupledPhaseGuardsResetAndSceneSingleStepPublication) {
     CollisionWorld2D collision;
     CharacterController2D controller;
@@ -423,6 +443,31 @@ TEST(CharacterProxyStopsABoxThrownAtTheCharacterAndYieldsBoundedly) {
     CHECK(pressed > 0 && actor.Get<Transform2D>().position.x < -1);
     CHECK(SceneMovementErrors2D(world).empty());
 }
+TEST(CharacterImpactCanRetainBoundedVelocityAfterContactEnds) {
+    World world;
+    auto actor = StandingCharacter(world, 0);
+    auto& motor = actor.Get<CharacterMotor2D>();
+    motor.impactVelocityHalfLife = 0.15;
+    const auto box = SceneBox(world, 200, 1, {-600, 0});
+    InstallSceneMovement2D(world);
+
+    double impulse = 0;
+    for (int step = 0; step < 90 && impulse == 0; ++step) {
+        world.Step(dt, {});
+        impulse = CharacterCoupling2D(world, actor.Id())->receivedImpulse;
+    }
+    CHECK(impulse > 0);
+    const auto impactX = actor.Get<Transform2D>().position.x;
+    box.Get<Collider2D>().enabled = false;
+    for (int step = 0; step < 12; ++step) world.Step(dt, {});
+
+    const auto distance = impactX - actor.Get<Transform2D>().position.x;
+    CHECK(distance > 10 && distance < motor.maxPushSpeed * dt * 12);
+    CHECK(CharacterCoupling2D(world, actor.Id())->receivedImpulse == 0);
+    CHECK(std::abs(CharacterMotion2D(world, actor.Id())->velocity.x) < 0.01);
+    CHECK(SceneMovementErrors2D(world).empty());
+}
+
 TEST(CharacterProxyKeepsPushLimitsForLightAndHeavyBoxes) {
     std::array<double, 2> distances{};
     for (int heavy = 0; heavy < 2; ++heavy) {

@@ -30,6 +30,7 @@ constexpr CharacterSettings2D MotorSettings(const CharacterMotor2D& motor, doubl
     settings.effectiveMass = motor.effectiveMass;
     settings.maxPushForce = motor.maxPushForce;
     settings.maxPushSpeed = motor.maxPushSpeed;
+    settings.impactVelocityHalfLife = motor.impactVelocityHalfLife;
     settings.maxSupportForce = motor.maxSupportForce;
     settings.maxInheritedSpeed = motor.maxInheritedSpeed;
     settings.maxCarryStep = motor.maxCarryStep;
