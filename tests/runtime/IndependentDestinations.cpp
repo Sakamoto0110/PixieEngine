@@ -106,16 +106,18 @@ public:
             World& live = source.GetWorld();
             CHECK(live.IsStepping());
             progress_.triggerOwners.push_back(ActiveDestination(live));
-            CHECK(RequestDestination(live, kA) == DestinationRequest::Queued);
+            CHECK(RequestDestination(live, kA, 37) == DestinationRequest::Queued);
             CHECK(RequestDestination(live, kA) == DestinationRequest::Busy);
             CHECK(RequestDestination(live, kB) == DestinationRequest::Busy);
             CHECK(ActiveDestination(live) == kWorldDestination && source.IsAlive());
             CHECK(LatestDestinationTransition(live).status == DestinationTransitionStatus::Pending);
+            CHECK(LatestDestinationTransition(live).arrival == 37);
             source.Get<Transform2D>().position.x = 10;
         });
         world.AddSystem(SystemPhase::PostUpdate, "route after physics", [this](World& live, const FrameTime&, const Input&) {
             if (ActiveDestination(live) == kWorldDestination && LatestDestinationTransition(live).status == DestinationTransitionStatus::Pending) {
-                progress_.requestsAfterPhysics.push_back(ActiveDestination(live));
+                if (progress_.requestsAfterPhysics.empty())
+                    progress_.requestsAfterPhysics.push_back(ActiveDestination(live));
                 CHECK(Actor(live).IsAlive());
             }
         });
@@ -142,6 +144,16 @@ void CheckActive(ProjectSession& session, DestinationId destination, std::uint64
     CHECK(entity.IsAlive());
     if (entity) CHECK(entity.Get<SceneId>().value == entityId);
     CHECK(CenterChannel(session) == colorChannel);
+}
+
+void CompleteDestinationRequest(ProjectSession& session) {
+    session.StepOnce();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (session.DestinationOutcome().status == DestinationTransitionStatus::Pending
+           && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        session.StepOnce();
+    }
 }
 
 std::string Snapshot(PixieSession* session) {
@@ -188,13 +200,14 @@ TEST(DestinationRequestsPublishOnlyAtTheBoundaryAndRestoreSavedState) {
     auto revision = session.WorldRevision();
     CHECK(RequestDestination(session.GetWorld(), kB) == DestinationRequest::Unavailable);
     session.GetInput().SetKey(static_cast<int>(Key::A), true);
-    session.StepOnce();
+    CompleteDestinationRequest(session);
     CHECK(session.WorldRevision() == ++revision);
     CHECK(progress.triggerOwners == std::vector<DestinationId>{kWorldDestination});
     CHECK(progress.requestsAfterPhysics == std::vector<DestinationId>{kWorldDestination});
     CHECK(!session.GetInput().IsDown(Key::A));
     CHECK(session.GetWorld().Elapsed() == 0 && session.GetWorld().Steps() == 0);
     CHECK(session.DestinationOutcome().status == DestinationTransitionStatus::Completed);
+    CHECK(session.DestinationOutcome().arrival == 37);
     CheckActive(session, kA, kActorA, 2, 1);
     session.StepOnce();
     const auto collisions = ScenePhysicsEvents2D(session.GetWorld());
@@ -210,7 +223,7 @@ TEST(DestinationRequestsPublishOnlyAtTheBoundaryAndRestoreSavedState) {
         const auto builds = progress.builds;
         progress.next = refused;
         progress.requestOnNextStep = true;
-        session.StepOnce();
+        CompleteDestinationRequest(session);
         const auto result = session.DestinationOutcome();
         CHECK(result.status == DestinationTransitionStatus::Refused && result.requested == refused && !result.diagnostic.empty());
         CHECK(session.WorldRevision() == revision && &session.GetWorld() == &world && world.Elapsed() > time);
@@ -224,14 +237,14 @@ TEST(DestinationRequestsPublishOnlyAtTheBoundaryAndRestoreSavedState) {
 
     progress.next = kB;
     progress.requestOnNextStep = true;
-    session.StepOnce();
+    CompleteDestinationRequest(session);
     CHECK(session.WorldRevision() == ++revision && session.GetWorld().Elapsed() == 0);
     CheckActive(session, kB, kActorB, 1, 2);
     CHECK(ScenePhysicsEvents2D(session.GetWorld()).empty());
     CHECK(progress.triggerOwners.size() == 1);
     progress.next = kWorldDestination;
     progress.requestOnNextStep = true;
-    session.StepOnce();
+    CompleteDestinationRequest(session);
     CHECK(session.WorldRevision() == ++revision && session.GetWorld().Elapsed() == 0);
     CHECK(Actor(session.GetWorld()).Get<Transform2D>().position == pxPoint(0, 0));
     CheckActive(session, kWorldDestination, kWorldActor, 1, 0);

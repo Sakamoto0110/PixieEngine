@@ -25,6 +25,10 @@ public:
     PIXIE_RUNTIME_API void Stop() override;
     Telemetry* GetTelemetry() override { return session_.GetTelemetry(); }
     PIXIE_RUNTIME_API bool ConsumeInputReset() override;
+    std::optional<bool> DefaultPolygonAntialiasing() const override { return session_.DefaultPolygonAntialiasing(); }
+    void SetPolygonAntialiasingOverride(std::optional<bool> enabled) override {
+        session_.SetPolygonAntialiasingOverride(enabled);
+    }
 
     ProjectSession& Session() { return session_; }
 

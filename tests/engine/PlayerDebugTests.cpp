@@ -239,3 +239,42 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
     CHECK(pixie::Run(app, config) == 0);
     CHECK(app.delivered);
 }
+
+TEST(NativePlayerAppliesPolygonAntialiasingCommandsOnTheRenderHost) {
+    class AntialiasingPlayer final : public pixie::App {
+    public:
+        bool Start(pixie::Window& window) override { window_ = &window; return true; }
+        std::optional<bool> DefaultPolygonAntialiasing() const override { return true; }
+        void SetPolygonAntialiasingOverride(std::optional<bool> mode) override { modes.push_back(mode); }
+        void Update(const pixie::FrameTime&, const pixie::Input&) override {}
+        void Render(const pixie::FrameTime&, const pixie::Input&) override {
+            auto* native = window_->Handle();
+            if (phase == 0) {
+                Chord(native);
+                Command(native, "-aa off");
+            } else if (phase == 1) {
+                CHECK(modes.size() == 1 && modes.back() == false);
+                Command(native, "-aa default");
+            } else {
+                CHECK(modes.size() == 2 && !modes.back());
+                window_->Close();
+            }
+            ++phase;
+        }
+        pixie::Window* window_ = nullptr;
+        std::vector<std::optional<bool>> modes;
+        int phase = 0;
+    } player;
+    pixie::RunConfig config;
+    config.title = "Debug AA command verification";
+    config.width = 640;
+    config.height = 400;
+    config.vsync = false;
+    config.frameRateCap = 60;
+    config.quitAfterSeconds = 3;
+#ifdef PIXIE_DEVELOPMENT
+    config.hidden = true;
+#endif
+    CHECK(pixie::Run(player, config) == 0);
+    CHECK(player.phase == 3);
+}

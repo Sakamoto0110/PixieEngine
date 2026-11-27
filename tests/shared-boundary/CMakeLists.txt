@@ -35,7 +35,7 @@ set_target_properties(boundary-engine PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 target_compile_definitions(boundary-engine PRIVATE GLEW_STATIC PIXIE_CAPI_BUILD GLFW_INCLUDE_NONE PIXIE_CAPI_FACTORY
     PIXIE_CORE_BUILD PIXIE_PLATFORM_BUILD PIXIE_RENDER_BUILD PIXIE_APP_BUILD PIXIE_RUNTIME_BUILD)
 target_link_libraries(boundary-engine PUBLIC pixie::pixie pixie::math EnTT::EnTT glew
-    PRIVATE glfw stb_truetype nlohmann_json::nlohmann_json box2d shell32 ole32)
+    PRIVATE glfw stb_truetype nlohmann_json::nlohmann_json box2d miniaudio shell32 ole32)
 foreach(part core platform render app)
     target_include_directories(boundary-engine PUBLIC "${ENGINE}/engine/${part}/include")
 endforeach()

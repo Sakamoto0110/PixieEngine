@@ -53,6 +53,17 @@ add_library(nlohmann_json INTERFACE)
 add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
 target_include_directories(nlohmann_json SYSTEM INTERFACE nlohmann_json/single_include)
 
+# Only playback and WAV decoding are needed by the runtime.
+add_library(miniaudio STATIC miniaudio/miniaudio.c)
+target_include_directories(miniaudio SYSTEM PUBLIC miniaudio)
+target_compile_definitions(miniaudio PUBLIC MA_NO_ENCODING MA_NO_FLAC MA_NO_MP3 MA_NO_GENERATION)
+target_link_libraries(miniaudio PRIVATE ${CMAKE_DL_LIBS})
+if(NOT WIN32)
+    find_package(Threads REQUIRED)
+    target_link_libraries(miniaudio PRIVATE Threads::Threads m)
+endif()
+set_target_properties(miniaudio PROPERTIES FOLDER external POSITION_INDEPENDENT_CODE ON)
+
 # Box2D is a private runtime backend; its upstream sources remain unmodified.
 set(BOX2D_DOUBLE_PRECISION OFF CACHE BOOL "" FORCE)
 add_subdirectory(box2d SYSTEM)

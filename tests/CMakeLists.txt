@@ -45,6 +45,7 @@ add_executable(engine-tests
     TestMain.cpp
     engine/CameraTests.cpp
     engine/ViewTests.cpp
+    engine/ShapeCoverageTests.cpp
     engine/FixedStepperTests.cpp
     engine/DeterministicCaptureTests.cpp
     engine/InputTests.cpp

@@ -65,10 +65,12 @@ bool ProjectSession::OpenProject(const std::filesystem::path& folder) {
     const bool sameProject = opened_ && std::filesystem::equivalent(opened_->folder, opened.folder, identityError)
         && !identityError;
     if (started_ && !BuildDestination(true, text, destination, {}, nullptr, destination.has_value())) return false;
+    audio_.SetFolder(opened.folder);
     images_.SetFolder(opened.folder);
     outlines_.SetFolder(opened.folder);
     fonts_.SetFolder(opened.folder);
     nextImageCheck_ = {};
+    destinationPreloads_.clear();
     opened_ = std::move(opened);
     sceneText_.swap(text);
     playedFrom_.clear();
@@ -105,6 +107,8 @@ bool ProjectSession::Start(FramebufferSize size) {
 }
 
 void ProjectSession::Stop() {
+    audio_.Reset();
+    destinationPreloads_.clear();
     ++worldRevision_;
     world_.reset();
     retainedEdit_.reset();
@@ -164,7 +168,8 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
         candidate = std::make_unique<World>(settings_.seed);
         if (destination) {
             candidate->Registry().ctx().emplace<detail::DestinationRuntime>(detail::DestinationRuntime{
-                *destination, transition.status, transition.requested, std::string(transition.diagnostic), false});
+                *destination, transition.status, transition.requested, std::string(transition.diagnostic), false,
+                transition.arrival, std::nullopt});
         }
         for (const auto& action : (candidateProject ? candidateTypes : types_).TriggerActions()) {
             candidate->Triggers().Subscribe(action.id, action.name, action.function, action.source);
@@ -198,6 +203,7 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
                 return false;
             }
         }
+        candidate->Registry().ctx().emplace<AudioPlayer*>(&audio_);
     } catch (const std::exception& failure) {
         error_ = std::format("{}: World build failed: {}", ProjectName(), failure.what());
         return false;
@@ -328,6 +334,7 @@ bool ProjectSession::StopPlaying() {
     sceneText_.swap(nextSceneText);
     playedFrom_.clear();
     mode_ = SessionMode::Edit;
+    audio_.Reset();
     stepper_.Drop();
     return true;
 }
@@ -474,6 +481,7 @@ constexpr double kCullPadding = 32.0;
 
 void ProjectSession::Render(double alpha) {
     RefreshAuthoringPreview();
+    shapes_.SetPolygonAntialiasing(polygonAntialiasingOverride_.value_or(DefaultPolygonAntialiasing()));
     const Camera2D camera = ResolvedCamera().camera;
     const pxColorRgba background = project_->Background();
     const ViewportEnvironment2D environment = ResolveViewportEnvironment2D(*world_, environmentSelection_);

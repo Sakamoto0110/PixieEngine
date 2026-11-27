@@ -3,6 +3,7 @@
 #include <charconv>
 #include <cstdio>
 #include <format>
+#include <limits>
 #include <string>
 
 namespace pixie {
@@ -18,13 +19,14 @@ void PrintUsage(std::string_view program, std::span<const RunOption> extra) {
     line("--ups", "<hz>", "updates per second (default 60)");
     line("--fps", "<hz>", "frame cap; 0 means none (default 0)");
     line("--vsync", "on|off", "vertical sync (default on)");
+    line("--size", "<w>x<h>", "initial window size");
+    line("--position", "<x>,<y>", "initial window position in desktop coordinates");
     line("--telemetry", "on|off", "override host and app CPU metric collection (F3 displays it)");
     line("--quit-after", "<seconds>", "close after this long; 0 means never (default 0)");
     line("--screenshot", "<file.png>", "with --quit-after, save the last frame as a PNG");
 #ifdef PIXIE_DEVELOPMENT
     line("--quit-after-steps", "<n>", "capture after exactly n fixed steps, including zero");
     line("--seed", "<n>", "initial World seed; an authored scene seed takes precedence");
-    line("--size", "<w>x<h>", "capture framebuffer size in pixels");
 #endif
     for (const RunOption& option : extra) {
         line(option.name, option.argument, option.help);
@@ -44,6 +46,7 @@ bool ParseCommon(std::string_view option, std::string_view value, RunConfig& con
         else config.seed = number;
         return true;
     }
+#endif
     if (option == "--size") {
         const auto split = value.find('x');
         int width = 0, height = 0;
@@ -51,10 +54,21 @@ bool ParseCommon(std::string_view option, std::string_view value, RunConfig& con
             !ParseCount(value.substr(split + 1), height, 1, 16384)) return false;
         config.width = width;
         config.height = height;
+#ifdef PIXIE_DEVELOPMENT
         config.exactFramebufferSize = true;
+#endif
         return true;
     }
-#endif
+    if (option == "--position") {
+        const auto split = value.find(',');
+        int x = 0, y = 0;
+        constexpr int min = std::numeric_limits<int>::min();
+        constexpr int max = std::numeric_limits<int>::max();
+        if (split == std::string_view::npos || !ParseCount(value.substr(0, split), x, min, max) ||
+            !ParseCount(value.substr(split + 1), y, min, max)) return false;
+        config.windowPosition.emplace(x, y);
+        return true;
+    }
     if (option == "--ups") {
         return ParseNumber(value, config.updateRate) && config.updateRate > 0.0;
     }

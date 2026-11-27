@@ -4,6 +4,8 @@
 #include "pixie/platform/Input.hpp"
 #include "pixie/platform/Window.hpp"
 
+#include <optional>
+
 namespace pixie {
 
 class Telemetry;
@@ -29,6 +31,9 @@ public:
     virtual Telemetry* GetTelemetry() { return nullptr; }
     // Gives a newly published simulation fresh input instead of the previous storage's controls.
     virtual bool ConsumeInputReset() { return false; }
+    // The player console can override polygon AA for this run. An empty override restores the project default.
+    virtual std::optional<bool> DefaultPolygonAntialiasing() const { return std::nullopt; }
+    virtual void SetPolygonAntialiasingOverride(std::optional<bool>) {}
 };
 
 } // namespace pixie

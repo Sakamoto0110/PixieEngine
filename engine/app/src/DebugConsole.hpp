@@ -3,6 +3,7 @@
 #include "pixie/platform/Input.hpp"
 
 #include <cstddef>
+#include <deque>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -17,9 +18,10 @@ public:
         bool vsync;
         double frameRateCap;
         std::optional<bool> telemetry;
+        std::optional<bool> polygonAntialiasing;
     };
 
-    DebugConsole(bool vsync, double frameRateCap, std::optional<bool> telemetry = {}) : settings_{vsync, frameRateCap, telemetry} {}
+    DebugConsole(bool vsync, double frameRateCap, std::optional<bool> telemetry = {}) : settings_{vsync, frameRateCap, telemetry, {}} {}
 
     // Returns true when the key belongs to the debug UI, including the event that closes it.
     bool KeyEvent(Key key, bool down, bool repeat = false);
@@ -33,11 +35,16 @@ public:
     const Settings& CurrentSettings() const { return settings_; }
     const std::string& Line() const { return line_; }
     std::size_t Cursor() const { return cursor_; }
-    const std::string& Feedback() const { return feedback_; }
+    const std::deque<std::string>& Output() const { return output_; }
+    std::size_t OutputOffset() const { return outputOffset_; }
+    void SetProjectAntialiasing(std::optional<bool> enabled) { projectAntialiasing_ = enabled; }
 
 private:
     static constexpr std::size_t kMaxLength = 200;
+    void AppendOutput(std::string line);
+    void ClearOutput();
     Settings settings_;
+    std::optional<bool> projectAntialiasing_;
     bool showsRates_ = false;
     bool open_ = false;
     bool f3Held_ = false;
@@ -45,7 +52,8 @@ private:
     std::string line_;
     std::size_t cursor_ = 0;
     std::string previous_;
-    std::string feedback_ = "-vsync true|false | -fps-cap true <15+>|false | -telemetry true|false";
+    std::deque<std::string> output_;
+    std::size_t outputOffset_ = 0;
 };
 
 } // namespace pixie

@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #ifdef PIXIE_DEVELOPMENT
 #include "pixie/core/FramebufferSize.hpp"
 #include <functional>
@@ -15,6 +16,8 @@ struct RunConfig {
     std::string title = "PixieEngine";
     int width = 1280;
     int height = 720;
+    // Initial content-area origin in desktop coordinates. Empty uses OS placement.
+    std::optional<std::pair<int, int>> windowPosition;
     /// Fixed updates per second. Supply a finite positive rate.
     double updateRate = 60.0;
     // Maximum frames per second; 0 means no cap. Applies together with vsync.

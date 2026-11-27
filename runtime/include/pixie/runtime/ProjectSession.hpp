@@ -12,6 +12,7 @@
 #include "pixie/render/2d/ShapeRenderer.hpp"
 #include "pixie/render/2d/SpriteRenderer.hpp"
 #include "pixie/render/2d/TextRenderer.hpp"
+#include "pixie/runtime/AudioPlayer.hpp"
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/Fonts.hpp"
 #include "pixie/runtime/LightingDrawing.hpp"
@@ -28,6 +29,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -196,6 +198,9 @@ public:
     PIXIE_RUNTIME_API void BeginAuthoredMutation();
     // Optional view, including before Start and after Stop. Reacquire after rebuilding the World.
     Telemetry* GetTelemetry() { return world_ ? &world_->GetTelemetry() : nullptr; }
+    bool DefaultPolygonAntialiasing() const { return project_->PolygonAntialiasing(); }
+    void SetPolygonAntialiasingOverride(std::optional<bool> enabled) { polygonAntialiasingOverride_ = enabled; }
+
     Camera2D& GetCamera() { return camera_; } // Existing free/session camera, independent of authored choice.
     void SetViewportCamera(CameraSelection2D value) { cameraSelection_ = value; }
     CameraSelection2D ViewportCameraSelection() const { return cameraSelection_; }
@@ -237,6 +242,14 @@ private:
                           DestinationTransition transition, SceneBuildTimings* timings = nullptr,
                           bool validateMovement = false, RetainedEdit* retainEdit = nullptr);
     bool ReadDestination(const OpenedProject& project, DestinationId id, std::string& text);
+    struct DestinationPreload {
+        DestinationId id;
+        std::filesystem::path path;
+        std::filesystem::file_time_type modified;
+        std::uintmax_t size;
+        std::future<std::optional<std::string>> text;
+    };
+    void PreloadAdjacentDestinations();
     bool PlayIndependentProject();
     bool RestoreRetainedEdit();
     void FinishDestinationRequest();
@@ -251,11 +264,13 @@ private:
     std::unique_ptr<Project> project_;
     SessionSettings settings_;
     ComponentTypes types_;
+    AudioPlayer audio_;
     std::unique_ptr<World> world_;
     std::uint64_t worldRevision_ = 0;
     Camera2D camera_;
     CameraSelection2D cameraSelection_;
     std::optional<ViewLighting2D> viewOverride_;
+    std::optional<bool> polygonAntialiasingOverride_;
     Input input_;
     FixedStepper stepper_;
     ShapeRenderer shapes_;
@@ -289,6 +304,7 @@ private:
     double timeScale_ = 1.0;
     double lastStepMilliseconds_ = 0.0;
     std::optional<OpenedProject> opened_;
+    std::vector<DestinationPreload> destinationPreloads_;
     // The scene the next Build starts from; empty for none.
     std::string sceneText_;
     // The scene's entities as they were at Play.

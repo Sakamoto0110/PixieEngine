@@ -54,9 +54,20 @@ void DebugOverlay::Draw(const DebugConsole& console, FramebufferSize size, doubl
     const float width = static_cast<float>(size.width);
     constexpr Color kText{235, 239, 245, 255};
     constexpr Color kHint{180, 197, 214, 255};
+    float consoleBottom = 0;
     if (console.IsOpen()) {
-        Rect(0, 0, width, 90, {17, 22, 31, 250});
-        Text("ENGINE COMMANDS  |  Enter: run  Esc: close", 10, 8, kHint);
+        constexpr float firstRow = 66;
+        constexpr float rowHeight = 17;
+        const auto& output = console.Output();
+        const auto capacity = static_cast<std::size_t>(std::clamp((size.height - 76) / 17, 0, 10));
+        const auto rows = std::min(capacity, output.size());
+        const auto skipped = std::min(console.OutputOffset(), output.size() - rows);
+        const auto first = output.size() - skipped - rows;
+        consoleBottom = firstRow + static_cast<float>(rows) * rowHeight + 6;
+        Rect(0, 0, width, consoleBottom, {17, 22, 31, 250});
+        std::string header = "ENGINE COMMANDS | Enter: help to see the list of commands | cls to clear the output";
+        const auto headerWidth = static_cast<float>(stb_easy_font_width(header.data()));
+        Text(header, 10, 9, kHint, std::clamp((width - 20) / headerWidth, .5f, 1.5f));
         Rect(8, 31, std::max(0.0f, width - 16), 27, {53, 69, 89, 255});
         Rect(9, 32, std::max(0.0f, width - 18), 25, {25, 33, 45, 255});
         // Keep the caret in view in a narrow window. Commands are ASCII, so these are byte positions.
@@ -69,10 +80,18 @@ void DebugOverlay::Draw(const DebugConsole& console, FramebufferSize size, doubl
             const float caret = 13 + static_cast<float>(stb_easy_font_width(before.data())) * 2;
             Rect(caret, 35, 2, 20, kText);
         }
-        Text(console.Feedback(), 10, 67, kHint);
+        for (std::size_t row = 0; row < rows; ++row) {
+            auto line = output[first + row];
+            if (static_cast<float>(stb_easy_font_width(line.data())) * 1.5f > width - 20) {
+                do { line.pop_back(); }
+                while (!line.empty() && static_cast<float>(stb_easy_font_width(line.data())) * 1.5f > width - 44);
+                line += "...";
+            }
+            Text(line, 10, firstRow + rowHeight * static_cast<float>(row), kHint, 1.5f);
+        }
     }
     if (console.ShowsRates()) {
-        const float top = console.IsOpen() ? 100.0f : 10.0f;
+        const float top = consoleBottom + 10;
         Rect(10, top, 210, 57, {17, 22, 31, 230});
         Text(std::format("FPS: {:.1f}", fps), 19, top + 8, kText);
         Text(std::format("UPS: {:.1f}", ups), 19, top + 31, kText);

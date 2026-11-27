@@ -54,7 +54,8 @@ function(pixie_sdk_prepare)
         external/pixielib/cpp/math/src/* external/glm/glm/* external/entt/src/*
         external/glew/include/* external/glew/src/glew.c external/glfw/src/* external/glfw/include/*
         external/glfw/CMake/* external/stb/*.h external/nlohmann_json/single_include/*
-        external/box2d/src/* external/box2d/include/*)
+        external/box2d/src/* external/box2d/include/*
+        external/miniaudio/miniaudio.c external/miniaudio/miniaudio.h)
     if(PIXIE_DEV_CHANNEL)
         list(APPEND sdk_patterns devchannel/src/* devchannel/include/* devchannel/CMakeLists.txt)
     endif()
@@ -245,7 +246,7 @@ function(pixie_sdk_install)
     install(FILES "${sdk_root}/cmake/sdk/project-compatibility.json" DESTINATION cmake COMPONENT PixieSDK)
     install(FILES "${sdk_output}/producer-inputs.tsv" "${sdk_output}/dependency-inputs.tsv" DESTINATION provenance COMPONENT PixieSDK)
     install(FILES "${sdk_root}/LICENSE" DESTINATION notices/PixieEngine COMPONENT PixieSDK)
-    foreach(dependency pixielib glm entt glew glfw stb box2d nlohmann_json)
+    foreach(dependency pixielib glm entt glew glfw stb box2d nlohmann_json miniaudio)
         if(dependency STREQUAL "glm")
             set(license copying.txt)
         elseif(dependency STREQUAL "glew")

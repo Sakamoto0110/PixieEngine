@@ -88,3 +88,48 @@ TEST(DebugCommandEditingHandlesCaretHistoryPasteAndShortcutCharacter) {
     console.FocusLost();
     CHECK(console.KeyEvent(Key::A, true));
 }
+
+TEST(DebugConsoleListsCommandsVerticallyAndClearsWhenReopened) {
+    DebugConsole console(true, 60);
+    Chord(console);
+    CHECK(console.Output().empty());
+    CHECK(console.Execute("help"));
+    CHECK(console.Output().size() == 7);
+    CHECK(console.Output().front() == "> help");
+    CHECK(console.Output()[3].find("-aa [analytic|off|default]") != std::string::npos);
+    CHECK(console.Execute("-vsync false"));
+    CHECK(console.Execute("-fps-cap true 120"));
+    CHECK(console.Output().size() == 9);
+    CHECK(console.Output()[7].find("VSync: off") != std::string::npos);
+    CHECK(console.Output().back().find("FPS cap: 120 Hz") != std::string::npos);
+    CHECK(console.KeyEvent(Key::PageUp, true) && console.OutputOffset() == 5);
+    CHECK(console.Execute("cls"));
+    CHECK(console.Output().empty() && console.OutputOffset() == 0);
+    CHECK(console.Execute("-telemetry true"));
+    CHECK(console.KeyEvent(Key::Escape, true));
+    Chord(console);
+    CHECK(console.IsOpen() && console.Output().empty());
+    CHECK(console.CurrentSettings().frameRateCap == 120 && console.CurrentSettings().telemetry == true);
+}
+
+TEST(DebugAntialiasingCommandsOverrideAndRestoreTheProjectDefault) {
+    DebugConsole console(false, 60);
+    CHECK(!console.Execute("-aa off"));
+    CHECK(!console.CurrentSettings().polygonAntialiasing);
+    console.SetProjectAntialiasing(true);
+    CHECK(console.Execute("-aa"));
+    CHECK(console.Output().back().find("analytic (project default)") != std::string::npos);
+    CHECK(console.Execute("-aa off"));
+    CHECK(console.CurrentSettings().polygonAntialiasing == false);
+    CHECK(!console.Execute("-aa msaa"));
+    CHECK(console.CurrentSettings().polygonAntialiasing == false);
+    CHECK(console.Execute("-aa analytic"));
+    CHECK(console.CurrentSettings().polygonAntialiasing == true);
+    CHECK(console.Execute("-aa default"));
+    CHECK(!console.CurrentSettings().polygonAntialiasing);
+    CHECK(console.Execute("cls"));
+    CHECK(console.Output().empty());
+    console.SetProjectAntialiasing(false);
+    CHECK(console.Execute("-aa"));
+    CHECK(console.Output().back().find("off (project default)") != std::string::npos);
+}
