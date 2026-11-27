@@ -1,5 +1,5 @@
 # pixie_game(<name> SOURCES <file>... [INCLUDE_DIRS <dir>...] [PROJECT_DIR <dir>]
-#            [ASSETS <project-relative-file>...] [CANDIDATE_AUTHORING]): a game written
+#            [ASSETS <project-relative-file>...] [CANDIDATE_AUTHORING] [NO_GENERIC_TESTS]): a game written
 # against the engine, as three targets:
 #
 # - <name>-game, a static library with the game's code, which defines pixie::CreateProject();
@@ -16,7 +16,7 @@
 # CANDIDATE_AUTHORING opts that module into the cooperative fresh-Project contract.
 
 function(pixie_game name)
-    cmake_parse_arguments(PARSE_ARGV 1 GAME "CANDIDATE_AUTHORING" "PROJECT_DIR" "SOURCES;INCLUDE_DIRS;ASSETS")
+    cmake_parse_arguments(PARSE_ARGV 1 GAME "CANDIDATE_AUTHORING;NO_GENERIC_TESTS" "PROJECT_DIR" "SOURCES;INCLUDE_DIRS;ASSETS")
     if(NOT GAME_SOURCES)
         message(FATAL_ERROR "pixie_game(${name}) needs SOURCES: the game's .cpp files.")
     endif()
@@ -74,7 +74,7 @@ function(pixie_game name)
         if(PIXIE_ENGINE_MODE STREQUAL "PACKAGE")
             pixie_stage_runtime(${name}-module)
         endif()
-        if(TARGET capi-test)
+        if(TARGET capi-test AND NOT GAME_NO_GENERIC_TESTS)
             add_test(NAME ${name}-module COMMAND capi-test $<TARGET_FILE:pixie_shared> --module $<TARGET_FILE:${name}-module>)
             if(GAME_PROJECT_DIR)
                 add_test(NAME ${name}-project COMMAND capi-test $<TARGET_FILE:pixie_shared>
