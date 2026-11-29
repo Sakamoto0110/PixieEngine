@@ -8,6 +8,7 @@
 #include "pixie/render/RenderTarget.hpp"
 #include "pixie/render/gl/GlLoader.hpp"
 #include "pixie/core/Log.hpp"
+#include "pixie/runtime/Hud.hpp"
 #include "pixie/runtime/LightingDrawing.hpp"
 #include "pixie/runtime/ParticleStep.hpp"
 #include "pixie/runtime/Scene.hpp"
@@ -204,6 +205,10 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
             }
         }
         candidate->Registry().ctx().emplace<AudioPlayer*>(&audio_);
+        if (world_) {
+            const auto* previousHud = world_->Registry().ctx().find<Hud>();
+            if (previousHud && previousHud->inputStarted_) GetHud(*candidate).ContinueInput(*previousHud);
+        }
     } catch (const std::exception& failure) {
         error_ = std::format("{}: World build failed: {}", ProjectName(), failure.what());
         return false;
@@ -426,9 +431,12 @@ void ProjectSession::Update(double delta, const Input& input) {
             }
             ~RequestPhase() { if (state) state->acceptsRequests = false; }
         } requestPhase(*world_);
-        project_->BeforeStep(*world_, camera_, input);
+        auto* hud = world_->Registry().ctx().find<Hud>();
+        const auto viewport = camera_.Viewport();
+        const Input& gameplay = hud ? hud->RouteInput(input, {double(viewport.width), double(viewport.height)}) : input;
+        project_->BeforeStep(*world_, camera_, gameplay);
         const auto start = std::chrono::steady_clock::now();
-        world_->Step(delta, input);
+        world_->Step(delta, gameplay);
         images_.SetAnimationTime(world_->Elapsed());
         lastStepMilliseconds_ =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -596,10 +604,8 @@ void ProjectSession::Render(double alpha) {
 
     ScreenCanvas screen(camera, shapes_, paths_, sprites_, text_, images_, fonts_);
     project_->DrawScreen(*world_, screen);
-    const Camera2D pixels = ScreenCanvas::PixelCamera(camera.Viewport());
-    shapes_.Flush(pixels.MakeView());
-    paths_.Flush(pixels.MakeView());
-    sprites_.Flush(pixels.MakeView());
+    screen.FlushLayer();
+    if (auto* hud = world_->Registry().ctx().find<Hud>()) hud->Draw(screen);
 }
 
 void ProjectSession::DrawLightingPass(double alpha, const TextSources& texts, const pxRect& view, LightingPass pass, const Camera2D& camera) {

@@ -73,6 +73,10 @@ public:
     // the font cannot be read.
     PIXIE_RUNTIME_API pxVec2 MeasureText(std::string_view text, const TextStyle& style);
 
+    // Draw the queued screen primitives now. Subsequent calls draw above all
+    // primitives in this layer, including its sprites and text.
+    PIXIE_RUNTIME_API void FlushLayer();
+
     // The camera the screen layer is drawn through: one unit per pixel, the origin at the top-left.
     PIXIE_RUNTIME_API static Camera2D PixelCamera(FramebufferSize viewport);
 

@@ -83,4 +83,11 @@ pxVec2 ScreenCanvas::MeasureText(std::string_view text, const TextStyle& style) 
     return font != nullptr ? font->Measure(text, static_cast<int>(std::lround(style.size))) : pxVec2{0.0, 0.0};
 }
 
+void ScreenCanvas::FlushLayer() {
+    const auto view = PixelCamera(worldCamera_.Viewport()).MakeView();
+    shapes_.Flush(view);
+    paths_.Flush(view);
+    sprites_.Flush(view);
+}
+
 } // namespace pixie

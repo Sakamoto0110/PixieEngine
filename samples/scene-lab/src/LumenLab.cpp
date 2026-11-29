@@ -1,7 +1,9 @@
 #include "pixie/core/FrameTime.hpp"
 #include "pixie/core/Log.hpp"
+#include "pixie/runtime/ActionInput.hpp"
 #include "pixie/runtime/AudioPlayer.hpp"
 #include "pixie/runtime/CollisionWorld2D.hpp"
+#include "pixie/runtime/Hud.hpp"
 #include "pixie/runtime/Lighting2D.hpp"
 #include "pixie/runtime/Name.hpp"
 #include "pixie/runtime/Project.hpp"
@@ -40,6 +42,15 @@ constexpr std::size_t machineryFloor = 6;
 constexpr std::size_t coreFloor = 7;
 constexpr std::array floorKeys{Key::Num0, Key::Num1, Key::Num2};
 constexpr std::array hotbarKeys{Key::Num3, Key::Num4, Key::Num5, Key::Num6};
+enum class LabAction { Left, Right, Jump, Interact, Drop, Flashlight, Reset, Mute };
+constexpr std::array<ActionBinding<LabAction>, 12> labBindings{{
+    {LabAction::Left, Key::A}, {LabAction::Left, Key::Left},
+    {LabAction::Right, Key::D}, {LabAction::Right, Key::Right},
+    {LabAction::Jump, Key::Space}, {LabAction::Jump, Key::W}, {LabAction::Jump, Key::Up},
+    {LabAction::Interact, Key::E}, {LabAction::Drop, Key::Q}, {LabAction::Flashlight, Key::F},
+    {LabAction::Reset, Key::R}, {LabAction::Mute, Key::M},
+}};
+const ActionInput<LabAction> actions(labBindings);
 constexpr std::uint64_t flashlightSceneId = 0xf100000000000001;
 constexpr std::array<std::string_view, 2> socketNames{"Elevator socket A", "Elevator socket B"};
 constexpr std::array<std::string_view, 2> socketIndicatorNames{"Socket indicator A", "Socket indicator B"};
@@ -299,6 +310,7 @@ public:
         SetIndicator(loadIndicator_, loaded_);
         UpdateLights();
         UpdateCamera(camera, at.x, true);
+        RegisterHud(world);
         world.AddSystem(SystemPhase::PostUpdate, "Laboratory puzzle and door motion",
             [this](World& current, const FrameTime& time, const Input&) { UpdateRoom(current, time.delta); });
     }
@@ -306,12 +318,14 @@ public:
     void BeforeStep(World& world, Camera2D& camera, const Input& input) override {
         if (!player_) return;
         if (!startedAudio_) StartAudio(world);
-        if (input.WasPressed(Key::M)) {
+        if (actions.WasPressed(input, LabAction::Mute)) {
             progress.muted = !progress.muted;
             if (auto* audio = SceneAudio(world)) audio->SetVolume(progress.muted ? 0.0f : labVolume);
         }
-        if (input.WasPressed(Key::R)) ResetRoom(world);
-        if (input.WasPressed(Key::F) && !carriedCell_) progress.flashlightRequested = !progress.flashlightRequested;
+        if (actions.WasPressed(input, LabAction::Reset)) ResetRoom(world);
+        if (actions.WasPressed(input, LabAction::Flashlight) && !carriedCell_) {
+            progress.flashlightRequested = !progress.flashlightRequested;
+        }
         for (std::size_t slot = 0; slot < hotbarKeys.size(); ++slot) {
             if (input.WasPressed(hotbarKeys[slot])) progress.selectedSlot = slot;
         }
@@ -324,15 +338,15 @@ public:
             UpdateCamera(camera, at.x, false);
             return;
         }
-        const bool right = input.IsDown(Key::D) || input.IsDown(Key::Right);
-        const bool left = input.IsDown(Key::A) || input.IsDown(Key::Left);
+        const bool right = actions.IsDown(input, LabAction::Right);
+        const bool left = actions.IsDown(input, LabAction::Left);
         movement.horizontal = static_cast<double>(right) - static_cast<double>(left);
-        movement.jumpPressed = input.WasPressed(Key::Space) || input.WasPressed(Key::W) || input.WasPressed(Key::Up);
+        movement.jumpPressed = actions.WasPressed(input, LabAction::Jump);
         if (movement.horizontal != 0) facing_ = movement.horizontal;
 
-        if (input.WasPressed(Key::Q) && carriedCell_) {
+        if (actions.WasPressed(input, LabAction::Drop) && carriedCell_) {
             PutDownCell(world);
-        } else if (input.WasPressed(Key::E)) {
+        } else if (actions.WasPressed(input, LabAction::Interact)) {
             if (const auto slot = ReachableSocket(at); carriedCell_ && slot) {
                 InstallCell(world, *slot);
             } else if (Near(at, coreSwitch_, 55) && !progress.coreOn) {
@@ -353,7 +367,30 @@ public:
         UpdateCamera(camera, at.x, false);
     }
 
-    void DrawScreen(World&, ScreenCanvas& screen) override {
+private:
+    void RegisterHud(World& world) {
+        auto& hud = GetHud(world);
+        hud.Add({.draw = [this](ScreenCanvas& screen, const pxRect&) { DrawObjective(screen); }});
+        hud.Add({
+            .layout = {{0, 1}, {1, 1}, {20, -82}, {-20, -40}},
+            .input = HudInputMode::Interactive,
+            .draw = [this](ScreenCanvas& screen, const pxRect& bounds) { DrawHotbar(screen, bounds); },
+            .onInput = SelectHotbarSlot,
+        });
+        hud.Add({
+            .layout = {{0, 1}, {1, 1}, {24, -31}, {-24, 0}},
+            .draw = [](ScreenCanvas& screen, const pxRect& bounds) {
+                const auto size = screen.Size();
+                if (size.x < 660 || size.y < 260) return;
+                screen.Text(progress.muted
+                        ? "A / D   Move     Space   Jump     E   Interact     F   Flashlight     R   Reset room     M   Unmute"
+                        : "A / D   Move     Space   Jump     E   Interact     F   Flashlight     R   Reset room     M   Mute",
+                    bounds.Location(), {font, 14, {174, 194, 209}});
+            },
+        });
+    }
+
+    void DrawObjective(ScreenCanvas& screen) {
         const auto screenSize = screen.Size();
         const double width = std::min(420.0, std::max(0.0, screenSize.x - 40.0));
         if (width < 110) return;
@@ -375,26 +412,40 @@ public:
         screen.Text(names[room_], {36, 31}, {font, 21, {239, 246, 250}});
         screen.Text(Objective(), {36, 63}, {font, 15, {182, 207, 220}});
         if (!hint.empty()) screen.Text(hint, {36, 89}, {font, 15, {91, 235, 220}});
-        DrawHotbar(screen, screenSize);
-        if (screenSize.x >= 660 && screenSize.y >= 260) {
-            screen.Text(progress.muted
-                    ? "A / D   Move     Space   Jump     E   Interact     F   Flashlight     R   Reset room     M   Unmute"
-                    : "A / D   Move     Space   Jump     E   Interact     F   Flashlight     R   Reset room     M   Mute",
-                {24, screenSize.y - 31}, {font, 14, {174, 194, 209}});
-        }
     }
 
-private:
-    void DrawHotbar(ScreenCanvas& screen, pxVec2 size) const {
-        if (size.y < 230) return;
-        constexpr std::array<std::string_view, hotbarKeys.size()> slotLabels{"3", "4", "5", "6"};
+    static auto HotbarSlots(const pxRect& bounds) {
+        std::array<pxRect, hotbarKeys.size()> slots{};
+        if (bounds.width < 110 || bounds.y < 148) return slots;
         constexpr double gap = 6;
-        const double slotSize = std::min(42.0, (size.x - 40) / hotbarKeys.size() - gap);
+        const double slotSize = std::min(bounds.height, bounds.width / slots.size() - gap);
         const double width = (slotSize + gap) * hotbarKeys.size() - gap;
-        const double y = size.y - 40 - slotSize;
-        const double x = size.x - 20 - width;
-        for (std::size_t i = 0; i < progress.hotbar.size(); ++i) {
-            const pxPoint at{x + i * (slotSize + gap), y};
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            slots[i] = {bounds.Right() - width + i * (slotSize + gap), bounds.Bottom() - slotSize, slotSize, slotSize};
+        }
+        return slots;
+    }
+
+    static bool SelectHotbarSlot(const InputEvent& event, const pxRect& bounds) {
+        const auto* button = std::get_if<MouseButtonEvent>(&event);
+        if (!button || button->button != MouseButton::Left || !button->Pressed()) return false;
+        const auto slots = HotbarSlots(bounds);
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            if (slots[i].Contains(button->position)) {
+                progress.selectedSlot = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void DrawHotbar(ScreenCanvas& screen, const pxRect& bounds) const {
+        const auto slots = HotbarSlots(bounds);
+        if (slots.front().IsEmpty()) return;
+        constexpr std::array<std::string_view, hotbarKeys.size()> slotLabels{"3", "4", "5", "6"};
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            const auto at = slots[i].Location();
+            const double slotSize = slots[i].width;
             const bool selected = i == progress.selectedSlot;
             screen.Rect(at, {slotSize, slotSize}, selected ? teal : pxColorRgba{58, 81, 97});
             screen.Rect({at.x + 2, at.y + 2}, {slotSize - 4, slotSize - 4}, {12, 21, 33, 244});
@@ -408,7 +459,7 @@ private:
                 if (selected) {
                     const TextStyle label{font, 14, {239, 246, 250}};
                     const double labelWidth = screen.MeasureText(style.name, label).x;
-                    screen.Text(style.name, {x + (width - labelWidth) * .5, y - 21}, label);
+                    screen.Text(style.name, {(slots.front().x + slots.back().Right() - labelWidth) * .5, at.y - 21}, label);
                 }
             }
         }

@@ -12,6 +12,7 @@ add_library(pixie_runtime OBJECT
     src/PhysicsDebug2D.cpp
     src/AttractorAffector.cpp
     src/Fonts.cpp
+    src/Hud.cpp
     src/InteractionAffector.cpp
     src/ParticleSpawner.cpp
     src/Culling.cpp

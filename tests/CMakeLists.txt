@@ -51,6 +51,7 @@ add_executable(engine-tests
     engine/InputTests.cpp
     engine/DebugConsoleTests.cpp
     engine/DebugOverlayTests.cpp
+    engine/HudSessionTests.cpp
     engine/PlayerDebugTests.cpp
     engine/TextTests.cpp
     engine/TelemetryTests.cpp
@@ -97,6 +98,7 @@ add_executable(runtime-tests
     runtime/UserDataTests.cpp
     runtime/WorldTests.cpp
     runtime/InputControlTests.cpp
+    runtime/HudTests.cpp
     runtime/LightingEnvironmentTests.cpp
     runtime/PresentationTests.cpp
     runtime/TelemetryTests.cpp
