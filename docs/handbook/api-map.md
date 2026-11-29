@@ -43,11 +43,13 @@ reimplement the window, GL context, host loop or module loader to consume it.
 |---|---|---|
 | Primitive shapes | `pixie/runtime/Shape.hpp` | ShapeKind, size/color/visibility |
 | PNGs | `pixie/runtime/Sprite.hpp`, `SpriteImages.hpp` | Sprite data and project-relative image cache |
+| Sprite playback | `pixie/runtime/SpriteAnimation.hpp` | Start, restart, loop or play once per entity. [Playback contract](../modules/runtime/REFERENCE.md#per-entity-sprite-playback) |
 | Fonts and world labels | `pixie/runtime/Text.hpp`, `Fonts.hpp` | Text data and font cache |
 | Lines and progress paths | `pixie/runtime/Path.hpp` | Path points, width and fill |
 | Camera conversion | `pixie/render/2d/Camera2D.hpp` | ScreenToWorld, WorldToScreen, Viewport and camera state |
 | Authored camera selection | `pixie/runtime/ViewportCamera2D.hpp` | Free/World/Scene camera contracts; selection is not a second render window |
-| Player HUD | `pixie/runtime/ScreenCanvas.hpp` | Rect, Circle, Ring, Shape, Sprite, Path, Text, MeasureText |
+| Player HUD | `pixie/runtime/Hud.hpp`, `ScreenCanvas.hpp` | Screen-fixed drawing, anchored layers and input routing. [HUD contract](../modules/runtime/REFERENCE.md#hud-layers-and-action-bindings) |
+| Logical game input | `pixie/runtime/ActionInput.hpp` | Bind game actions to keys and mouse buttons |
 | World lights/materials | `pixie/runtime/Lighting2D.hpp` | Light2D, Emission2D, receiver/occluder/normal-map data, legacy settings |
 | World/Scene environment | `pixie/runtime/Presentation2D.hpp`, `LightingEnvironment2D.hpp` | Canonical presentation/resolution; observe scene-version limits |
 | Extra world rendering | `pixie/render/2d/ShapeRenderer.hpp`, `ShapeInstance.hpp`, `PathRenderer.hpp` | DrawOverlay integrations |

@@ -11,7 +11,7 @@ lighting, sound feedback and returning to a room with its gameplay state intact.
 | F | Toggle the flashlight with a free hand |
 | Q | Drop the cell as a dynamic box |
 | 0 / 1 / 2 | Ride to the selected floor while inside the powered elevator |
-| 3 / 4 / 5 / 6 | Select a hotbar slot |
+| 3 / 4 / 5 / 6 or click a slot | Select a hotbar slot |
 | R | Restore the active room to its initial configuration |
 | M | Mute or unmute the run |
 
@@ -37,6 +37,8 @@ The flashlight follows the operator's facing direction. Carrying a power cell
 puts it away and releasing or installing the cell restores the previous setting.
 The access card in Entry Corridor and the spare fuse in Access Control go straight
 into the four-slot hotbar. The hotbar and flashlight setting persist across rooms.
+The objective and control strip are display layers. The hotbar uses an interactive
+layer anchored to the bottom-right of the viewport.
 
 The entry portals are also return routes. The access latch, the crate's pose and
 velocity, the completed power objective, and the pendulum's pose and velocity

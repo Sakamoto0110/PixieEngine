@@ -78,7 +78,10 @@ All under `runtime/include/pixie/runtime/`:
 | `PathDrawing.hpp` | `SubmitPaths`, `PathLine`, and `PathContains` |
 | `Culling.hpp` | `PaddedView`, and `SpriteInView`, `TextInView`, `PathInView`, and `ShapeInView`: what drawing skips off screen |
 | `SpriteImages.hpp` | `SpriteImages`, the images a session's sprites draw |
+| `SpriteAnimation.hpp` | Per-entity sprite playback, restart, and one-shot completion |
 | `ScreenCanvas.hpp` | `ScreenCanvas`, what a project draws on the screen layer, and `TextStyle` |
+| `Hud.hpp` | World-scoped HUD layers, viewport anchors, keyboard focus and input capture |
+| `ActionInput.hpp` | Game-defined actions bound to keys and pointer buttons |
 | `Fonts.hpp` | `Fonts`, the fonts a session's text names |
 | `Text.hpp` | `Text`, text in the scene |
 | `TextDrawing.hpp` | `TextBlock`, `TextCorners`, `TextContains`, and `SubmitText` |
@@ -1054,8 +1057,9 @@ An atlas reference selects a still frame or a named animation from the descripto
 from 1 to 120, `loop: true`, and a nonempty list of ordered `frameIds` belonging to that atlas.
 Frame IDs can repeat to hold the same drawing for multiple steps.
 
-Play and the standalone player advance animations from the World's simulation time. Pausing
-holds the current frame and a fixed step advances simulation time. Edit mode shows the first
+Play and the standalone player advance authored animations from the World's simulation time.
+Games can opt individual sprites into [per-entity playback](#per-entity-sprite-playback).
+Pausing holds the current frame and a fixed step advances simulation time. Edit mode shows the first
 frame. A missing animation name logs a diagnostic and uses the authored `frameId` as a fallback.
 Saves and entity snapshots retain the authored reference for repair. Reassign a sprite after
 renaming its animation. Scene document versions and older Sprite components remain supported.
@@ -1072,6 +1076,29 @@ should use the same layout as the color atlas.
 The reflected fields use the existing C API text field contract. Use the matching Engine SDK
 when loading atlas-backed scenes in an Editor or player. Rebuild native C++ modules against that
 SDK because the `Sprite` and session resource cache layouts changed.
+
+#### Per-entity sprite playback
+
+`PlaySpriteAnimation(entity, clip, mode)` starts the named clip on the
+entity's current atlas at its first frame. Pass an empty name to use the
+Sprite's authored clip. `RestartSpriteAnimation` starts the active clip again
+with the same mode. `StopSpriteAnimation` returns the sprite to its authored
+frame or World-clock animation. The Sprite's FPS override applies to both
+paths.
+
+Each controlled sprite advances on its own clock during the World's fixed
+step. `Loop` repeats. `Once` holds the last frame and sets
+`FinishedThisStep()` for one update. Later World systems and Behaviours can
+read that pulse with `GetSpriteAnimation(entity)`. `Finished()` remains true
+until the sprite starts, restarts, or stops playback.
+
+A play request requires a live Sprite with a valid atlas reference and a
+clip name. The session resolves the asset on use, so a request can be made
+in `Build` before the new World is published. An unavailable clip or atlas
+image pauses advancement and produces no completion. Drawing, picking,
+viewport bounds and sprite-alpha shadows use the same frame. The playback
+state lives in the World. Saving or copying the authored sprite preserves
+its original atlas reference and leaves the runtime clock out of the scene.
 
 #### Resource ownership and explicit refresh
 
@@ -1159,6 +1186,35 @@ a text within the widest (`TextAlign`), and `Measure` gives the widest line and 
 measuring and drawing agree. Text that belongs to the World is the `Text` component, below; a
 label that follows an entity at a fixed size on screen (a nameplate) stays code on the screen layer,
 through `WorldToScreen`, since when it shows and what it says are the game's rules.
+
+### HUD layers and action bindings
+
+Register layers with `GetHud(world).Add(HudLayer{...})` in `Project::Build`. Each
+World owns its registered layers. The session draws `Project::DrawScreen` first,
+then the visible HUD layers in their registration order. Each layer flushes all
+its shapes, paths, sprites and text before the next one draws. A single
+`Display` layer works as a static, screen-fixed HUD and passes input through.
+
+`HudLayout` resolves its top-left and bottom-right corners using fractions of
+the viewport and offsets in pixels. Set both anchors to `{1, 1}` and the offsets
+to `{-208, -60}` and `{-16, -16}` for a fixed 192 by 44 pixel panel, 16 pixels
+from the bottom and right edges. Use different anchors to stretch with the
+viewport. Drawing and pointer hit testing share the resolved rectangle.
+
+Visible interactive layers receive pointer events from top to bottom. A handler
+returns true to consume the event. A consumed button press gives that layer
+keyboard focus and owns its pointer gesture through release. Focus can also be
+set explicitly with `SetFocus`. The topmost visible modal blocks gameplay input
+and layers underneath it, including clicks outside its rectangle. Showing a
+modal releases controls held by gameplay. Those controls require a new press
+after the modal closes. Window focus, resize and device connection notifications
+still reach gameplay.
+
+`ActionInput<Action>` queries gameplay input with a span of
+`ActionBinding<Action>` entries. Keep the binding storage alive for the map.
+An action may have several keys or mouse buttons. Press and release queries
+match any configured control. Use the `Input` received by `BeforeStep` or a World
+system so HUD input capture applies to those actions.
 
 ### Text in the scene
 
