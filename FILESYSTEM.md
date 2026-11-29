@@ -11,8 +11,8 @@
 **Mutation:** authored
 **Indexing:** include
 
-This map describes Engine's scope. The [workspace entry](../../.governance/workplaces/void-workplace/README.md)
-routes the four projects; its [compact policy](../../.governance/workplaces/void-workplace/docs/governance/documentation-policy.md)
+This map describes Engine's scope. The [workspace entry](../.governance/workplaces/void-workplace/README.md)
+routes the four projects; its [compact policy](../.governance/workplaces/void-workplace/docs/governance/documentation-policy.md)
 defines applicable shared constraints. Engine's [policy](docs/governance/documentation-policy.md)
 owns local specialization. Runtime copies and catalogs do not create new authorship.
 
@@ -35,7 +35,7 @@ owns local specialization. Runtime copies and catalogs do not create new authors
 ## Coordination and preserved records
 
 Outcomes 053-056, 060 and 061 now have their canonical coordination owner in the
-[workspace roadmap](../../.governance/workplaces/void-workplace/ROADMAP.md).
+[workspace roadmap](../.governance/workplaces/void-workplace/ROADMAP.md).
 The local planners route to shared parents and retain Engine-owned task states.
 [Pinned pre-transfer excerpts](docs/workspace-reference.md) support standalone
 reading but cannot replace current parent or block requirements.

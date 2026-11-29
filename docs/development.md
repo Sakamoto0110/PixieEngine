@@ -310,8 +310,8 @@ The Editor's `vaw-local` remote is a local binding identity, not publication.
 Use the activated workspace launcher from the project root in PowerShell 7:
 
 ```powershell
-& ../../.governance/vaw.ps1 -Action resolve-project-binding -Arguments @{ RepositoryPath = (Get-Location).Path }
-& ../../.governance/vaw.ps1 -Action resolve-workplace-binding -Arguments @{ WorkplacePath = (Resolve-Path ..).Path }
+& ../.governance/vaw.ps1 -Action resolve-project-binding -Arguments @{ RepositoryPath = (Get-Location).Path }
+& ../.governance/vaw.ps1 -Action resolve-workplace-binding -Arguments @{ WorkplacePath = (Resolve-Path ..).Path }
 ```
 
 The launcher selects external profiles, the explicit registry, and the installed

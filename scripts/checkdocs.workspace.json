@@ -17,10 +17,10 @@
   "closureDirectory": "docs/history",
   "closureIndex": "docs/history/README.md",
   "scopeId": "pixieengine",
-  "identityManifest": "../../.governance/workplaces/void-workplace/docs/governance/registry.json",
+  "identityManifest": "../.governance/workplaces/void-workplace/docs/governance/registry.json",
   "scopes": [
     {
-      "path": "../../.governance",
+      "path": "../.governance",
       "optional": false,
       "id": "void-workplace"
     },
@@ -40,5 +40,5 @@
       "id": "pixielib"
     }
   ],
-  "identityBaseline": "../../.governance/workplaces/void-workplace/docs/governance/registry.b0-b5.json"
+  "identityBaseline": "../.governance/workplaces/void-workplace/docs/governance/registry.b0-b5.json"
 }

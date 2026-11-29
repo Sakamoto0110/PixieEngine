@@ -1,7 +1,7 @@
 # PixieEngine
 
 Workspace contributors: start with the [Engine filesystem map](FILESYSTEM.md) for
-local ownership and the [Pixie workspace entry](../../.governance/workplaces/void-workplace/README.md)
+local ownership and the [Pixie workspace entry](../.governance/workplaces/void-workplace/README.md)
 for applicable shared rules and cross-project navigation. These documentation routes
 do not make a workspace or sibling checkout a build/runtime dependency.
 

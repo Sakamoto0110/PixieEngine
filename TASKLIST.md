@@ -55,90 +55,90 @@ independent review. No new implementation or test task is introduced here.
 
 ## `PIXIE-TODO-056` — Editor and C++ authoring consolidation
 
-**Parent:** [PIXIE-TODO-056](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-056--editor-and-c-authoring-consolidation).
+**Parent:** [PIXIE-TODO-056](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-056--editor-and-c-authoring-consolidation).
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-todo-056--editor-and-c-authoring-consolidation). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-todo-056--editor-and-c-authoring-consolidation). Current shared context is required before execution.
 
 ### Block A — C++ code, input events and Behaviour authoring rework (P0.1; proposal 4.1/4.2)
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#block-a--c-code-input-events-and-behaviour-authoring-rework-p01-proposal-4142). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#block-a--c-code-input-events-and-behaviour-authoring-rework-p01-proposal-4142). Current shared context is required before execution.
 
 #### A.1 — C++ code creation, navigation and contextual templates
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#a1--c-code-creation-navigation-and-contextual-templates). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#a1--c-code-creation-navigation-and-contextual-templates). Current shared context is required before execution.
 
 <a id="pixie-task-225"></a>
-- [PIXIE-TASK-225](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-225) — transferred; this location has no mutable status.
+- [PIXIE-TASK-225](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-225) — transferred; this location has no mutable status.
 
 #### A.2 — Input events and callbacks without controller prerequisites
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#a2--input-events-and-callbacks-without-controller-prerequisites). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#a2--input-events-and-callbacks-without-controller-prerequisites). Current shared context is required before execution.
 
 <a id="pixie-task-226"></a>
 - `PIXIE-TASK-226` — **Status:** open — Remove KeyboardControl/MouseControl as event-unlocking prerequisites; define enabled/filtering/unused-handler delivery and explicit compatibility for saved scenes without hardcoded gameplay actions or unbounded event fan-out.
 
 #### A.3 — End-to-end authoring verification and first example
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#a3--end-to-end-authoring-verification-and-first-example). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#a3--end-to-end-authoring-verification-and-first-example). Current shared context is required before execution.
 
 <a id="pixie-task-227"></a>
-- [PIXIE-TASK-227](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-227) — transferred; this location has no mutable status.
+- [PIXIE-TASK-227](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-227) — transferred; this location has no mutable status.
 
 ### Block B — Predictable viewport gestures (P0.2; proposal 5)
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#block-b--predictable-viewport-gestures-p02-proposal-5). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#block-b--predictable-viewport-gestures-p02-proposal-5). Current shared context is required before execution.
 
 <a id="pixie-task-228"></a>
 - [PIXIE-TASK-228](../PixieEditor/TASKLIST.md#pixie-task-228) — transferred; this location has no mutable status.
 
 ### Block C — World/Scene integration handoff (P0.3; proposal 7)
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#block-c--worldscene-integration-handoff-p03-proposal-7). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#block-c--worldscene-integration-handoff-p03-proposal-7). Current shared context is required before execution.
 
 ### Block D — Field inventory and meaningful Inspector (P1.1; proposal 6.1)
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#block-d--field-inventory-and-meaningful-inspector-p11-proposal-61). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#block-d--field-inventory-and-meaningful-inspector-p11-proposal-61). Current shared context is required before execution.
 
 <a id="pixie-task-230"></a>
-- [PIXIE-TASK-230](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-230) — transferred; this location has no mutable status.
+- [PIXIE-TASK-230](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-230) — transferred; this location has no mutable status.
 
 ### Block E — Presets, Session and viewport controls (P1.2; proposal 6.2)
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#block-e--presets-session-and-viewport-controls-p12-proposal-62). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#block-e--presets-session-and-viewport-controls-p12-proposal-62). Current shared context is required before execution.
 
 <a id="pixie-task-231"></a>
 - [PIXIE-TASK-231](../PixieEditor/TASKLIST.md#pixie-task-231) — transferred; this location has no mutable status.
 
 ### Block F — Later diagnostics and resource workflows (P2; proposal 8)
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#block-f--later-diagnostics-and-resource-workflows-p2-proposal-8). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#block-f--later-diagnostics-and-resource-workflows-p2-proposal-8). Current shared context is required before execution.
 
 <a id="pixie-task-232"></a>
-- [PIXIE-TASK-232](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-232) — transferred; this location has no mutable status.
+- [PIXIE-TASK-232](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-232) — transferred; this location has no mutable status.
 
 ### Block G — Integrated acceptance and documentation (proposal 9)
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#block-g--integrated-acceptance-and-documentation-proposal-9). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#block-g--integrated-acceptance-and-documentation-proposal-9). Current shared context is required before execution.
 
 <a id="pixie-task-233"></a>
-- [PIXIE-TASK-233](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-233) — transferred; this location has no mutable status.
+- [PIXIE-TASK-233](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-233) — transferred; this location has no mutable status.
 
 ## `PIXIE-TODO-060` — Engine SDK, game runtime and Editor separation
 
-**Parent:** [PIXIE-TODO-060](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-060--separate-engine-sdk-game-runtime-and-editor-delivery).
+**Parent:** [PIXIE-TODO-060](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-060--separate-engine-sdk-game-runtime-and-editor-delivery).
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-todo-060--engine-sdk-game-runtime-and-editor-separation). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-todo-060--engine-sdk-game-runtime-and-editor-separation). Current shared context is required before execution.
 
 ### B0 — Contract readiness and coordinated extraction
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#b0--contract-readiness-and-coordinated-extraction). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#b0--contract-readiness-and-coordinated-extraction). Current shared context is required before execution.
 
 <a id="pixie-task-242"></a>
-- [PIXIE-TASK-242](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-242) — transferred; this location has no mutable status.
+- [PIXIE-TASK-242](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-242) — transferred; this location has no mutable status.
 
 ### K01 — Native SDK and consumer support, one agent
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#k01--native-sdk-and-consumer-support-one-agent). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#k01--native-sdk-and-consumer-support-one-agent). Current shared context is required before execution.
 
 <a id="pixie-task-243"></a>
 - `PIXIE-TASK-243` — **Status:** in-progress — B4: define and implement selected compatibility identity and low-level interop delivery, keeping Editor session/history policy in B5. Preserve ABI28/contract1 candidate checks, token/receipt layouts, module leases and teardown. G2 rejects incompatible ABI/config/profile and unsupported authored types without treating C ABI equality as C++ compatibility or promising rollback of external effects.
@@ -151,7 +151,7 @@ independent review. No new implementation or test task is introduced here.
 
 ### K02 — Export and Editor authoring, one agent
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#k02--export-and-editor-authoring-one-agent). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#k02--export-and-editor-authoring-one-agent). Current shared context is required before execution.
 
 <a id="pixie-task-246"></a>
 - `PIXIE-TASK-246` — **Status:** in-progress — B3: deliver the native SDK-aware exporter, accepted CLI/product policy, selected-runtime/descriptor/manifest identity and nonadjacent dependency resolution. Pass G3 with code/no-code runtime-only launch, asset/native/CRT closure, complete v2 scopes/presentation/seed/opaque data and unchanged v1 policy. Detect missing DLLs, mixed identities and development payload contamination without producer-machine paths.
@@ -161,23 +161,23 @@ independent review. No new implementation or test task is introduced here.
 
 ### B6/B7/B8 — Standalone adapters and conditional dependencies
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#b6b7b8--standalone-adapters-and-conditional-dependencies). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#b6b7b8--standalone-adapters-and-conditional-dependencies). Current shared context is required before execution.
 
 <a id="pixie-task-248"></a>
-- [PIXIE-TASK-248](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-248) — transferred; this location has no mutable status.
+- [PIXIE-TASK-248](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-248) — transferred; this location has no mutable status.
 
 <a id="pixie-task-249"></a>
 - [PIXIE-TASK-249](../PixieInspector/TASKLIST.md#pixie-task-249) — transferred; this location has no mutable status.
 
 ### K03 — External evidence and release preparation, one agent
 
-[Inherited workspace block](../../.governance/workplaces/void-workplace/TASKLIST.md#k03--external-evidence-and-release-preparation-one-agent). Current shared context is required before execution.
+[Inherited workspace block](../.governance/workplaces/void-workplace/TASKLIST.md#k03--external-evidence-and-release-preparation-one-agent). Current shared context is required before execution.
 
 <a id="pixie-task-251"></a>
-- [PIXIE-TASK-251](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-251) — transferred; this location has no mutable status.
+- [PIXIE-TASK-251](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-251) — transferred; this location has no mutable status.
 
 <a id="pixie-task-256"></a>
-- [PIXIE-TASK-256](../../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-256) — transferred; this location has no mutable status.
+- [PIXIE-TASK-256](../.governance/workplaces/void-workplace/TASKLIST.md#pixie-task-256) — transferred; this location has no mutable status.
 
 #### D09 — Accepted GLFW distribution policy
 
