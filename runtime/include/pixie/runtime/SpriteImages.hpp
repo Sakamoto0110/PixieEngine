@@ -19,6 +19,7 @@
 namespace pixie {
 
 struct Sprite;
+class SpriteAnimationPlayback;
 class SpriteAlphaOutlines;
 
 struct SpriteSource {
@@ -61,6 +62,10 @@ public:
     // Resolves the atlas source, or returns the direct source. An unavailable atlas frame
     // gives the centered checkerboard. Consume the view before the sprite or cache changes.
     PIXIE_RUNTIME_API SpriteSource Source(const Sprite& sprite);
+    PIXIE_RUNTIME_API SpriteSource Source(const Sprite& sprite, const SpriteAnimationPlayback* playback);
+    // Borrows a clip from a valid atlas and decoded image. Invalid or missing
+    // assets return null. The pointer is valid until the cache changes.
+    PIXIE_RUNTIME_API const SpriteAtlasAnimation* FindAnimation(const SpriteAtlasFrameRef& ref, std::string_view clip);
     void SetAnimationTime(double seconds) { animationTime_ = seconds; }
 
     // Reads the PNG again regardless of its timestamp. Returns whether it decoded. A failed
@@ -112,6 +117,7 @@ private:
     PIXIE_RUNTIME_API Entry& Find(std::string_view path);
     PIXIE_RUNTIME_API void Read(std::string_view path, Entry& entry);
     AtlasEntry& FindAtlas(std::string_view path);
+    const SpriteAtlasAnimation* FindAnimation(AtlasEntry& entry, std::string_view path, std::string_view clip);
     void ReadAtlas(std::string_view path, AtlasEntry& entry);
     bool CheckAtlasImage(std::string_view path, AtlasEntry& entry);
     void InvalidateOutlines();

@@ -6,6 +6,7 @@
 #include "pixie/runtime/Scene.hpp"
 #include "pixie/runtime/Shape.hpp"
 #include "pixie/runtime/Sprite.hpp"
+#include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
 #include "pixie/runtime/SpriteImages.hpp"
 #include "pixie/runtime/Transform2D.hpp"
@@ -85,6 +86,45 @@ Entity FindSceneEntity(World& world, std::uint64_t id) {
     });
     return found;
 }
+
+struct PlaybackFixture {
+    TemporaryFolder folder{"pixie-entity-animation-tests"};
+    SpriteImages images;
+    World world;
+
+    PlaybackFixture() {
+        const auto png = FlatPng(64, 32, {210, 20, 20, 255});
+        std::ofstream output(folder.path / "sheet.png", std::ios::binary);
+        output.write(reinterpret_cast<const char*>(png.data()), png.size());
+        std::ofstream(folder.path / "actors.atlas.json") << R"({
+            "format":"pixie-sprite-atlas","version":1,"image":"sheet.png","imageSize":[64,32],
+            "frames":[
+                {"id":"00000000000000000000000000000001","name":"first","rect":[0,0,8,16],"pivot":[0,0]},
+                {"id":"00000000000000000000000000000002","name":"second","rect":[16,0,16,16],"pivot":[0,0]},
+                {"id":"00000000000000000000000000000003","name":"last","rect":[40,0,24,16],"pivot":[0,0]}],
+            "animations":[{"name":"Run","fps":4,"loop":true,"frameIds":[
+                "00000000000000000000000000000001","00000000000000000000000000000002",
+                "00000000000000000000000000000003"]},
+                {"name":"Idle","fps":4,"loop":true,"frameIds":["00000000000000000000000000000001"]}]
+        })";
+        images.SetFolder(folder.path);
+        AddSpriteAnimationStep(world, images);
+    }
+
+    Entity Create(pxPoint at) {
+        Sprite sprite;
+        sprite.atlasFrame = {"actors.atlas.json", "00000000000000000000000000000001", "Run"};
+        auto entity = SpriteAt(world, at, std::move(sprite));
+        AddToScene(entity);
+        return entity;
+    }
+
+    void Step(double seconds) { world.Step(seconds, Input{}); }
+
+    pxRect Frame(Entity entity) {
+        return images.Source(entity.Get<Sprite>(), GetSpriteAnimation(entity)).region;
+    }
+};
 
 } // namespace
 
@@ -242,6 +282,67 @@ TEST(LegacySpriteWithoutAtlasFieldsKeepsItsImageRegionAndPivot) {
     CHECK(sprite.region.x == 4 && sprite.region.y == 8 && sprite.filter == SpriteFilter::Pixel);
     const auto geometry = ResolveSpriteGeometry(sprite, images);
     CHECK(geometry.pixelSize == pxVec2(16, 24) && geometry.pivot == pxVec2(0.25, 1));
+}
+
+TEST(SpritePlaybackStartsIndependentlyAndSignalsOneShotCompletionExactlyOnce) {
+    PlaybackFixture fixture;
+    const auto loop = fixture.Create({10, 10});
+    const auto once = fixture.Create({100, 10});
+    fixture.images.SetAnimationTime(.25);
+    const auto types = Types();
+    const auto authoredScene = WriteScene(fixture.world, types);
+    CHECK(PlaySpriteAnimation(loop));
+    CHECK(fixture.Frame(loop).x == 0 && fixture.Frame(once).x == 16);
+
+    fixture.Step(.25);
+    CHECK(fixture.Frame(loop).x == 16);
+    CHECK(PlaySpriteAnimation(once, "Run", SpriteAnimationMode::Once));
+    CHECK(fixture.Frame(once).x == 0);
+    CHECK(PickAt(fixture.world, {122, 16}, 0, &fixture.images) == entt::null);
+    fixture.Step(.5);
+    CHECK(fixture.Frame(loop).x == 0 && fixture.Frame(once).x == 40);
+    CHECK(PickAt(fixture.world, {122, 16}, 0, &fixture.images) == once.Id());
+
+    const auto* playback = GetSpriteAnimation(once);
+    CHECK(playback && !playback->Finished() && !playback->FinishedThisStep());
+    if (!playback) return;
+    fixture.Step(.25);
+    CHECK(playback->Finished() && playback->FinishedThisStep());
+    CHECK(!GetSpriteAnimation(loop)->Finished() && fixture.Frame(loop).x == 16);
+    CHECK(fixture.Frame(once).x == 40);
+    fixture.Step(.25);
+    CHECK(playback->Finished() && !playback->FinishedThisStep() && fixture.Frame(once).x == 40);
+
+    CHECK(RestartSpriteAnimation(once));
+    CHECK(!GetSpriteAnimation(once)->Finished() && fixture.Frame(once).x == 0);
+    fixture.Step(.75);
+    CHECK(GetSpriteAnimation(once)->FinishedThisStep());
+    CHECK(StopSpriteAnimation(once));
+    CHECK(!GetSpriteAnimation(once) && fixture.Frame(once).x == 16);
+    CHECK(WriteScene(fixture.world, types) == authoredScene);
+}
+
+TEST(SpritePlaybackCanSwitchClipsAndRespectsTheEntityFpsOverride) {
+    PlaybackFixture fixture;
+    const auto entity = fixture.Create({0, 0});
+    entity.Get<Sprite>().animationFps = 8;
+    CHECK(PlaySpriteAnimation(entity, "Idle"));
+    fixture.Step(1.0);
+    CHECK(fixture.Frame(entity).x == 0 && !GetSpriteAnimation(entity)->Finished());
+    CHECK(PlaySpriteAnimation(entity, "Run", SpriteAnimationMode::Once));
+    fixture.Step(.375);
+    CHECK(GetSpriteAnimation(entity)->FinishedThisStep() && fixture.Frame(entity).x == 40);
+    CHECK(PlaySpriteAnimation(entity, "missing", SpriteAnimationMode::Once));
+    fixture.Step(1.0);
+    CHECK(GetSpriteAnimation(entity)->Elapsed() == 0 && !GetSpriteAnimation(entity)->FinishedThisStep());
+    CHECK(fixture.Frame(entity).x == 0);
+
+    CHECK(PlaySpriteAnimation(entity, "Run", SpriteAnimationMode::Once));
+    std::ofstream(fixture.folder.path / "sheet.png", std::ios::binary) << "not a PNG";
+    CHECK(!fixture.images.Reload("sheet.png"));
+    fixture.Step(1.0);
+    CHECK(GetSpriteAnimation(entity)->Elapsed() == 0 && !GetSpriteAnimation(entity)->FinishedThisStep());
+    CHECK(fixture.Frame(entity).IsEmpty());
 }
 
 TEST(ATextFieldThatIsNotTextIsLeftAtItsDefault) {

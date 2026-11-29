@@ -18,6 +18,7 @@
 namespace pixie {
 
 class Fonts;
+class SpriteAnimationPlayback;
 class SpriteImages;
 class TextRenderer;
 class World;
@@ -32,6 +33,8 @@ struct SpriteGeometry {
 };
 
 PIXIE_RUNTIME_API SpriteGeometry ResolveSpriteGeometry(const Sprite& sprite, SpriteImages& images);
+PIXIE_RUNTIME_API SpriteGeometry ResolveSpriteGeometry(const Sprite& sprite, SpriteImages& images,
+                                                     const SpriteAnimationPlayback* playback);
 // The resolved size in image pixels before the transform's scale.
 PIXIE_RUNTIME_API pxVec2 SpritePixelSize(const Sprite& sprite, SpriteImages& images);
 

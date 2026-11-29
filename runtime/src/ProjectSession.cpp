@@ -16,6 +16,7 @@
 #include "pixie/runtime/PathDrawing.hpp"
 #include "pixie/runtime/ScreenCanvas.hpp"
 #include "pixie/runtime/ShapeDrawing.hpp"
+#include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/SceneMovement2D.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
 
@@ -184,6 +185,7 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
             warnings = report.warnings;
         }
         const int authoredFormat = SceneFormatVersion(*candidate);
+        AddSpriteAnimationStep(*candidate, images_);
         (candidateProject ? *candidateProject : *project_).Build(*candidate, candidateCamera);
         // After the project's Build, so a project that adds the step itself keeps its place.
         AddParticleStep(*candidate);

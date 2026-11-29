@@ -3,6 +3,7 @@
 #include "pixie/core/Log.hpp"
 #include "pixie/runtime/LightingDrawing.hpp"
 #include "pixie/runtime/Sprite.hpp"
+#include "pixie/runtime/SpriteAnimation.hpp"
 
 #include <format>
 #include <system_error>
@@ -55,6 +56,10 @@ const Texture& SpriteImages::TextureOf(std::string_view path) {
 }
 
 SpriteSource SpriteImages::Source(const Sprite& sprite) {
+    return Source(sprite, nullptr);
+}
+
+SpriteSource SpriteImages::Source(const Sprite& sprite, const SpriteAnimationPlayback* playback) {
     const auto& ref = sprite.atlasFrame;
     if (!ref.IsSet()) {
         return {sprite.image, sprite.region, sprite.pivot};
@@ -73,11 +78,14 @@ SpriteSource SpriteImages::Source(const Sprite& sprite) {
         return missing;
     }
     std::string_view frameId = ref.frameId;
-    if (!ref.animation.empty()) {
-        if (const auto* animation = entry.atlas->FindAnimation(ref.animation)) {
-            frameId = animation->FrameAt(animationTime_, sprite.animationFps);
-        } else if (entry.missingAnimations.insert(ref.animation).second) {
-            LogWarning(std::format("Sprite atlas {}: animation {} is missing", ref.atlas, ref.animation));
+    const std::string_view clip = playback ? playback->Clip() : std::string_view(ref.animation);
+    if (!clip.empty()) {
+        if (const auto* animation = FindAnimation(entry, ref.atlas, clip)) {
+            if (playback && playback->Finished()) {
+                frameId = animation->frameIds.back();
+            } else {
+                frameId = animation->FrameAt(playback ? playback->Elapsed() : animationTime_, sprite.animationFps);
+            }
         }
     }
     const auto* frame = entry.atlas->FindFrame(frameId);
@@ -92,6 +100,22 @@ SpriteSource SpriteImages::Source(const Sprite& sprite) {
         return missing;
     }
     return {entry.atlas->Image(), frame->region, frame->pivot};
+}
+
+const SpriteAtlasAnimation* SpriteImages::FindAnimation(AtlasEntry& entry, std::string_view path, std::string_view clip) {
+    const auto* animation = entry.atlas->FindAnimation(clip);
+    if (!animation && entry.missingAnimations.emplace(clip).second) {
+        LogWarning(std::format("Sprite atlas {}: animation {} is missing", path, clip));
+    }
+    return animation;
+}
+
+const SpriteAtlasAnimation* SpriteImages::FindAnimation(const SpriteAtlasFrameRef& ref, std::string_view clip) {
+    if (!ref.IsValid()) return nullptr;
+    auto& entry = FindAtlas(ref.atlas);
+    if (!entry.atlas) return nullptr;
+    const auto* animation = FindAnimation(entry, ref.atlas, clip);
+    return animation && CheckAtlasImage(ref.atlas, entry) ? animation : nullptr;
 }
 
 bool SpriteImages::CheckAtlasImage(std::string_view path, AtlasEntry& entry) {
