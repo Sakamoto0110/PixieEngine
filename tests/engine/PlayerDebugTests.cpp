@@ -194,19 +194,19 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
             // Inject the sequence after the native event poll so startup focus events
             // cannot cancel the text that follows the synthetic focus gain.
             const auto handle = window_->Handle();
-            const auto focus = glfwSetWindowFocusCallback(handle, nullptr);
-            glfwSetWindowFocusCallback(handle, focus);
-            const auto resize = glfwSetFramebufferSizeCallback(handle, nullptr);
-            glfwSetFramebufferSizeCallback(handle, resize);
-            const auto joystick = glfwSetJoystickCallback(nullptr);
-            glfwSetJoystickCallback(joystick);
-            CHECK(focus && resize && joystick);
+            const auto focusCallback = glfwSetWindowFocusCallback(handle, nullptr);
+            glfwSetWindowFocusCallback(handle, focusCallback);
+            const auto resizeCallback = glfwSetFramebufferSizeCallback(handle, nullptr);
+            glfwSetFramebufferSizeCallback(handle, resizeCallback);
+            const auto joystickCallback = glfwSetJoystickCallback(nullptr);
+            glfwSetJoystickCallback(joystickCallback);
+            CHECK(focusCallback && resizeCallback && joystickCallback);
             // A focus loss cancels pending game input but keeps resize and connection events.
             Character(handle, 'x');
-            if (resize) resize(handle, 701, 503);
-            if (joystick) joystick(GLFW_JOYSTICK_LAST, GLFW_CONNECTED);
-            if (focus) focus(handle, GLFW_FALSE);
-            if (focus) focus(handle, GLFW_TRUE);
+            if (resizeCallback) resizeCallback(handle, 701, 503);
+            if (joystickCallback) joystickCallback(GLFW_JOYSTICK_LAST, GLFW_CONNECTED);
+            if (focusCallback) focusCallback(handle, GLFW_FALSE);
+            if (focusCallback) focusCallback(handle, GLFW_TRUE);
             Character(handle, 0x03A9);
 
             int phase = 0;
