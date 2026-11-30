@@ -184,7 +184,16 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
     public:
         bool Start(pixie::Window& window) override {
             window_ = &window;
-            const auto handle = window.Handle();
+            return true;
+        }
+
+        void Update(const pixie::FrameTime&, const pixie::Input& input) override {
+            if (checked_) return;
+            checked_ = true;
+
+            // Inject the sequence after the native event poll so startup focus events
+            // cannot cancel the text that follows the synthetic focus gain.
+            const auto handle = window_->Handle();
             const auto focus = glfwSetWindowFocusCallback(handle, nullptr);
             glfwSetWindowFocusCallback(handle, focus);
             const auto resize = glfwSetFramebufferSizeCallback(handle, nullptr);
@@ -199,10 +208,7 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
             if (focus) focus(handle, GLFW_FALSE);
             if (focus) focus(handle, GLFW_TRUE);
             Character(handle, 0x03A9);
-            return true;
-        }
 
-        void Update(const pixie::FrameTime&, const pixie::Input& input) override {
             int phase = 0;
             for (const auto& event : input.Events()) {
                 if (const auto* text = std::get_if<pixie::TextInputEvent>(&event)) {
@@ -226,6 +232,7 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
 
     private:
         pixie::Window* window_ = nullptr;
+        bool checked_ = false;
     } app;
 
     pixie::RunConfig config;
