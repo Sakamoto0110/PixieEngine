@@ -62,11 +62,14 @@ struct WorldPresentation2D {
     std::uint64_t camera = 0; // Stable entity SceneId; zero means session fallback.
     bool operator==(const WorldPresentation2D&) const = default;
 };
-// An authored camera's center comes from Transform2D.position. Rotation/scale have
-// no camera meaning; unsupported projection policies are not inferred.
+// An authored camera's center comes from Transform2D.position.
 struct CameraComponent2D {
     double zoom = 1;
     bool enabled = true;
+};
+// Optional planar perspective for an authored Camera2D.
+struct CameraTilt2D {
+    double degrees = 0;
 };
 
 PIXIE_RUNTIME_API std::string ValidatePresentation2D(const WorldPresentation2D& value);

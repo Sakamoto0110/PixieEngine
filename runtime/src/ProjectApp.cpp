@@ -25,6 +25,9 @@ bool ProjectApp::Start(Window& window) {
         LogError(std::format("{}: {}", session_.ProjectName(), session_.Error()));
         return false;
     }
+    if (session_.ViewportCameraSelection() == CameraSelection2D{}) {
+        session_.SetViewportCamera({CameraSelectionKind2D::Gameplay, 0, {}});
+    }
     LogInfo(std::format("{}: started", session_.ProjectName()));
     return true;
 }

@@ -474,7 +474,9 @@ from live runtime handles.
 `pixie_viewport_camera_set/get` manage session-only camera intent. Kind 0 selects the free
 camera with both IDs zero. Kind 1 selects defaults, with entity ID zero and an optional
 Scene scope ID. Kind 2 requires a nonzero entity Scene ID and accepts an optional Scene
-scope ID for fallback. `pixie_viewport_camera_resolve` reports the resolved center in world
+scope ID for fallback. Kind 3 follows the active World's
+[gameplay camera](../runtime/REFERENCE.md#gameplay-camera) and requires both IDs to be zero.
+`pixie_viewport_camera_resolve` reports the resolved center in world
 units, zoom in pixels per world unit, and source (0 free, 1 entity, 2 Scene default,
 3 World default). Capacity zero measures diagnostic bytes excluding NUL. Missing or
 disabled references retain intent and produce a diagnostic. Drawing, coordinates, picking

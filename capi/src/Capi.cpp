@@ -776,7 +776,8 @@ PixieResult pixie_presentation_snapshot(PixieSession* s, char* buffer, int32_t c
 }
 PixieResult pixie_viewport_camera_set(PixieSession* s, int32_t kind, uint64_t entity, uint64_t scene) {
     PIXIE_REQUIRE_SESSION(s);
-    if (kind < 0 || kind > 2 || (kind == 2 ? entity == 0 : entity != 0) || (kind == 0 && scene != 0))
+    if (kind < 0 || kind > 3 || (kind == 2 ? entity == 0 : entity != 0) ||
+        ((kind == 0 || kind == 3) && scene != 0))
         return Fail(PIXIE_ERROR_ARGUMENT, "invalid viewport camera choice");
     s->session.SetViewportCamera({static_cast<pixie::CameraSelectionKind2D>(kind), entity, pixie::ScopeId{scene}});
     return PIXIE_OK;

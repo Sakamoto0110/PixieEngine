@@ -1049,6 +1049,24 @@ TEST(ShadowLayersChooseTheOccluders) {
     CHECK(Near(behind(1, 0xFF, false), 255));
 }
 
+TEST(TiltedGroundKeepsShadowsWhenTheLightRangeCrossesTheCameraPlane) {
+    Lab lab;
+    auto& camera = lab.session->GetCamera();
+    CHECK(camera.SetTiltDegrees(60));
+    CHECK(!std::isfinite(camera.WorldToScreen({0, 220}).y));
+    lab.Settings(Dark());
+    lab.Add({0, 10}).Add<pixie::Light2D>(FlatLight(210.0, 2.0));
+    Box(lab, {0, 30}, {8, 6});
+    const auto pixels = lab.Render();
+    const auto sample = [&](pxPoint world) {
+        const auto screen = camera.WorldToScreen(world);
+        return Channel(pixels, static_cast<int>(screen.x), static_cast<int>(screen.y));
+    };
+    CHECK(sample({0, 56}) < 8);
+    CHECK(Near(sample({38, 56}), 255, 2));
+    CHECK(Near(sample({0, -40}), 255, 2));
+}
+
 // LIT-006: an occluder's interior is lit as if it were not there, unless it shadows itself.
 TEST(SelfShadowDarkensOnlyWhenAsked) {
     for (const bool self : {false, true}) {

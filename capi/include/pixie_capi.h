@@ -246,9 +246,10 @@ PIXIE_API uint64_t pixie_capabilities(void);
 /// Copies a presentation catalog with persistent IDs. Capacity 0 measures UTF-8 bytes excluding NUL.
 PIXIE_API PixieResult pixie_presentation_snapshot(PixieSession* session, char* buffer, int32_t capacity, int32_t* length);
 /** Select viewport camera intent for this session.
- * Kind 0 is free (both IDs zero), 1 uses Scene/World defaults (entity zero),
- * and 2 selects an explicit entity (nonzero entity Scene ID). The scene argument
- * is an optional scope ID for kinds 1 and 2. The choice does not author the scene. */
+ * Kind 0 is free and 3 follows gameplay (both IDs zero for either).
+ * Kind 1 uses Scene/World defaults (entity zero) and 2 selects an explicit entity
+ * (nonzero entity Scene ID). The scene argument is an optional scope ID for kinds 1 and 2.
+ * The choice is session-only. */
 PIXIE_API PixieResult pixie_viewport_camera_set(PixieSession* session, int32_t kind, uint64_t entity, uint64_t scene);
 /// Copies the camera selection intent, which can refer to an unavailable camera or scope.
 PIXIE_API PixieResult pixie_viewport_camera_get(PixieSession* session, int32_t* kind, uint64_t* entity, uint64_t* scene);

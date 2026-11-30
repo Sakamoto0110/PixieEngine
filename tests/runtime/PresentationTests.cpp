@@ -1,10 +1,15 @@
 #include "Check.hpp"
+#include "pixie/runtime/CameraBounds2D.hpp"
+#include "pixie/runtime/CameraFollow2D.hpp"
+#include "pixie/runtime/GameplayCamera.hpp"
 #include "pixie/runtime/Presentation2D.hpp"
 #include "pixie/runtime/LightingEnvironment2D.hpp"
 #include "pixie/runtime/ViewportCamera2D.hpp"
 #include "pixie/runtime/Scene.hpp"
 #include "pixie/runtime/Transform2D.hpp"
 #include <nlohmann/json.hpp>
+#include <cmath>
+#include <limits>
 
 using namespace pixie;
 
@@ -102,4 +107,171 @@ TEST(StableAuthoredCameraFallbackAndUndoIntent) {
     CHECK(resolved.kind == CameraResolutionKind2D::WorldDefault && resolved.camera.Center() == pxPoint(60, 70));
     CHECK(selection.entity == 99 && selection.scene.value == 7);
     CHECK(ResolveViewportCamera2D(world, free, {}).camera.Center() == free.Center());
+}
+
+TEST(GameplayCameraSelectionIsWorldLocalAndKeepsViewportOverridesIndependent) {
+    World world;
+    Camera2D free;
+    free.SetViewport({640, 480});
+    free.SetCenter({1, 2});
+    auto global = world.Create();
+    global.Add<SceneId>(SceneId{11});
+    global.Add<Transform2D>().position = {20, 30};
+    global.Add<CameraComponent2D>().zoom = 2;
+    auto local = world.Create();
+    local.Add<SceneId>(SceneId{12});
+    local.Add<Transform2D>().position = {40, 50};
+    local.Add<CameraComponent2D>().zoom = 3;
+    WorldPresentation2D settings;
+    settings.camera = 11;
+    CHECK(world.SetPresentation(settings));
+    CHECK(world.CreateScope(ScopeId{7}, "room"));
+    CHECK(world.SetScopeCamera(ScopeId{7}, 12));
+
+    const CameraSelection2D gameplay{CameraSelectionKind2D::Gameplay, 0, {}};
+    const auto resolve = [&] { return ResolveViewportCamera2D(world, free, gameplay); };
+    CHECK(resolve().kind == CameraResolutionKind2D::WorldDefault);
+    CHECK(SetGameplayCamera(world, {GameplayCameraKind::Defaults, 0, ScopeId{7}}));
+    CHECK(resolve().kind == CameraResolutionKind2D::SceneDefault);
+    CHECK(SetGameplayCamera(world, {GameplayCameraKind::Entity, 11, ScopeId{7}}));
+    CHECK(resolve().kind == CameraResolutionKind2D::Entity && resolve().entity == 11);
+    global.Get<Transform2D>().position = {60, 70};
+    CHECK(resolve().camera.WorldToScreen({60, 70}) == pxPoint(320, 240));
+    CHECK(!SetGameplayCamera(world, {GameplayCameraKind::Entity, 0, {}}));
+    CHECK(resolve().entity == 11);
+    CHECK(ResolveViewportCamera2D(world, free, {}).camera.Center() == free.Center());
+    world.Destroy(global);
+    const auto fallback = resolve();
+    CHECK(fallback.kind == CameraResolutionKind2D::SceneDefault && !fallback.diagnostic.empty());
+    CHECK(GetGameplayCamera(world).entity == 11);
+    CHECK(SetGameplayCamera(world, {GameplayCameraKind::Free, 0, {}}));
+    CHECK(resolve().camera.Center() == free.Center() && resolve().diagnostic.empty());
+
+    World next;
+    CHECK(GetGameplayCamera(next).kind == GameplayCameraKind::Defaults);
+}
+
+TEST(CameraFollowUsesElapsedSecondsWithoutChangingTheAuthoredCamera) {
+    const auto run = [](int steps) {
+        World world;
+        Camera2D free;
+        auto camera = world.Create("Camera");
+        camera.Add<SceneId>(SceneId{11});
+        camera.Add<Transform2D>().position = {500, 600};
+        camera.Add<CameraComponent2D>().zoom = 2;
+        auto player = world.Create();
+        player.Add<Transform2D>().position = {8, 12};
+        const CameraSelection2D choice{CameraSelectionKind2D::Entity, 11, {}};
+        ComponentTypes types;
+        DescribeRuntimeComponents(types);
+        const auto authored = WriteScene(world, types);
+
+        CHECK(SetCameraFollow2D(camera, player, {{2, -2}, {0.25}}));
+        CHECK(ResolveViewportCamera2D(world, free, choice).camera.Center() == pxPoint(10, 10));
+        player.Get<Transform2D>().position = {88, -28};
+        for (int step = 0; step < steps; ++step) world.Step(0.25 / steps, {});
+
+        CHECK(camera.Get<Transform2D>().position == pxPoint(500, 600));
+        CHECK(WriteScene(world, types) == authored);
+        const auto resolved = ResolveViewportCamera2D(world, free, choice);
+        CHECK(resolved.kind == CameraResolutionKind2D::Entity && resolved.camera.Zoom() == 2);
+        return resolved.camera.Center();
+    };
+
+    const auto single = run(1);
+    const auto multiple = run(16);
+    CHECK(std::abs(single.x - 50) < 1e-10 && std::abs(single.y + 10) < 1e-10);
+    CHECK(std::abs(single.x - multiple.x) < 1e-10 && std::abs(single.y - multiple.y) < 1e-10);
+}
+
+TEST(CameraFollowSamplesCompletedMovementAndRetainsTheCenterWhenTheTargetIsLost) {
+    World world;
+    Camera2D free;
+    auto camera = world.Create();
+    camera.Add<SceneId>(SceneId{11});
+    camera.Add<Transform2D>().position = {3, 6};
+    camera.Add<CameraComponent2D>();
+    auto target = world.Create();
+    target.Add<Transform2D>().position = {10, 20};
+    const auto center = [&] {
+        return ResolveViewportCamera2D(world, free, {CameraSelectionKind2D::Entity, 11, {}}).camera.Center();
+    };
+    CHECK(SetCameraFollow2D(camera, target, {{0, 0}, {0.25}}));
+    CHECK(!SetCameraFollow2D(camera, camera));
+    CHECK(!SetCameraFollow2D(camera, target, {{0, 0}, {-1}}));
+    CHECK(!SetCameraFollow2D(camera, target, {{std::numeric_limits<double>::infinity(), 0}, {0}}));
+    World foreign;
+    auto other = foreign.Create();
+    other.Add<Transform2D>();
+    CHECK(!SetCameraFollow2D(camera, other));
+    CHECK(center() == pxPoint(10, 20));
+
+    world.AddSystem(SystemPhase::PostUpdate, "move follow target", [target](World& current, const FrameTime&, const Input&) {
+        if (current.Steps() != 0) return;
+        current.Defer([target](World&) { target.Get<Transform2D>().position = {110, 20}; });
+    });
+    world.Step(0.25, {});
+    const auto halfway = center();
+    CHECK(std::abs(halfway.x - 60) < 1e-10 && halfway.y == 20);
+    world.Destroy(target);
+    auto replacement = world.Create();
+    replacement.Add<Transform2D>().position = {30, 20};
+    world.Step(0.25, {});
+    CHECK(center() == halfway);
+    CHECK(SetCameraFollow2D(camera, replacement));
+    CHECK(center() == halfway);
+    CHECK(SetCameraFollow2D(camera, replacement, {{4, -2}, {0}}));
+    CHECK(center() == pxPoint(34, 18));
+    replacement.Get<Transform2D>().position = {90, 70};
+    world.Step(0.25, {});
+    CHECK(center() == pxPoint(94, 68));
+    CHECK(ClearCameraFollow2D(camera));
+    CHECK(!ClearCameraFollow2D(camera));
+    CHECK(center() == pxPoint(3, 6));
+}
+
+TEST(AuthoredCameraBoundsRoundTripAndResolveSeparatelyForEachViewport) {
+    ComponentTypes types;
+    DescribeRuntimeComponents(types);
+    World authored;
+    CHECK(ReadScene(authored, types, R"({"format":"pixie-scene","version":2,"sceneScopes":[],
+      "entities":[{"id":"b","components":{"Transform2D":{"position":[150,80]},"Camera2D":{"zoom":2},
+        "CameraBounds2D":{"minimum":[10,20],"maximum":[150,100]}}}]})").ok);
+    World world;
+    CHECK(ReadScene(world, types, WriteScene(authored, types)).ok);
+    const auto cameras = world.Registry().view<const CameraBounds2D>();
+    CHECK(cameras.begin() != cameras.end());
+    if (cameras.begin() == cameras.end()) return;
+    const auto id = *cameras.begin();
+    CHECK(cameras.get<const CameraBounds2D>(id).maximum == pxPoint(150, 100));
+    const CameraSelection2D selected{CameraSelectionKind2D::Entity, 11, {}};
+    Camera2D free;
+    free.SetViewport({80, 80});
+    free.SetCenter({170, 110});
+    CHECK(ResolveViewportCamera2D(world, free, selected).camera.Center() == pxPoint(130, 80));
+    free.SetViewport({400, 120});
+    CHECK(ResolveViewportCamera2D(world, free, selected).camera.Center() == pxPoint(80, 70));
+    CHECK(ResolveViewportCamera2D(world, free, {}).camera.Center() == free.Center());
+    world.Registry().get<CameraBounds2D>(id).maximum = {0, 0};
+    CHECK(ResolveViewportCamera2D(world, free, selected).camera.Center() == pxPoint(150, 80));
+}
+
+TEST(AuthoredCameraTiltRoundTripsAndLeavesOtherCamerasOrthographic) {
+    ComponentTypes types;
+    DescribeRuntimeComponents(types);
+    World authored;
+    CHECK(ReadScene(authored, types, R"({"format":"pixie-scene","version":2,"sceneScopes":[],"entities":[
+      {"id":"1","components":{"Transform2D":{},"Camera2D":{},"CameraTilt2D":{"degrees":50}}},
+      {"id":"2","components":{"Transform2D":{},"Camera2D":{}}}]})").ok);
+    World world;
+    CHECK(ReadScene(world, types, WriteScene(authored, types)).ok);
+    Camera2D free;
+    free.SetViewport({640, 480});
+    CHECK(free.SetTiltDegrees(10));
+    const auto resolve = [&](std::uint64_t id) {
+        return ResolveViewportCamera2D(world, free, {CameraSelectionKind2D::Entity, id, {}});
+    };
+    CHECK(resolve(1).kind == CameraResolutionKind2D::Entity && resolve(1).camera.TiltDegrees() == 50);
+    CHECK(resolve(2).kind == CameraResolutionKind2D::Entity && resolve(2).camera.TiltDegrees() == 0);
+    CHECK(resolve(3).kind == CameraResolutionKind2D::Free && resolve(3).camera.TiltDegrees() == 10);
 }

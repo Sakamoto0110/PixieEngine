@@ -31,6 +31,14 @@ double Reach(pxVec2 size, pxVec2 scale) {
 
 pxRect PaddedView(const Camera2D& camera, double pixels) {
     const pxRect view = camera.VisibleWorld();
+    if (camera.TiltDegrees() != 0.0) {
+        const auto size = camera.Viewport();
+        const auto topLeft = camera.ScreenToWorld({-pixels, -pixels});
+        const auto bottomRight = camera.ScreenToWorld({size.width + pixels, size.height + pixels});
+        if (std::isfinite(topLeft.x) && std::isfinite(bottomRight.y)) {
+            return {topLeft.x, topLeft.y, 2.0 * (camera.Center().x - topLeft.x), bottomRight.y - topLeft.y};
+        }
+    }
     const double pad = pixels / std::max(camera.Zoom(), 1e-12);
     return pxRect(view.x - pad, view.y - pad, view.width + 2.0 * pad, view.height + 2.0 * pad);
 }

@@ -4,6 +4,8 @@
 #include "pixie/runtime/Attractor.hpp"
 #include "pixie/runtime/AttractorAffector.hpp"
 #include "pixie/runtime/ComponentTypes.hpp"
+#include "pixie/render/2d/Camera2D.hpp"
+#include "pixie/runtime/CameraBounds2D.hpp"
 #include "pixie/runtime/InteractionAffector.hpp"
 #include "pixie/runtime/Lighting2D.hpp"
 #include "pixie/runtime/ParticleSpawner.hpp"
@@ -67,6 +69,14 @@ void DescribeRuntimeComponents(ComponentTypes& types) {
         .Tooltip("Projection zoom of this authored camera. Invalid values use the next viewport camera fallback.")
         .Field<&CameraComponent2D::enabled>("enabled")
         .Tooltip("Whether this authored camera can be selected by a viewport or default camera reference.");
+    types.Add<CameraTilt2D>("CameraTilt2D")
+        .Field<&CameraTilt2D::degrees>("degrees").Range(0.0, Camera2D::kMaxTiltDegrees).Scrub(1.0)
+        .Tooltip("Tilt from straight down in degrees. Zero uses an orthographic view.");
+    types.Add<CameraBounds2D>("CameraBounds2D")
+        .Field<&CameraBounds2D::minimum>("minimum")
+        .Tooltip("Top-left corner of the allowed camera area in world units.").Scrub(1.0)
+        .Field<&CameraBounds2D::maximum>("maximum")
+        .Tooltip("Bottom-right corner in world units. Both coordinates must exceed the minimum to apply the limits.").Scrub(1.0);
     types.Add<Velocity2D>("Velocity2D")
         .Field<&Velocity2D::linear>("linear")
         .Tooltip("How fast the entity moves, in world units per second. The World adds it to the position "

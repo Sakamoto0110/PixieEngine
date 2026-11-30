@@ -1,4 +1,5 @@
 #include "pixie/runtime/World.hpp"
+#include "CameraFollow2DInternal.hpp"
 #include "Parenting2DInternal.hpp"
 #include "pixie/runtime/Lighting2D.hpp"
 #include <stdexcept>
@@ -342,6 +343,7 @@ void World::Step(double delta, const Input& input) {
     stepping_ = false;
     FinishStep();
     detail::RefreshParenting2D(*this);
+    detail::AdvanceCameraFollows2D(*this, delta);
     ++steps_;
     elapsed_ += delta;
 }

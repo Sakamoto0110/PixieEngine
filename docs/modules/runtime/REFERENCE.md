@@ -102,6 +102,9 @@ these declarations under `include/pixie/runtime/`. Link `Pixie::Runtime`.
 | `ParticlePhysics2D.hpp` | [Dynamic particle tuning, diagnostics and movement](#native-dynamic-particles) |
 | `Lighting2D.hpp`, `LightingDrawing.hpp`, `LightingEnvironment2D.hpp` | [Light sources, surface roles and viewport lighting](#lighting) |
 | `Presentation2D.hpp`, `ViewportCamera2D.hpp` | [Authored presentation and resolved viewport camera](#canonical-presentation-and-viewport-camera-contexts) |
+| `GameplayCamera.hpp` | [Game-controlled camera selection](#gameplay-camera) |
+| `CameraFollow.hpp`, `CameraFollow2D.hpp` | [Smooth entity follow](#smooth-camera-follow) |
+| `CameraBounds2D.hpp` | [Camera bounds](#camera-bounds) |
 | `PlayerExit.hpp` | Player exit request stored in World context |
 | `Export.hpp` | Platform import/export annotations |
 
@@ -146,7 +149,8 @@ Use `World::Defer` when edits would invalidate iterated storage.
 4. Refresh attached poses, then run `PostUpdate` systems in registration order. Systems such as
    the particle step can consume the completed movement.
 5. Clear `IsStepping()`. Apply queued destructions and then deferred actions, each in request order.
-   Refresh attached poses again and advance the step count and elapsed time.
+   Refresh attached poses, advance camera follow from the completed positions, then advance
+   the step count and elapsed time.
 
 Each system and Behaviour receives the World's `FrameTime`: `delta`, `elapsed` (the World's
 simulated seconds before this step), and `index` (the World's step count before this step); `alpha`
@@ -1556,8 +1560,9 @@ explicitly selects that Scene Environment; entity selection and membership do no
 select a view. Lighting installation/enabled state remains a separate World choice.
 
 ViewportCamera2D.hpp resolves stable CameraComponent2D references with Scene/World
-default fallback to the existing free camera. Camera center comes from Transform2D;
-zoom must be finite within Camera2D limits. A resolution owns its camera value and
+default fallback to the existing free camera. The camera center uses the resolved follow
+position when configured and otherwise comes from `Transform2D`. Zoom must be finite
+within Camera2D limits. A resolution owns its camera value and
 keeps no raw ECS pointers. Deleted/disabled targets diagnose and fall through while
 caller-owned stable selection intent can survive undo, Play/Stop and reconstruction.
 ProjectSession rendering and C API drawing/picking use the same resolved camera.
@@ -1574,3 +1579,75 @@ The caller must publish through qualified project reconstruction. This is distin
 `ReadEntities(World&, ...)`, whose raw registry-hook rollback limitations remain documented.
 Factory-qualified Edit publication preserves live RNG progression when the authored seed is unchanged; an explicit new seed keeps its newly initialized generator. Loading and Play lifecycle
 operations retain their explicit seed/reconstruction semantics.
+
+### Gameplay camera
+
+`GameplayCamera.hpp` stores the game camera choice in the live World. Use
+`SetGameplayCamera` during build or gameplay to select a camera by stable entity
+`SceneId`, use the authored defaults for an optional Scene scope, or use the host's
+free camera. An unavailable explicit choice falls through to the Scene default,
+then the World default, then the free camera. The choice lasts for that World
+instance. Saving does not persist gameplay choices.
+
+The standalone player follows gameplay by default. An embedded host may select
+`CameraSelectionKind2D::Gameplay` for a viewport to show the same game camera.
+Other viewports retain their own camera choices. `Project::BeforeStep` receives
+the free camera. To convert a gameplay pointer using the active view, resolve
+`CameraSelectionKind2D::Gameplay` with `ResolveViewportCamera2D` and use the
+returned camera's `ScreenToWorld`. To move an entity camera, update its
+`Transform2D` position directly or through the parenting API when it is attached.
+
+Gameplay selection holds stable IDs and leaves projection to the resolver. The
+2D resolver builds a `Camera2D`, which produces the render module's matrix and
+viewport snapshot, `View`.
+
+### Smooth camera follow
+
+Include `pixie/runtime/CameraFollow2D.hpp` and bind a camera entity to a live
+target with `Transform2D` in the same World. The target can be generated at
+runtime. The camera still uses the ordinary viewport selection rules.
+
+```cpp
+pixie::SetCameraFollow2D(camera, player, {{0.0, -24.0}, {0.15}});
+```
+
+The offset is in world units. The smoothing half-life is in seconds. A value
+of `0.15` halves the remaining distance to a stationary target every 0.15
+simulated seconds. A zero half-life follows at full speed. The first binding
+centers on the target plus offset immediately. Binding again with a positive
+half-life keeps the current center for a smooth handoff.
+
+Follow samples the evaluated target position at the end of each completed fixed
+step. All viewport queries use that same center until the next step. Losing the
+target or its usable transform holds the last center. `ClearCameraFollow2D`
+returns the camera to its own transform. Follow state is local to the live
+camera and leaves the saved scene unchanged.
+
+`CameraFollowSmoothing` computes a scalar blend weight in simulated time. The
+2D controller applies it to the center before normal `Camera2D` projection.
+
+### Camera bounds
+
+Add `CameraBounds2D` to a camera entity and set `minimum` and `maximum` to
+the two corners of its allowed area in world units. A room can save its
+bounds on its default camera. Both coordinates of `maximum` must exceed
+`minimum`. Empty, reversed or nonfinite bounds are ignored.
+
+The viewport resolver constrains the center after follow and zoom. Each axis
+keeps the whole view inside the limit when it fits. When an axis is wider than
+the room, the view centers on that axis and retains the configured zoom.
+The simulation keeps its unbounded follow position, so each viewport can resolve
+the same camera at its own size. The free camera has independent navigation.
+
+### Top-down perspective
+
+Add `CameraTilt2D` to an authored camera entity with `Camera2D` and
+`Transform2D`. Its `degrees` field ranges from 0 to 60. The default camera
+projection is orthographic. Invalid angles use the next viewport fallback.
+Code can also set the projection of a free camera with
+`Camera2D::SetTiltDegrees(50)`.
+
+The resolver applies tilt alongside zoom and constrains the resulting ground
+footprint after following the target. Culling, rendering and pointer picking
+use that same view. Sprites and shapes lie on the projected plane. HUD elements
+continue in pixel space. See the [render contract](../render/REFERENCE.md#view-and-coordinates).
