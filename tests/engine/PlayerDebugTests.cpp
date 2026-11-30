@@ -185,8 +185,9 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
         bool Start(pixie::Window& window) override {
             window_ = &window;
             const auto handle = window.Handle();
+            // Invoke the installed focus callback explicitly so desktop focus changes
+            // cannot cancel the synthetic text before the first fixed update.
             const auto focus = glfwSetWindowFocusCallback(handle, nullptr);
-            glfwSetWindowFocusCallback(handle, focus);
             const auto resize = glfwSetFramebufferSizeCallback(handle, nullptr);
             glfwSetFramebufferSizeCallback(handle, resize);
             const auto joystick = glfwSetJoystickCallback(nullptr);

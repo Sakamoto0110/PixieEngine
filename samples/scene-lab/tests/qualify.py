@@ -4,6 +4,7 @@ import math
 import re
 from pathlib import Path
 import subprocess
+import sys
 import time
 import uuid
 
@@ -59,7 +60,11 @@ class Player:
         data = {"jsonrpc": "2.0", "id": self.sequence, "method": "world." + method, "params": params}
         start = time.perf_counter()
         self.pipe.write((json.dumps(data, separators=(",", ":")) + "\n").encode())
-        response = json.loads(self.pipe.readline())
+        reply = self.pipe.readline()
+        if not reply:
+            raise RuntimeError(f"Player channel closed during {data['method']} "
+                               f"(player exit status: {self.process.poll()}).")
+        response = json.loads(reply)
         if response.get("id") != self.sequence or "error" in response:
             raise RuntimeError(response)
         result = response["result"]
@@ -565,9 +570,15 @@ def main():
     if output.exists():
         output = output / ("run-" + uuid.uuid4().hex[:12])
     output.mkdir(parents=True)
-    with Player(args.player.resolve(), args.project.resolve(), output) as player:
-        qualify(player)
-    log = (output / "player.log").read_text(encoding="utf-8", errors="replace")
+    log_path = output / "player.log"
+    try:
+        with Player(args.player.resolve(), args.project.resolve(), output) as player:
+            qualify(player)
+    except Exception:
+        if log_path.is_file():
+            print(log_path.read_text(encoding="utf-8", errors="replace"), file=sys.stderr, end="")
+        raise
+    log = log_path.read_text(encoding="utf-8", errors="replace")
     transitions = re.findall(r"Destination [0-9a-f]+: (preloaded|on-demand) scene, ([0-9.]+) ms ready", log)
     require(len(transitions) == 16 and all(source == "preloaded" for source, _ in transitions),
             f"Every transfer to an adjacent room must consume its preload: {transitions}")
