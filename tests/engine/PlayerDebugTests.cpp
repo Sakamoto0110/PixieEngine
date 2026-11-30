@@ -6,6 +6,7 @@
 #include <GLFW/glfw3.h>
 #include <array>
 #include <chrono>
+#include <thread>
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -203,7 +204,15 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
             return true;
         }
 
+        std::optional<bool> DefaultPolygonAntialiasing() const override {
+            // Exercise a frame with multiple fixed updates after the injected events.
+            if (!observed_) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            return std::nullopt;
+        }
+
         void Update(const pixie::FrameTime&, const pixie::Input& input) override {
+            if (observed_) return;
+            observed_ = true;
             int phase = 0;
             for (const auto& event : input.Events()) {
                 if (const auto* text = std::get_if<pixie::TextInputEvent>(&event)) {
@@ -227,6 +236,7 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
 
     private:
         pixie::Window* window_ = nullptr;
+        bool observed_ = false;
     } app;
 
     pixie::RunConfig config;

@@ -17,10 +17,11 @@ class Player:
         self.sequence = 0
         self.requests = []
         self.log = (output / "player.log").open("wb")
+        # Route assertions use world coordinates. Captures can use the runner's framebuffer size.
         self.process = subprocess.Popen(
             [str(executable), "--project", str(project), "--dev-channel", self.channel,
              "--dev-capture-dir", str(output), "--dev-hidden", "on",
-             "--size", "1280x720", "--fps", "60", "--vsync", "off",
+             "--fps", "60", "--vsync", "off",
              "--telemetry", "on", "--quit-after", "180"],
             cwd=output, stdout=self.log, stderr=subprocess.STDOUT,
         )
