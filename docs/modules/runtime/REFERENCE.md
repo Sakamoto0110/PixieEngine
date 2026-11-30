@@ -86,6 +86,7 @@ All under `runtime/include/pixie/runtime/`:
 | `Text.hpp` | `Text`, text in the scene |
 | `TextDrawing.hpp` | `TextBlock`, `TextCorners`, `TextContains`, and `SubmitText` |
 | `UserData.hpp` | `UserDataFolder`, the folder for a game's own files, and `UserDataFolderName` |
+| `Checkpoint.hpp` | Versioned checkpoint slots and restoring independent destinations with game data |
 | `SpriteDrawing.hpp` | `SubmitSprites`, `TextSources`, `SpritePixelSize`, `SpritePoint`, `SpriteLocal`, `SpriteCorners`, `SpriteContains`, `ForEachDrawnInOrder`, and `ForEachSpriteInDrawOrder` |
 | `Name.hpp` | `Name`, an optional label |
 | `ShapeDrawing.hpp` | `SubmitShapes`, the render system for shapes |
@@ -787,10 +788,37 @@ Reentering a destination reloads its saved data with fresh physics, clock and
 triggers. The host clears held game controls after successful publication.
 
 Independent destinations use a fresh Project factory with the cooperative
-candidate lifecycle described below. Code may explicitly share progress values
-through its factory or an owned module value. Keep registry pointers, entity
-handles and simulation resources bound to their World. Build and teardown avoid
-side effects on the live destination or shared progress.
+candidate lifecycle described below. A game can use
+`SetDestinationHandoff(world, payload)` during a live step to supply progress for
+a pending ordinary request. Each update replaces the previous value, and
+`DestinationHandoff(world)` in the candidate Build borrows the latest value.
+The handoff is limited to 4 MiB and remains in memory for that request.
+Keep registry pointers, entity handles and simulation resources bound to their
+World. Build and teardown avoid side effects on the live destination or shared
+progress.
+
+### Save slots and checkpoints
+
+Game code includes [Checkpoint.hpp](../../../runtime/include/pixie/runtime/Checkpoint.hpp).
+A `Checkpoint` pairs the stable destination ID with up to 4 MiB of game-owned
+UTF-8 data. The project chooses which values to record and owns its payload
+schema and version. For example, a game can save the player's position, inventory
+and puzzle flags.
+
+`WriteCheckpoint(path, checkpoint)` atomically replaces an absolute slot path
+in an existing directory, such as one created by `UserDataFolder`, and returns
+an empty string on success. `ReadCheckpoint(path)` returns the checkpoint, a
+diagnostic for unreadable or invalid data, or an empty result for a missing slot.
+Each path identifies a slot. These file functions can also be used in legacy
+projects, with restoration handled by the game.
+
+In an independent project, `RequestCheckpoint(world, checkpoint)` queues a
+restore from `BeforeStep` or a live step, including a rebuild of the current
+destination. During the candidate's `Project::Build`, `CheckpointPayload(world)`
+borrows the saved data. Copy or decode the data during that call and report
+invalid game data by throwing. The replacement is published only after the
+build and movement validation succeed. On failure, the current World remains
+active and `LatestDestinationTransition` carries the refusal diagnostic.
 
 ### Edit and play
 
