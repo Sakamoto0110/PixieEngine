@@ -414,6 +414,8 @@ std::array<GLint, 4> PixelBox(const View& view, const LightInstance& light, Fram
     for (const double sx : {-1.0, 1.0}) {
         for (const double sy : {-1.0, 1.0}) {
             const pxVec4 clip = view.ViewProjection() * pxVec4(light.x + sx * light.range, light.y + sy * light.range, 0.0, 1.0);
+            // A light volume crossing the camera plane has no finite box from its projected corners.
+            if (!(clip.w > 0.0)) return {0, 0, size.width, size.height};
             const double px = (clip.x / clip.w + 1.0) * 0.5 * size.width;
             const double py = (clip.y / clip.w + 1.0) * 0.5 * size.height;
             x0 = std::min(x0, px);
@@ -422,10 +424,13 @@ std::array<GLint, 4> PixelBox(const View& view, const LightInstance& light, Fram
             y1 = std::max(y1, py);
         }
     }
-    const GLint left = std::clamp(static_cast<GLint>(std::floor(x0)), 0, size.width);
-    const GLint bottom = std::clamp(static_cast<GLint>(std::floor(y0)), 0, size.height);
-    const GLint right = std::clamp(static_cast<GLint>(std::ceil(x1)), 0, size.width);
-    const GLint top = std::clamp(static_cast<GLint>(std::ceil(y1)), 0, size.height);
+    const auto bound = [](double value, int extent) {
+        return static_cast<GLint>(std::clamp(value, 0.0, static_cast<double>(extent)));
+    };
+    const GLint left = bound(std::floor(x0), size.width);
+    const GLint bottom = bound(std::floor(y0), size.height);
+    const GLint right = bound(std::ceil(x1), size.width);
+    const GLint top = bound(std::ceil(y1), size.height);
     return {left, bottom, right - left, top - bottom};
 }
 
@@ -617,7 +622,8 @@ void LightRenderer::Finish(const View& view, const LightingParameters& parameter
             edgeBuffer_.Upload(occluders);
         }
         const pxMat4f viewProjection(view.ViewProjection());
-        const pxMat4f inverse(pxInverse(view.ViewProjection()));
+        const auto viewInverse = pxInverse(view.ViewProjection());
+        const pxMat4f inverse(viewInverse);
         const auto width = static_cast<float>(size_.width);
         const auto height = static_cast<float>(size_.height);
         for (const GLuint program : {lightProgram_.Id(), shadowProgram_.Id()}) {
@@ -626,9 +632,17 @@ void LightRenderer::Finish(const View& view, const LightingParameters& parameter
             glProgramUniform2f(program, kSizeLocation, width, height);
         }
         // Far enough past any occluder in view to leave the view for a directional light.
-        const pxVec4 lowCorner = pxInverse(view.ViewProjection()) * pxVec4(-1.0, -1.0, 0.0, 1.0);
-        const pxVec4 highCorner = pxInverse(view.ViewProjection()) * pxVec4(1.0, 1.0, 0.0, 1.0);
-        const double diagonal = std::hypot(highCorner.x - lowCorner.x, highCorner.y - lowCorner.y);
+        const auto ground = [&](double x, double y) {
+            const auto point = viewInverse * pxVec4(x, y, 0.0, 1.0);
+            return pxVec2(point.x, point.y) / point.w;
+        };
+        const auto bottomLeft = ground(-1.0, -1.0);
+        const auto bottomRight = ground(1.0, -1.0);
+        const auto topLeft = ground(-1.0, 1.0);
+        const auto topRight = ground(1.0, 1.0);
+        const auto [left, right] = std::minmax({bottomLeft.x, bottomRight.x, topLeft.x, topRight.x});
+        const auto [top, bottom] = std::minmax({bottomLeft.y, bottomRight.y, topLeft.y, topRight.y});
+        const double diagonal = std::hypot(right - left, bottom - top);
         glProgramUniform1f(shadowProgram_.Id(), kFarLocation, static_cast<float>(4.0 * diagonal));
         // The mask covers the frame at full or half resolution, from its lower-left corner.
         const FramebufferSize mask = parameters.halfResolutionShadows

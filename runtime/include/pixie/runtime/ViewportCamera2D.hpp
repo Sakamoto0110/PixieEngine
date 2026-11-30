@@ -3,7 +3,8 @@
 #include "pixie/render/2d/Camera2D.hpp"
 
 namespace pixie {
-enum class CameraSelectionKind2D { Free, Defaults, Entity };
+/// Gameplay follows the current World's camera choice. Its viewport IDs are unused.
+enum class CameraSelectionKind2D { Free, Defaults, Entity, Gameplay };
 struct CameraSelection2D {
     CameraSelectionKind2D kind = CameraSelectionKind2D::Free;
     std::uint64_t entity = 0;
