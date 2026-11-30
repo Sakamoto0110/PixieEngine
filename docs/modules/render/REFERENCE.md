@@ -40,9 +40,26 @@ Create, use and destroy GPU resources with the appropriate context current. `GlB
 
 ## View and coordinates
 
-`View` stores double-precision view and projection matrices, their projection-times-view product and a physical viewport size. The matrix getters borrow from the value. It is a snapshot, so rebuild it after camera or viewport changes. It carries no GL ownership. Renderers narrow matrices to floats for uniforms. The current 2D renderers use the orthographic path; pixel-size expansion assumes a uniform scale. Perspective footprints, depth and 3D sorting are outside that path.
+`View` stores double-precision view and projection matrices, their projection-times-view product and a physical viewport size. The matrix getters borrow from the value. It is a snapshot, so rebuild it after camera or viewport changes. It carries no GL ownership. Renderers narrow matrices to floats for uniforms. The 2D renderers submit geometry on the ground plane and retain their normal draw order. World-space stroke and particle size helpers use the nominal pixel density at the center.
 
 `Camera2D` maps its world-space center to the middle of its viewport. Screen coordinates start at the framebuffer's top left, Y down, and the 2D world is Y down. A positive rotation from +X toward +Y looks clockwise. `Zoom` is framebuffer pixels per world unit (default 1, clamped to [1e-4, 1e4] for finite input). `ScreenToWorld` and `WorldToScreen` convert for picking and presentation. `VisibleWorld` is the axis-aligned world rectangle for culling. `Pan` takes pixel motion and moves the view so the world follows the cursor. `ZoomAt` changes zoom while preserving the cursor's world anchor. Set a positive drawable viewport before producing a `View` with `MakeView`.
+
+Call `Camera2D::SetTiltDegrees` to give the 2D ground plane perspective.
+Angles range from 0 (straight down, orthographic) to 60 degrees away from
+straight down. Positive world Y is nearer and appears larger. The camera uses a
+fixed 40-degree vertical field of view to keep the horizon above the frame.
+The world retains its 2D coordinates, draw order and simulation. In this mode,
+`Zoom` gives horizontal pixels per world unit at the center.
+
+`ScreenToWorld` intersects the projected ground, so zooming around a pointer
+and picking share the render projection. `PanAt` moves the ground under an
+explicit screen anchor. `ScreenToWorld` above the ground horizon and
+`WorldToScreen` behind the camera return positive infinity on both axes.
+
+Use `Camera2D::ConstrainTo` to fit the visible ground's bounding rectangle
+within world limits at its current viewport, zoom and tilt. An oversized
+footprint centers on the bounds along that axis.
+Invalid inputs leave the current center in place and return `false`.
 
 ## 2D drawing and batching
 

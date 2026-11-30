@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -129,6 +130,7 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
     if (resetCamera) {
         candidateCamera.SetCenter(pxPoint(0.0, 0.0));
         candidateCamera.SetZoom(1.0);
+        candidateCamera.SetTiltDegrees(0.0);
     }
     try {
         if (candidateFactory_) {
@@ -572,7 +574,16 @@ ViewportCamera2D ProjectSession::ResolveCameraForViewport(CameraSelection2D sele
 }
 Entity ProjectSession::PickViewport(CameraSelection2D selection, FramebufferSize size, pxPoint point, double tolerance) {
     const auto camera = ResolveCameraForViewport(selection, size).camera;
-    const auto entity = PickAt(*world_, camera.ScreenToWorld(point), tolerance / camera.Zoom(), &images_, &fonts_);
+    const auto at = camera.ScreenToWorld(point);
+    if (!std::isfinite(at.x) || !std::isfinite(at.y)) return {};
+    double reach = tolerance / camera.Zoom();
+    if (camera.TiltDegrees() != 0.0 && tolerance > 0.0) {
+        // Estimate the world-space pick tolerance using the local pixel distances.
+        const auto horizontal = camera.ScreenToWorld({point.x + 1.0, point.y}) - at;
+        const auto vertical = camera.ScreenToWorld({point.x, point.y + 1.0}) - at;
+        reach = tolerance * std::max(glm::length(horizontal), glm::length(vertical));
+    }
+    const auto entity = PickAt(*world_, at, reach, &images_, &fonts_);
     return entity == entt::null ? Entity{} : world_->Wrap(entity);
 }
 

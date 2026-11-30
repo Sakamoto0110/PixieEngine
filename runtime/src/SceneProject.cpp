@@ -21,7 +21,8 @@ void PanAndZoom(Camera2D& camera, const Input& input) {
             held = button->Released();
         } else if (held) {
             if (const auto* move = std::get_if<MouseMoveEvent>(&*it)) {
-                pan += move->delta;
+                if (camera.TiltDegrees() != 0.0) camera.PanAt(move->position - move->delta, move->delta);
+                else pan += move->delta;
             }
         }
     }

@@ -2,6 +2,7 @@
 
 add_library(pixie_runtime OBJECT
     src/LibraryCheck.cpp
+    src/CameraFollow2D.cpp
     src/CollisionWorld2D.cpp
     src/CharacterController2D.cpp
     src/SceneMovement2D.cpp
@@ -11,6 +12,7 @@ add_library(pixie_runtime OBJECT
     src/PhysicsDebug2D.cpp
     src/AttractorAffector.cpp
     src/Fonts.cpp
+    src/GameplayCamera.cpp
     src/InteractionAffector.cpp
     src/ParticleSpawner.cpp
     src/Culling.cpp

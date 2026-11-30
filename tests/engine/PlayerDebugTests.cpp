@@ -184,25 +184,31 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
     public:
         bool Start(pixie::Window& window) override {
             window_ = &window;
-            const auto handle = window.Handle();
-            const auto focus = glfwSetWindowFocusCallback(handle, nullptr);
-            glfwSetWindowFocusCallback(handle, focus);
-            const auto resize = glfwSetFramebufferSizeCallback(handle, nullptr);
-            glfwSetFramebufferSizeCallback(handle, resize);
-            const auto joystick = glfwSetJoystickCallback(nullptr);
-            glfwSetJoystickCallback(joystick);
-            CHECK(focus && resize && joystick);
-            // A focus loss cancels pending game input but keeps resize and connection events.
-            Character(handle, 'x');
-            if (resize) resize(handle, 701, 503);
-            if (joystick) joystick(GLFW_JOYSTICK_LAST, GLFW_CONNECTED);
-            if (focus) focus(handle, GLFW_FALSE);
-            if (focus) focus(handle, GLFW_TRUE);
-            Character(handle, 0x03A9);
             return true;
         }
 
         void Update(const pixie::FrameTime&, const pixie::Input& input) override {
+            if (checked_) return;
+            checked_ = true;
+
+            // Inject the sequence after the native event poll so startup focus events
+            // cannot cancel the text that follows the synthetic focus gain.
+            const auto handle = window_->Handle();
+            const auto focusCallback = glfwSetWindowFocusCallback(handle, nullptr);
+            glfwSetWindowFocusCallback(handle, focusCallback);
+            const auto resizeCallback = glfwSetFramebufferSizeCallback(handle, nullptr);
+            glfwSetFramebufferSizeCallback(handle, resizeCallback);
+            const auto joystickCallback = glfwSetJoystickCallback(nullptr);
+            glfwSetJoystickCallback(joystickCallback);
+            CHECK(focusCallback && resizeCallback && joystickCallback);
+            // A focus loss cancels pending game input but keeps resize and connection events.
+            Character(handle, 'x');
+            if (resizeCallback) resizeCallback(handle, 701, 503);
+            if (joystickCallback) joystickCallback(GLFW_JOYSTICK_LAST, GLFW_CONNECTED);
+            if (focusCallback) focusCallback(handle, GLFW_FALSE);
+            if (focusCallback) focusCallback(handle, GLFW_TRUE);
+            Character(handle, 0x03A9);
+
             int phase = 0;
             for (const auto& event : input.Events()) {
                 if (const auto* text = std::get_if<pixie::TextInputEvent>(&event)) {
@@ -226,6 +232,7 @@ TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
 
     private:
         pixie::Window* window_ = nullptr;
+        bool checked_ = false;
     } app;
 
     pixie::RunConfig config;

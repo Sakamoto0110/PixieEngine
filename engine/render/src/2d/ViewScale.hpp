@@ -5,8 +5,8 @@
 
 namespace pixie {
 
-// The 2D path uses an orthographic view with uniform scale. Perspective renderers need
-// a position-dependent projected footprint instead of this world-X pixel density.
+// Nominal world-X pixel density at the center of a 2D view. Used to size world-space
+// strokes and the minimum particle radius.
 inline double PixelsPerWorldUnit(const View& view) {
     const auto& matrix = view.ViewProjection();
     const auto size = view.Viewport();
