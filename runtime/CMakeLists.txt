@@ -3,6 +3,7 @@
 add_library(pixie_runtime OBJECT
     src/LibraryCheck.cpp
     src/AudioPlayer.cpp
+    src/Checkpoint.cpp
     src/CollisionWorld2D.cpp
     src/CharacterController2D.cpp
     src/SceneMovement2D.cpp

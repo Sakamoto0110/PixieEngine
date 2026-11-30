@@ -1,7 +1,10 @@
+#include "LabCheckpoint.hpp"
+
 #include "pixie/core/FrameTime.hpp"
 #include "pixie/core/Log.hpp"
 #include "pixie/runtime/ActionInput.hpp"
 #include "pixie/runtime/AudioPlayer.hpp"
+#include "pixie/runtime/Checkpoint.hpp"
 #include "pixie/runtime/CollisionWorld2D.hpp"
 #include "pixie/runtime/Hud.hpp"
 #include "pixie/runtime/Lighting2D.hpp"
@@ -13,21 +16,26 @@
 #include "pixie/runtime/ScreenCanvas.hpp"
 #include "pixie/runtime/Shape.hpp"
 #include "pixie/runtime/Transform2D.hpp"
+#include "pixie/runtime/UserData.hpp"
 #include "pixie/runtime/World.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <map>
+#include <filesystem>
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace pixie {
 namespace {
+
+using namespace lumen;
 
 constexpr std::array destinations{kWorldDestination, DestinationId{0x1000000000000012},
     DestinationId{0x1000000000000013}, DestinationId{0x1000000000000014}, DestinationId{0x1000000000000015},
@@ -42,13 +50,14 @@ constexpr std::size_t machineryFloor = 6;
 constexpr std::size_t coreFloor = 7;
 constexpr std::array floorKeys{Key::Num0, Key::Num1, Key::Num2};
 constexpr std::array hotbarKeys{Key::Num3, Key::Num4, Key::Num5, Key::Num6};
-enum class LabAction { Left, Right, Jump, Interact, Drop, Flashlight, Reset, Mute };
-constexpr std::array<ActionBinding<LabAction>, 12> labBindings{{
+enum class LabAction { Left, Right, Jump, Interact, Drop, Flashlight, Reset, Mute, Save, Load };
+constexpr std::array<ActionBinding<LabAction>, 14> labBindings{{
     {LabAction::Left, Key::A}, {LabAction::Left, Key::Left},
     {LabAction::Right, Key::D}, {LabAction::Right, Key::Right},
     {LabAction::Jump, Key::Space}, {LabAction::Jump, Key::W}, {LabAction::Jump, Key::Up},
     {LabAction::Interact, Key::E}, {LabAction::Drop, Key::Q}, {LabAction::Flashlight, Key::F},
     {LabAction::Reset, Key::R}, {LabAction::Mute, Key::M},
+    {LabAction::Save, Key::F5}, {LabAction::Load, Key::F9},
 }};
 const ActionInput<LabAction> actions(labBindings);
 constexpr std::uint64_t flashlightSceneId = 0xf100000000000001;
@@ -83,11 +92,6 @@ constexpr pxColorRgba red{241, 61, 88};
 constexpr pxColorRgba green{85, 244, 160};
 constexpr pxColorRgba teal{191, 245, 249};
 
-struct CellPlacement {
-    std::size_t room;
-    BodyMotion2D motion;
-};
-
 struct SmallItemStyle {
     std::string_view name;
     std::string_view pickupHint;
@@ -100,37 +104,8 @@ constexpr std::array smallItemStyles{
     SmallItemStyle{"Spare fuse", "E   Pocket spare fuse", {4, 8}, {255, 194, 106}},
 };
 
-struct SmallItem {
-    std::uint64_t id;
-    std::size_t style;
-};
-
-struct Progress {
-    std::optional<std::uint64_t> carriedCell;
-    std::array<std::optional<std::uint64_t>, 2> installedCells;
-    std::array<std::optional<SmallItem>, hotbarKeys.size()> hotbar;
-    std::size_t selectedSlot = 0;
-    bool flashlightRequested = false;
-    bool coreOn = false;
-    std::map<std::uint64_t, CellPlacement> placedCells;
-    bool accessOpen = false;
-    bool powerOn = false;
-    std::optional<BodyMotion2D> crate;
-    std::optional<BodyMotion2D> pendulum;
-    bool muted = false;
-    bool crateOnPlate = false;
-    std::size_t departed = 0;
-};
-
-Progress progress;
-
-bool ElevatorPowered() {
-    return std::ranges::all_of(progress.installedCells, [](const auto& cell) { return cell.has_value(); });
-}
-
-bool CellInstalled(std::uint64_t id) {
-    return std::ranges::any_of(progress.installedCells, [id](const auto& cell) { return cell == id; });
-}
+static_assert(destinations.size() == kRoomCount && hotbarKeys.size() == kHotbarSlots &&
+              smallItemStyles.size() == kSmallItemStyles);
 
 void RestoreBody(Entity entity, const BodyMotion2D& motion) {
     auto& transform = entity.Get<Transform2D>();
@@ -190,11 +165,18 @@ public:
         const auto entry = std::ranges::find(destinations, destination);
         room_ = entry == destinations.end() ? 0 : static_cast<std::size_t>(entry - destinations.begin());
         const auto transition = LatestDestinationTransition(world);
-        const bool arriving = transition.status == DestinationTransitionStatus::Completed;
-        if (room_ == 0 && transition.status == DestinationTransitionStatus::None) progress = {};
+        const auto checkpoint = CheckpointPayload(world);
+        const auto payload = checkpoint ? checkpoint : DestinationHandoff(world);
+        std::optional<LabCheckpoint> restored;
+        if (payload) {
+            restored = DecodeCheckpoint(*payload);
+            if (!restored) throw std::runtime_error("invalid Lumen Lab progress");
+            progress_ = std::move(restored->progress);
+        }
+        const bool arriving = restored.has_value();
         DeclareNeighbors(world);
-        accessOpen_ = arriving && progress.accessOpen;
-        powerOn_ = arriving && (room_ >= groundFloor ? progress.coreOn : (room_ >= 3 && progress.powerOn));
+        accessOpen_ = arriving && progress_.accessOpen;
+        powerOn_ = arriving && (room_ >= groundFloor ? progress_.coreOn : (room_ >= 3 && progress_.powerOn));
         lightLevel_ = powerOn_ ? 1 : 0;
 
         shutter_ = Find(world, "Exit shutter");
@@ -230,7 +212,7 @@ public:
         pendulum_ = Find(world, "Test pendulum");
         if (pendulumMount_ && pendulum_) {
             initialPendulum_ = pendulum_.Get<Transform2D>();
-            if (arriving && progress.pendulum) RestoreBody(pendulum_, *progress.pendulum);
+            if (arriving && progress_.pendulum) RestoreBody(pendulum_, *progress_.pendulum);
             pendulumRod_ = world.Create("Pendulum arm");
             pendulumRod_.Add<Transform2D>();
             pendulumRod_.Add<Shape>(Shape{ShapeKind::Quad, {3.5, pendulumLength * .47}, {118, 145, 160}});
@@ -240,23 +222,31 @@ public:
         }
         if (crate_) {
             initialCrate_ = crate_.Get<Transform2D>();
-            if (arriving && progress.crate) {
-                RestoreBody(crate_, *progress.crate);
-                crateOnPlate_ = progress.crateOnPlate;
+            if (arriving && progress_.crate) {
+                RestoreBody(crate_, *progress_.crate);
+                crateOnPlate_ = progress_.crateOnPlate;
                 loaded_ = crateOnPlate_;
                 plateDepth_ = crateOnPlate_ ? 1 : 0;
                 if (plate_) plate_.Get<Transform2D>().position.y = plateRestY + plateTravel * plateDepth_;
             }
         }
-        const bool arrivingFromRight = arriving && progress.departed > room_;
+        const bool arrivingFromRight = arriving && progress_.departed > room_;
         const double spawn = arrivingFromRight ? widths[room_] - 72 : 115;
         facing_ = arrivingFromRight ? -1 : 1;
         if (arrivingFromRight && room_ == 0) entryOpened_ = true;
 
         player_ = Find(world, "Lab operator");
-        if (!player_) return;
+        if (!player_) {
+            if (checkpoint) throw std::runtime_error("checkpoint destination has no Lab operator");
+            return;
+        }
         resetPosition_ = Position(player_);
-        if (arriving) {
+        if (checkpoint) {
+            player_.Get<Transform2D>().position = restored->playerPosition;
+            facing_ = restored->facing;
+            entryOpened_ = restored->entryOpened;
+            checkpointRestored_ = true;
+        } else if (arriving) {
             auto& position = player_.Get<Transform2D>().position;
             position = {spawn, resetPosition_.y};
             switch (static_cast<Arrival>(transition.arrival)) {
@@ -271,8 +261,8 @@ public:
         BuildSmallItems(world);
         if (arriving) {
             for (std::size_t i = 0; i < sockets_.size(); ++i) {
-                if (sockets_[i] && progress.installedCells[i]) {
-                    CreateCell(world, *progress.installedCells[i], Position(sockets_[i]), installedNames[i]);
+                if (sockets_[i] && progress_.installedCells[i]) {
+                    CreateCell(world, *progress_.installedCells[i], Position(sockets_[i]), installedNames[i]);
                     SetIndicator(socketIndicators_[i], true);
                 }
             }
@@ -317,22 +307,36 @@ public:
 
     void BeforeStep(World& world, Camera2D& camera, const Input& input) override {
         if (!player_) return;
+        if (checkpointRestored_) {
+            checkpointRestored_ = false;
+            ReportCheckpoint("Checkpoint loaded");
+        }
+        if (loadingCheckpoint_ && LatestDestinationTransition(world).status == DestinationTransitionStatus::Refused) {
+            loadingCheckpoint_ = false;
+            ReportCheckpoint("Checkpoint could not be loaded");
+        }
+        if (actions.WasPressed(input, LabAction::Load) && !loadingCheckpoint_) LoadSavedCheckpoint(world);
+        else if (actions.WasPressed(input, LabAction::Save) && !loadingCheckpoint_) saveRequested_ = true;
+        auto& movement = player_.Get<CharacterCommand2D>();
+        if (loadingCheckpoint_) {
+            movement = {};
+            return;
+        }
         if (!startedAudio_) StartAudio(world);
         if (actions.WasPressed(input, LabAction::Mute)) {
-            progress.muted = !progress.muted;
-            if (auto* audio = SceneAudio(world)) audio->SetVolume(progress.muted ? 0.0f : labVolume);
+            progress_.muted = !progress_.muted;
+            if (auto* audio = SceneAudio(world)) audio->SetVolume(progress_.muted ? 0.0f : labVolume);
         }
         if (actions.WasPressed(input, LabAction::Reset)) ResetRoom(world);
         if (actions.WasPressed(input, LabAction::Flashlight) && !carriedCell_) {
-            progress.flashlightRequested = !progress.flashlightRequested;
+            progress_.flashlightRequested = !progress_.flashlightRequested;
         }
         for (std::size_t slot = 0; slot < hotbarKeys.size(); ++slot) {
-            if (input.WasPressed(hotbarKeys[slot])) progress.selectedSlot = slot;
+            if (input.WasPressed(hotbarKeys[slot])) progress_.selectedSlot = slot;
         }
 
         const auto at = Position(player_);
         SelectElevatorFloor(world, input, at);
-        auto& movement = player_.Get<CharacterCommand2D>();
         if (rideFloor_ || elevatorClosed_ > .15) {
             movement = {};
             UpdateCamera(camera, at.x, false);
@@ -349,8 +353,8 @@ public:
         } else if (actions.WasPressed(input, LabAction::Interact)) {
             if (const auto slot = ReachableSocket(at); carriedCell_ && slot) {
                 InstallCell(world, *slot);
-            } else if (Near(at, coreSwitch_, 55) && !progress.coreOn) {
-                progress.coreOn = powerOn_ = true;
+            } else if (Near(at, coreSwitch_, 55) && !progress_.coreOn) {
+                progress_.coreOn = powerOn_ = true;
                 PlayCue(world, powerSound, .75f);
             } else if (const auto cell = carriedCell_ ? Entity{} : ReachableCell(at)) {
                 PickUpCell(world, cell);
@@ -368,6 +372,12 @@ public:
     }
 
 private:
+    bool ElevatorPowered() const { return progress_.installedCells[0] && progress_.installedCells[1]; }
+
+    bool CellInstalled(std::uint64_t id) const {
+        return std::ranges::find(progress_.installedCells, std::optional{id}) != progress_.installedCells.end();
+    }
+
     void RegisterHud(World& world) {
         auto& hud = GetHud(world);
         hud.Add({.draw = [this](ScreenCanvas& screen, const pxRect&) { DrawObjective(screen); }});
@@ -375,14 +385,14 @@ private:
             .layout = {{0, 1}, {1, 1}, {20, -82}, {-20, -40}},
             .input = HudInputMode::Interactive,
             .draw = [this](ScreenCanvas& screen, const pxRect& bounds) { DrawHotbar(screen, bounds); },
-            .onInput = SelectHotbarSlot,
+            .onInput = [this](const InputEvent& event, const pxRect& bounds) { return SelectHotbarSlot(event, bounds); },
         });
         hud.Add({
             .layout = {{0, 1}, {1, 1}, {24, -31}, {-24, 0}},
-            .draw = [](ScreenCanvas& screen, const pxRect& bounds) {
+            .draw = [this](ScreenCanvas& screen, const pxRect& bounds) {
                 const auto size = screen.Size();
                 if (size.x < 660 || size.y < 260) return;
-                screen.Text(progress.muted
+                screen.Text(progress_.muted
                         ? "A / D   Move     Space   Jump     E   Interact     F   Flashlight     R   Reset room     M   Unmute"
                         : "A / D   Move     Space   Jump     E   Interact     F   Flashlight     R   Reset room     M   Mute",
                     bounds.Location(), {font, 14, {174, 194, 209}});
@@ -395,7 +405,9 @@ private:
         const double width = std::min(420.0, std::max(0.0, screenSize.x - 40.0));
         if (width < 110) return;
         const auto hint = InteractionHint();
-        const double height = hint.empty() ? 82 : 105;
+        const bool showCheckpoint = width >= 320;
+        const double checkpointY = hint.empty() ? 89 : 112;
+        const double height = (hint.empty() ? 82 : 105) + (showCheckpoint ? 23 : 0);
         for (std::size_t i = 0; i < sockets_.size(); ++i) {
             if (!sockets_[i]) continue;
             const auto at = Position(sockets_[i]);
@@ -412,6 +424,10 @@ private:
         screen.Text(names[room_], {36, 31}, {font, 21, {239, 246, 250}});
         screen.Text(Objective(), {36, 63}, {font, 15, {182, 207, 220}});
         if (!hint.empty()) screen.Text(hint, {36, 89}, {font, 15, {91, 235, 220}});
+        if (showCheckpoint) {
+            const std::string_view status = checkpointNoticeTime_ > 0 ? checkpointNotice_ : "F5  Save checkpoint    F9  Load";
+            screen.Text(status, {36, checkpointY}, {font, 14, {174, 194, 209}});
+        }
     }
 
     static auto HotbarSlots(const pxRect& bounds) {
@@ -426,13 +442,13 @@ private:
         return slots;
     }
 
-    static bool SelectHotbarSlot(const InputEvent& event, const pxRect& bounds) {
+    bool SelectHotbarSlot(const InputEvent& event, const pxRect& bounds) {
         const auto* button = std::get_if<MouseButtonEvent>(&event);
         if (!button || button->button != MouseButton::Left || !button->Pressed()) return false;
         const auto slots = HotbarSlots(bounds);
         for (std::size_t i = 0; i < slots.size(); ++i) {
             if (slots[i].Contains(button->position)) {
-                progress.selectedSlot = i;
+                progress_.selectedSlot = i;
                 return true;
             }
         }
@@ -446,11 +462,11 @@ private:
         for (std::size_t i = 0; i < slots.size(); ++i) {
             const auto at = slots[i].Location();
             const double slotSize = slots[i].width;
-            const bool selected = i == progress.selectedSlot;
+            const bool selected = i == progress_.selectedSlot;
             screen.Rect(at, {slotSize, slotSize}, selected ? teal : pxColorRgba{58, 81, 97});
             screen.Rect({at.x + 2, at.y + 2}, {slotSize - 4, slotSize - 4}, {12, 21, 33, 244});
             screen.Text(slotLabels[i], {at.x + 5, at.y + 4}, {font, 12, {174, 194, 209}});
-            if (const auto& item = progress.hotbar[i]) {
+            if (const auto& item = progress_.hotbar[i]) {
                 const auto& style = smallItemStyles[item->style];
                 const pxPoint center{at.x + slotSize * .58, at.y + slotSize * .62};
                 const double scale = slotSize / 42;
@@ -471,7 +487,7 @@ private:
             auto item = Find(world, style.name);
             if (!item) continue;
             const auto id = item.Get<SceneId>().value;
-            if (std::ranges::any_of(progress.hotbar, [id](const auto& slot) { return slot && slot->id == id; })) {
+            if (std::ranges::any_of(progress_.hotbar, [id](const auto& slot) { return slot && slot->id == id; })) {
                 world.Destroy(item);
                 continue;
             }
@@ -488,16 +504,18 @@ private:
         return std::nullopt;
     }
 
-    static auto EmptyHotbarSlot() {
-        return std::ranges::find_if(progress.hotbar, [](const auto& slot) { return !slot; });
+    std::optional<std::size_t> EmptyHotbarSlot() const {
+        const auto slot = std::ranges::find_if(progress_.hotbar, [](const auto& item) { return !item; });
+        if (slot == progress_.hotbar.end()) return std::nullopt;
+        return static_cast<std::size_t>(slot - progress_.hotbar.begin());
     }
 
     void PickUpSmallItem(World& world, std::size_t style) {
         const auto slot = EmptyHotbarSlot();
-        if (slot == progress.hotbar.end()) return;
+        if (!slot) return;
         auto& entity = smallItems_[style];
-        *slot = SmallItem{entity.Get<SceneId>().value, style};
-        progress.selectedSlot = static_cast<std::size_t>(slot - progress.hotbar.begin());
+        progress_.hotbar[*slot] = SmallItem{entity.Get<SceneId>().value, style};
+        progress_.selectedSlot = *slot;
         world.Destroy(entity);
         entity = {};
         PlayCue(world, pickupSound, .50f);
@@ -510,7 +528,7 @@ private:
         const bool turned = transform.rotation != aim;
         transform.position = {at.x + 17 * facing_, at.y + 4};
         transform.rotation = aim;
-        const bool enabled = progress.flashlightRequested && !carriedCell_;
+        const bool enabled = progress_.flashlightRequested && !carriedCell_;
         flashlight_.Get<Light2D>().enabled = enabled;
         flashlight_.Get<Shape>().visible = !carriedCell_;
         flashlight_.Get<Emission2D>().intensity = enabled ? .42 : 0;
@@ -549,7 +567,7 @@ private:
         if (arriving) {
             std::erase_if(cells_, [&](const Entity& cell) {
                 const auto id = cell.Get<SceneId>().value;
-                if (id != progress.carriedCell && !CellInstalled(id) && !progress.placedCells.contains(id)) return false;
+                if (id != progress_.carriedCell && !CellInstalled(id) && !progress_.placedCells.contains(id)) return false;
                 world.Destroy(cell);
                 return true;
             });
@@ -560,15 +578,15 @@ private:
         }
         if (!arriving) return;
 
-        for (const auto& [id, placement] : progress.placedCells) {
+        for (const auto& [id, placement] : progress_.placedCells) {
             if (placement.room != room_) continue;
             auto cell = CreateCell(world, id, placement.motion.position, cellName);
             MakeCellDynamic(cell);
             RestoreBody(cell, placement.motion);
             cells_.push_back(cell);
         }
-        if (progress.carriedCell) {
-            carriedCell_ = CreateCell(world, *progress.carriedCell, Position(player_), carriedCellName);
+        if (progress_.carriedCell) {
+            carriedCell_ = CreateCell(world, *progress_.carriedCell, Position(player_), carriedCellName);
             UpdateCarriedCell();
         }
     }
@@ -596,12 +614,12 @@ private:
         if (carriedCell_ && ReachableSocket(at)) return "E   Insert power cell";
         if (Near(at, elevator_, 42)) {
             if (ElevatorPowered()) return "0 / 1 / 2   Select elevator floor";
-            return progress.installedCells[0] || progress.installedCells[1] ? "Elevator offline (1 / 2 cells)" : "Elevator offline (0 / 2 cells)";
+            return progress_.installedCells[0] || progress_.installedCells[1] ? "Elevator offline (1 / 2 cells)" : "Elevator offline (0 / 2 cells)";
         }
-        if (Near(at, coreSwitch_, 55) && !progress.coreOn) return "E   Bring the core online";
+        if (Near(at, coreSwitch_, 55) && !progress_.coreOn) return "E   Bring the core online";
         if (!carriedCell_ && ReachableCell(at)) return "E   Pick up power cell";
         if (const auto item = ReachableSmallItem(at)) {
-            return EmptyHotbarSlot() == progress.hotbar.end() ? "Hotbar full" : smallItemStyles[*item].pickupHint;
+            return EmptyHotbarSlot() ? smallItemStyles[*item].pickupHint : "Hotbar full";
         }
         if (carriedCell_) return "Q   Drop power cell";
         return {};
@@ -618,8 +636,8 @@ private:
     void PickUpCell(World& world, Entity cell) {
         std::erase(cells_, cell);
         const auto id = cell.Get<SceneId>().value;
-        progress.placedCells.erase(id);
-        progress.carriedCell = id;
+        progress_.placedCells.erase(id);
+        progress_.carriedCell = id;
         cell.Remove<RigidBody2D>();
         cell.Remove<Collider2D>();
         cell.Get<pixie::Name>().value = carriedCellName;
@@ -643,8 +661,8 @@ private:
             if (!clear(position)) return;
         }
         const auto id = carriedCell_.Get<SceneId>().value;
-        progress.placedCells.insert_or_assign(id, CellPlacement{room_, BodyMotion2D{position}});
-        progress.carriedCell.reset();
+        progress_.placedCells.insert_or_assign(id, CellPlacement{room_, BodyMotion2D{position}});
+        progress_.carriedCell.reset();
         auto& transform = carriedCell_.Get<Transform2D>();
         transform.position = position;
         transform.rotation = 0;
@@ -657,14 +675,14 @@ private:
 
     std::optional<std::size_t> ReachableSocket(pxPoint at) const {
         for (std::size_t i = 0; i < sockets_.size(); ++i) {
-            if (!progress.installedCells[i] && Near(at, sockets_[i], 44)) return i;
+            if (!progress_.installedCells[i] && Near(at, sockets_[i], 44)) return i;
         }
         return std::nullopt;
     }
 
     void InstallCell(World& world, std::size_t slot) {
-        progress.installedCells[slot] = carriedCell_.Get<SceneId>().value;
-        progress.carriedCell.reset();
+        progress_.installedCells[slot] = carriedCell_.Get<SceneId>().value;
+        progress_.carriedCell.reset();
         auto& transform = carriedCell_.Get<Transform2D>();
         transform.position = Position(sockets_[slot]);
         transform.rotation = 0;
@@ -738,7 +756,7 @@ private:
         case pendulumRoom: return "Push the test weight or continue right.";
         case groundFloor: return "Stairs down on the right. Reach the core.";
         case machineryFloor: return ElevatorPowered() ? "Elevator online. Stairs at both ends." : "Fit two cells in the sockets left of the lift.";
-        default: return progress.coreOn ? "Core online. Laboratory power restored." : "Bring the core online at the far end.";
+        default: return progress_.coreOn ? "Core online. Laboratory power restored." : "Bring the core online at the far end.";
         }
     }
 
@@ -755,7 +773,7 @@ private:
     void StartAudio(World& world) {
         startedAudio_ = true;
         if (auto* audio = SceneAudio(world)) {
-            audio->SetVolume(progress.muted ? 0.0f : labVolume);
+            audio->SetVolume(progress_.muted ? 0.0f : labVolume);
             for (const auto sound : sounds) audio->Preload(sound);
             audio->Loop(ambience, .36f);
         }
@@ -890,12 +908,12 @@ private:
 
     void RequestTravel(World& world, std::size_t next, Arrival arrival = Arrival::Corridor) {
         if (RequestDestination(world, destinations[next], static_cast<std::uint64_t>(arrival)) == DestinationRequest::Queued) {
-            CaptureProgress(world);
+            SetDestinationHandoff(world, CaptureCheckpoint(world));
         }
     }
 
-    void CaptureProgress(World& world) {
-        progress.departed = room_;
+    std::string CaptureCheckpoint(World& world) {
+        progress_.departed = room_;
         const auto* cellPhysics = SceneCollisionWorld2D(world);
         for (const auto cell : cells_) {
             if (!cell) continue;
@@ -903,27 +921,86 @@ private:
             const auto& transform = cell.Get<Transform2D>();
             const auto motion = cellPhysics && body.value ? cellPhysics->BodyMotion(body)
                 : BodyMotion2D{transform.position, transform.rotation};
-            progress.placedCells.insert_or_assign(cell.Get<SceneId>().value, CellPlacement{room_, motion});
+            progress_.placedCells.insert_or_assign(cell.Get<SceneId>().value, CellPlacement{room_, motion});
         }
-        if (room_ == 1) progress.accessOpen = accessOpen_;
+        if (room_ == 1) progress_.accessOpen = accessOpen_;
         if (crate_) {
             if (const auto* physics = SceneCollisionWorld2D(world)) {
                 const auto body = SceneBody2D(world, crate_.Id());
                 if (body.value) {
-                    progress.crate = physics->BodyMotion(body);
-                    progress.crateOnPlate = crateOnPlate_;
+                    progress_.crate = physics->BodyMotion(body);
+                    progress_.crateOnPlate = crateOnPlate_;
                 }
             }
         }
-        if (room_ == 3) progress.powerOn = powerOn_;
+        if (room_ == 3) progress_.powerOn = powerOn_;
         if (pendulum_) {
             const auto* physics = SceneCollisionWorld2D(world);
             const auto body = SceneBody2D(world, pendulum_.Id());
-            if (physics && body.value) progress.pendulum = physics->BodyMotion(body);
+            if (physics && body.value) progress_.pendulum = physics->BodyMotion(body);
         }
+        return EncodeCheckpoint({progress_, Position(player_), facing_, entryOpened_});
+    }
+
+    void ReportCheckpoint(std::string_view message) {
+        checkpointNotice_ = message;
+        checkpointNoticeTime_ = 3.5;
+        LogInfo(checkpointNotice_);
+    }
+
+    std::filesystem::path CheckpointPath() const {
+        const auto folder = UserDataFolder(Name());
+        if (folder.empty()) return {};
+        std::error_code error;
+        const auto path = std::filesystem::absolute(folder / "checkpoint.json", error);
+        return error ? std::filesystem::path{} : path;
+    }
+
+    void SaveCurrentCheckpoint(World& world) {
+        if (rideFloor_ || LatestDestinationTransition(world).status == DestinationTransitionStatus::Pending) {
+            ReportCheckpoint("Finish changing rooms before saving");
+            return;
+        }
+        const auto path = CheckpointPath();
+        if (path.empty()) {
+            ReportCheckpoint("Checkpoint folder unavailable");
+            return;
+        }
+        const auto error = WriteCheckpoint(path, {ActiveDestination(world), CaptureCheckpoint(world)});
+        if (!error.empty()) LogWarning(error);
+        ReportCheckpoint(error.empty() ? "Checkpoint saved" : "Checkpoint could not be saved");
+    }
+
+    void LoadSavedCheckpoint(World& world) {
+        if (rideFloor_ || LatestDestinationTransition(world).status == DestinationTransitionStatus::Pending) {
+            ReportCheckpoint("Finish changing rooms before loading");
+            return;
+        }
+        const auto path = CheckpointPath();
+        if (path.empty()) {
+            ReportCheckpoint("Checkpoint folder unavailable");
+            return;
+        }
+        auto saved = ReadCheckpoint(path);
+        if (!saved.value) {
+            if (!saved.error.empty()) LogWarning(saved.error);
+            ReportCheckpoint(saved.error.empty() ? "No checkpoint saved" : "Checkpoint could not be read");
+            return;
+        }
+        const auto destination = std::ranges::find(destinations, saved.value->destination);
+        const auto state = DecodeCheckpoint(saved.value->payload);
+        if (!state || destination == destinations.end() ||
+            state->progress.departed != static_cast<std::size_t>(destination - destinations.begin())) {
+            ReportCheckpoint("Invalid Lumen Lab checkpoint");
+            return;
+        }
+        loadingCheckpoint_ = RequestCheckpoint(world, std::move(*saved.value)) == DestinationRequest::Queued;
+        if (loadingCheckpoint_) ReportCheckpoint("Loading checkpoint");
+        else ReportCheckpoint("Checkpoint could not be loaded");
     }
 
     void UpdateRoom(World& world, double delta) {
+        checkpointNoticeTime_ = std::max(0.0, checkpointNoticeTime_ - delta);
         const auto at = Position(player_);
         visor_.Get<Transform2D>().position = {at.x + 4 * facing_, at.y - 10};
         UpdateCarriedCell();
@@ -945,9 +1022,13 @@ private:
         if (powerOn_) lightLevel_ = std::min(1.0, lightLevel_ + delta * 3.6);
         UpdateLights();
         UpdateFixtures(delta);
+        if (saveRequested_) {
+            saveRequested_ = false;
+            SaveCurrentCheckpoint(world);
+        }
 
         if (LatestDestinationTransition(world).status == DestinationTransitionStatus::Pending) {
-            CaptureProgress(world);
+            if (!loadingCheckpoint_) SetDestinationHandoff(world, CaptureCheckpoint(world));
         } else if (room_ >= groundFloor) {
             TravelBetweenFloors(world, at, delta);
         } else if (room_ == pendulumRoom && at.x >= widths[room_] - 53) {
@@ -976,12 +1057,12 @@ private:
         shutterTarget_ = 0;
         if (room_ == 1) {
             accessOpen_ = false;
-            progress.accessOpen = false;
+            progress_.accessOpen = false;
             SetIndicator(indicator_, false);
         }
         if (crate_) {
-            progress.crate.reset();
-            progress.crateOnPlate = false;
+            progress_.crate.reset();
+            progress_.crateOnPlate = false;
             crateOnPlate_ = false;
             loaded_ = false;
             plateDepth_ = 0;
@@ -990,11 +1071,11 @@ private:
         if (room_ == 3) {
             powerOn_ = false;
             lightLevel_ = 0;
-            progress.powerOn = false;
+            progress_.powerOn = false;
             UpdateLights();
         }
         if (pendulumRod_) {
-            progress.pendulum.reset();
+            progress_.pendulum.reset();
             ResetBody(world, pendulum_, initialPendulum_);
             UpdatePendulumRod();
             world.ResetInterpolation(pendulumRod_);
@@ -1003,6 +1084,7 @@ private:
         ResetSceneMovement2D(world);
     }
 
+    Progress progress_;
     std::size_t room_ = 0;
     Entity player_, visor_, flashlight_, shutter_, barrier_, button_, indicator_, previousIndicator_;
     Entity crate_, plate_, floor_, loadIndicator_, lever_, powerIndicator_;
@@ -1025,6 +1107,11 @@ private:
     bool powerOn_ = false;
     bool loaded_ = false;
     bool crateOnPlate_ = false;
+    bool saveRequested_ = false;
+    bool loadingCheckpoint_ = false;
+    bool checkpointRestored_ = false;
+    std::string checkpointNotice_;
+    double checkpointNoticeTime_ = 0;
     double facing_ = 1;
     double shutterOpen_ = 0;
     double shutterTarget_ = 0;

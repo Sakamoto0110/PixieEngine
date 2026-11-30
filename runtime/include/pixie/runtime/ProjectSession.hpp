@@ -240,7 +240,8 @@ private:
                bool validateMovement = false);
     bool BuildDestination(bool resetCamera, std::string_view text, std::optional<DestinationId> destination,
                           DestinationTransition transition, SceneBuildTimings* timings = nullptr,
-                          bool validateMovement = false, RetainedEdit* retainEdit = nullptr);
+                          bool validateMovement = false, RetainedEdit* retainEdit = nullptr,
+                          std::optional<std::string_view> payload = {}, bool restoringCheckpoint = false);
     bool ReadDestination(const OpenedProject& project, DestinationId id, std::string& text);
     struct DestinationPreload {
         DestinationId id;
