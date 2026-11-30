@@ -58,37 +58,37 @@ owned by its repository.
 
 ### `PIXIE-TODO-053` — Inspector fields, options and interactions overhaul
 
-Current owner: [workspace TODO entry](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-053--inspector-fields-options-and-interactions-overhaul).
+Current owner: [workspace TODO entry](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-053--inspector-fields-options-and-interactions-overhaul).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-todo-053--inspector-fields-options-and-interactions-overhaul) is historical context only.
 
 ### `PIXIE-TODO-054` — Field chaining and manual edit locks
 
-Current owner: [workspace TODO entry](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-054--field-chaining-and-manual-edit-locks).
+Current owner: [workspace TODO entry](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-054--field-chaining-and-manual-edit-locks).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-todo-054--field-chaining-and-manual-edit-locks) is historical context only.
 
 ### `PIXIE-TODO-055` — Entity input controls and C++ component authoring
 
-Current owner: [workspace TODO entry](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-055--entity-input-controls-and-c-component-authoring).
+Current owner: [workspace TODO entry](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-055--entity-input-controls-and-c-component-authoring).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-todo-055--entity-input-controls-and-c-component-authoring) is historical context only.
 
 ### `PIXIE-TODO-056` — Editor and C++ authoring consolidation
 
-Current owner: [workspace TODO entry](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-056--editor-and-c-authoring-consolidation).
+Current owner: [workspace TODO entry](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-056--editor-and-c-authoring-consolidation).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-todo-056--editor-and-c-authoring-consolidation) is historical context only.
 
 ### `PIXIE-TODO-060` — Separate Engine SDK, game runtime and Editor delivery
 
-Current owner: [workspace TODO entry](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-060--separate-engine-sdk-game-runtime-and-editor-delivery).
+Current owner: [workspace TODO entry](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-060--separate-engine-sdk-game-runtime-and-editor-delivery).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-todo-060--separate-engine-sdk-game-runtime-and-editor-delivery) is historical context only.
 
 ### `PIXIE-TODO-061` — Native entity parenting
 
-Current owner: [workspace TODO entry](../../.governance/workplaces/void-workplace/TODO.md#pixie-todo-061--native-entity-parenting).
+Current owner: [workspace TODO entry](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-061--native-entity-parenting).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-todo-061--native-entity-parenting) is historical context only.
 

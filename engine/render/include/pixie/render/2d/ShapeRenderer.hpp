@@ -38,11 +38,15 @@ public:
     // instance's color holds its receiver or its emission, not a color.
     void SetLightingPass(LightingPass pass) { pass_ = pass; }
 
+    // Uses analytic coverage for quads and triangles in the orthographic 2D view.
+    void SetPolygonAntialiasing(bool enabled) { polygonAntialiasing_ = enabled; }
+
 private:
     ShaderProgram program_;
     ShaderProgram receiverProgram_;
     ShaderProgram emissionProgram_;
     LightingPass pass_ = LightingPass::Color;
+    bool polygonAntialiasing_ = false;
     GlVertexArray vertexArray_;
     GlBuffer instances_;
     std::array<std::vector<ShapeInstance>, kShapeKindCount> pending_;

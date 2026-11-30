@@ -109,6 +109,12 @@ version change.
 |---|---|---|---|---|---|
 | Box2D | Private runtime collision queries and capsule contact primitives | 3.2.0, unmodified source under `external/box2d/`, except its `.gitattributes`, left out because a nested one would override the root `-text` rule | 3.2.0, checked 2026-10-22 | `ok` | Owner selected backend plus our character controller. MIT (`external/box2d/LICENSE`). Static build through upstream CMake, single precision; upstream samples/tests are not built as a subproject. Public runtime headers expose no b2 types. Archive `https://codeload.github.com/erincatto/box2d/zip/refs/tags/v3.2.0`, SHA-256 `ed94013e8d16b19876757920bfa6d7663358aef8ba9407cc18146da6b714029e`. Runtime queries use one worker; no implicit global physics stepping. |
 
+### Audio backend
+
+| Dependency | Used for | In use | Latest observed | Status | Notes |
+|---|---|---|---|---|---|
+| miniaudio | Private runtime playback and WAV decoding | 0.11.26, unmodified C source, header and license in `external/miniaudio/`, commit `877ea4a7c2601c7b0f2a44e83dfac42e6470fea6` | 0.11.26, checked 2026-11-26 | `ok` | MIT No Attribution. [Pinned source archive](https://codeload.github.com/mackron/miniaudio/zip/877ea4a7c2601c7b0f2a44e83dfac42e6470fea6), SHA-256 `02d6a0a54b2bf7e144e37beb9b86fed8cdb166d8ce9972f50d80b40595e88851`, computed locally. Vendored files match the archive. |
+
 ## Editor side
 
 The engine has no dependency on a GUI toolkit or binding. Its contract with an
@@ -156,7 +162,6 @@ adopts it.
 | Candidate | Would be used for | Latest | Why it is suggested |
 |---|---|---|---|
 | glad 2 | GL function loader, if GLEW is replaced | v2.0.8 (2024-09-29); `glad2` branch active (2026-09-28) | Generated for exactly `gl:core=4.5`, so a call outside 4.5 core fails to compile; takes any loader callback, independent of who created the context. |
-| miniaudio | Audio | 0.11.25 (2026-03-03) | Single header; no shared library to ship. |
 
 
 ### Inspector 0.3.0 consumer adoption (2026-10-27)

@@ -12,6 +12,7 @@
 #include "pixie/render/2d/ShapeRenderer.hpp"
 #include "pixie/render/2d/SpriteRenderer.hpp"
 #include "pixie/render/2d/TextRenderer.hpp"
+#include "pixie/runtime/AudioPlayer.hpp"
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/Fonts.hpp"
 #include "pixie/runtime/LightingDrawing.hpp"
@@ -28,6 +29,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -68,7 +70,7 @@ public:
     // fresh Project/types/World. Callbacks must not mutate external or published state.
     using ProjectFactory = std::function<std::unique_ptr<Project>()>;
     PIXIE_RUNTIME_API ProjectSession(std::unique_ptr<Project> project, SessionSettings settings,
-                                    ProjectFactory candidateFactory = {});
+                                    ProjectFactory candidateFactory = {}, ProjectFactory destinationFactory = {});
     PIXIE_RUNTIME_API ~ProjectSession();
     ProjectSession(const ProjectSession&) = delete;
     ProjectSession& operator=(const ProjectSession&) = delete;
@@ -108,7 +110,15 @@ public:
     // From Play back to Edit, with the scene as it was at Play; needs a project.
     PIXIE_RUNTIME_API bool StopPlaying();
 
-    // Writes the scene's entities to the start scene's file; in Play, the ones Play kept.
+    // The catalog is independent of legacy ScopeId membership in the active World.
+    bool SupportsIndependentDestinations() const { return candidateFactory_ || destinationFactory_; }
+    PIXIE_RUNTIME_API DestinationId ActiveDestinationId() const;
+    PIXIE_RUNTIME_API DestinationTransition DestinationOutcome() const;
+    PIXIE_RUNTIME_API bool CreateDestination(std::string_view name, DestinationId& id);
+    PIXIE_RUNTIME_API bool RenameDestination(DestinationId id, std::string_view name);
+    PIXIE_RUNTIME_API bool SelectDestination(DestinationId id);
+
+    // Writes the selected Edit payload. Legacy Play saves the authorship it kept.
     // A recovered v2 snapshot cannot replace a v1 file without explicit backed-up conversion.
     PIXIE_RUNTIME_API bool Save();
     // Explicitly saves current Edit authorship as v2 with an original-file .v1-backup.
@@ -188,6 +198,9 @@ public:
     PIXIE_RUNTIME_API void BeginAuthoredMutation();
     // Optional view, including before Start and after Stop. Reacquire after rebuilding the World.
     Telemetry* GetTelemetry() { return world_ ? &world_->GetTelemetry() : nullptr; }
+    bool DefaultPolygonAntialiasing() const { return project_->PolygonAntialiasing(); }
+    void SetPolygonAntialiasingOverride(std::optional<bool> enabled) { polygonAntialiasingOverride_ = enabled; }
+
     Camera2D& GetCamera() { return camera_; } // Existing free/session camera, independent of authored choice.
     void SetViewportCamera(CameraSelection2D value) { cameraSelection_ = value; }
     CameraSelection2D ViewportCameraSelection() const { return cameraSelection_; }
@@ -213,8 +226,33 @@ public:
 
 private:
     void RefreshAuthoringPreview();
-    PIXIE_RUNTIME_API bool Build(bool resetCamera, std::string_view sceneText, SceneBuildTimings* timings = nullptr,
-                                 bool validateMovement = false);
+    struct RetainedEdit {
+        std::unique_ptr<Project> project;
+        ComponentTypes types;
+        std::unique_ptr<World> world;
+        Camera2D camera;
+        CameraSelection2D cameraSelection;
+        EnvironmentSelection2D environment;
+        bool previewDirty;
+    };
+
+    bool Build(bool resetCamera, std::string_view sceneText, SceneBuildTimings* timings = nullptr,
+               bool validateMovement = false);
+    bool BuildDestination(bool resetCamera, std::string_view text, std::optional<DestinationId> destination,
+                          DestinationTransition transition, SceneBuildTimings* timings = nullptr,
+                          bool validateMovement = false, RetainedEdit* retainEdit = nullptr);
+    bool ReadDestination(const OpenedProject& project, DestinationId id, std::string& text);
+    struct DestinationPreload {
+        DestinationId id;
+        std::filesystem::path path;
+        std::filesystem::file_time_type modified;
+        std::uintmax_t size;
+        std::future<std::optional<std::string>> text;
+    };
+    void PreloadAdjacentDestinations();
+    bool PlayIndependentProject();
+    bool RestoreRetainedEdit();
+    void FinishDestinationRequest();
     // A lit frame's receiver or emission pass: the sprites, texts and shapes again, in that pass.
     void DrawLightingPass(double alpha, const TextSources& texts, const pxRect& view, LightingPass pass, const Camera2D& camera);
 
@@ -222,14 +260,17 @@ private:
     std::uint64_t authoredRevision_ = 0;
     // May retain module code: destroyed after World, descriptors and Project.
     ProjectFactory candidateFactory_;
+    ProjectFactory destinationFactory_;
     std::unique_ptr<Project> project_;
     SessionSettings settings_;
     ComponentTypes types_;
+    AudioPlayer audio_;
     std::unique_ptr<World> world_;
     std::uint64_t worldRevision_ = 0;
     Camera2D camera_;
     CameraSelection2D cameraSelection_;
     std::optional<ViewLighting2D> viewOverride_;
+    std::optional<bool> polygonAntialiasingOverride_;
     Input input_;
     FixedStepper stepper_;
     ShapeRenderer shapes_;
@@ -263,10 +304,12 @@ private:
     double timeScale_ = 1.0;
     double lastStepMilliseconds_ = 0.0;
     std::optional<OpenedProject> opened_;
+    std::vector<DestinationPreload> destinationPreloads_;
     // The scene the next Build starts from; empty for none.
     std::string sceneText_;
     // The scene's entities as they were at Play.
     std::string playedFrom_;
+    std::unique_ptr<RetainedEdit> retainedEdit_;
     SessionMode mode_ = SessionMode::Play;
     bool unsaved_ = false;
     std::uint32_t physicsDebug_ = 0;

@@ -21,6 +21,7 @@ struct CharacterSettings2D {
     double effectiveMass = 1;
     double maxPushForce = 1200, maxPushSpeed = 200, maxSupportForce = 1200;
     double maxInheritedSpeed = 512, maxCarryStep = 8, maxRecoveryDistance = 8;
+    double impactVelocityHalfLife = 0; // Seconds. Zero applies contact displacement only for the current tick.
     bool operator==(const CharacterSettings2D&) const = default;
 };
 
@@ -53,7 +54,8 @@ public:
                      CollisionFilter2D filter = {});
     // Between PrepareStep and FinishStep: an impulse bodies applied to the character, for example
     // read from its character proxy's contacts. Finish moves the capsule by impulse / effectiveMass
-    // over the step, capped at maxPushSpeed and through collision; it never changes motor velocity.
+    // over the step, capped at maxPushSpeed and through collision. A configured half-life retains a
+    // decaying external velocity separately from the commanded motor velocity.
     PIXIE_RUNTIME_API void ReceiveImpulse(pxVec2 impulse);
     PIXIE_RUNTIME_API void FinishStep(const CollisionWorld2D& collision);
     // Motor velocity excludes carry while supported; Coupling().worldVelocity includes solved displacement.
@@ -75,6 +77,7 @@ private:
     std::uint64_t preparedSupportRevision_ = 0;
     pxPoint preparedPosition_, preparedSupportPoint_;
     pxVec2 received_{0, 0};
+    pxVec2 impactVelocity_{0, 0};
 };
 
 } // namespace pixie

@@ -130,7 +130,9 @@ the world's body and shape populations; debug views draw the character capsule i
 - What bodies press on the proxy during the solve is read from its contacts and passed to
   `CharacterController2D::ReceiveImpulse`; finish moves the character by impulse divided by
   effective mass, capped at the push speed limit and through collision, without changing its
-  velocity. `CharacterCouplingState2D::receivedImpulse` reports it.
+  commanded velocity. `CharacterCouplingState2D::receivedImpulse` reports the
+  current tick's impulse. Use the optional [impact velocity half-life](modules/runtime/REFERENCE.md#rigid-body-dynamics-foundation)
+  to retain a decaying external velocity after impact.
 - `CharacterMotor2D` has `belongs to` and `collides with` layers like Collider2D's. They filter
   the character's own queries and its proxy, so a body or particle pool whose layers leave out
   the character's passes through it. Particle pools choose this per pool, not per particle.

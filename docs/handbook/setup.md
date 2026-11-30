@@ -21,11 +21,22 @@ The Runtime-only ZIP supplies the `shipping/Release` generic player and DLLs
 to run an existing saved no-code project. Hand players the complete exported
 game folder when distributing your game.
 
-You need the complete Editor application directory and a compatible **public
-SDK** directory. Before the first public release, obtain those artifacts and
-their compatibility information from the maintainer. A public release URL and
-an automatic SDK download flow are not supplied by this guide. Do not download
-an arbitrary `pixie.dll` and assume it is the SDK.
+For the Windows x64 **0.4.0.0** pair, download these exact assets:
+
+- From the [PixieEditor 0.4.0.0 release](https://github.com/Sakamoto0110/PixieEditor/releases/tag/v0.4.0.0),
+  choose `PixieEditor-0.4.0.0-windows-x64.zip` (the complete Editor application).
+- From the [PixieEngine 0.4.0.0 release](https://github.com/Sakamoto0110/PixieEngine/releases/tag/v0.4.0.0),
+  choose `PixieEngine-SDK-0.4.0.0-windows-x64.zip` (the public authoring SDK).
+  `PixieEngine-Runtime-0.4.0.0-windows-x64.zip` contains the standalone
+  `shipping/Release` player and runtime DLLs for an existing saved no-code
+  project; it has no `sdk.json` and cannot be selected in **Choose SDK**.
+
+The SDK ZIP places `sdk.json` at its archive root. Extract it to a dedicated
+folder, for example `C:/PixieTools/SDK/0.4.0.0`, and select that folder in
+**Choose SDK**. If your extraction tool creates an outer folder, descend until
+`sdk.json`, `include/`, `profiles/` and `cmake/` are directly inside the selected
+directory. The Editor ZIP similarly places `PixieEditor.exe` at its root.
+The release pages provide `SHA256SUMS.txt` for archive integrity checks.
 
 If supplied as ZIPs, extract each **whole archive** into a separate directory.
 Keep the DLLs and other files alongside the application where the archive puts

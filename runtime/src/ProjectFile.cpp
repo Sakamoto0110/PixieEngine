@@ -9,8 +9,11 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <format>
 #include <fstream>
+#include <mutex>
+#include <set>
 #include <sstream>
 #include <system_error>
 #include <vector>
@@ -46,10 +49,108 @@ std::string FolderName(const std::filesystem::path& folder) {
     return PathText(normal.filename());
 }
 
+bool IsDestinationPath(std::string_view path) {
+    if (!IsProjectRelativePath(path) || !path.ends_with(".scene") ||
+        path.find_first_of("\"*<>?|") != std::string_view::npos ||
+        std::ranges::any_of(path, [](unsigned char c) { return c < 32; })) return false;
+    for (const auto& part : FromText(path)) {
+        const std::string name = PathText(part);
+        if (name.empty() || name.back() == '.' || name.back() == ' ') return false;
+    }
+    return true;
+}
+
+std::string FoldPath(std::string_view path) {
+    std::string folded(path);
+    for (char& c : folded) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return folded;
+}
+
+std::string ValidateDestinations(const ProjectFile& project, const std::filesystem::path& folder) {
+    if (!IsDestinationPath(project.startScene)) return "World needs a project-relative .scene path";
+    std::set<DestinationId> ids;
+    std::set<std::string> paths{FoldPath(project.startScene)};
+    std::vector<std::filesystem::path> seen{folder / FromText(project.startScene)};
+    for (const auto& scene : project.independentScenes) {
+        if (scene.id == kWorldDestination || !ids.insert(scene.id).second)
+            return "independent destination IDs must be unique and nonzero";
+        if (!IsProjectDestinationName(scene.name)) return "invalid independent destination name";
+        if (!IsDestinationPath(scene.path) || !paths.insert(FoldPath(scene.path)).second)
+            return "independent destinations need distinct project-relative .scene paths";
+        const auto path = folder / FromText(scene.path);
+        for (const auto& prior : seen) {
+            std::error_code error;
+            if (std::filesystem::equivalent(prior, path, error))
+                return "independent destination paths identify the same file";
+        }
+        seen.push_back(path);
+    }
+    return {};
+}
+
+std::string ReadDestinations(const Json& document, OpenedProject& opened) {
+    const auto catalog = document.find("independentScenes");
+    if (catalog == document.end() || !catalog->is_array()) return "project version 2 requires an independentScenes array";
+    for (const auto& entry : *catalog) {
+        if (!entry.is_object() || entry.size() != 3 ||
+            !entry.contains("id") || !entry["id"].is_string() ||
+            !entry.contains("name") || !entry["name"].is_string() ||
+            !entry.contains("path") || !entry["path"].is_string()) return "invalid independentScenes entry";
+        const auto& hex = entry["id"].get_ref<const std::string&>();
+        DestinationId id = kWorldDestination;
+        if (hex.size() != 16 || hex.find_first_not_of("0123456789abcdef") != std::string::npos ||
+            std::from_chars(hex.data(), hex.data() + hex.size(), id, 16).ec != std::errc{}) {
+            return "independent destination IDs must be 16 lowercase hexadecimal digits";
+        }
+        opened.file.independentScenes.push_back({id, entry["name"].get<std::string>(), entry["path"].get<std::string>()});
+    }
+    return ValidateDestinations(opened.file, opened.folder);
+}
+
+std::mutex destinationCatalogMutex;
+
 } // namespace
+
+bool IsProjectDestinationName(std::string_view name) {
+    if (name.empty() || name.size() > 1024 || name.find('\0') != std::string_view::npos ||
+        name.find_first_not_of(" \t\r\n") == std::string_view::npos) return false;
+    try {
+        (void)Json(name).dump();
+        return true;
+    } catch (const Json::type_error&) {
+        return false;
+    }
+}
+
+const ProjectDestination* ProjectFile::FindDestination(DestinationId id) const {
+    const auto found = std::ranges::find(independentScenes, id, &ProjectDestination::id);
+    return found == independentScenes.end() ? nullptr : &*found;
+}
 
 std::filesystem::path OpenedProject::StartScenePath() const {
     return folder / FromText(file.startScene);
+}
+
+std::filesystem::path OpenedProject::DestinationPath(DestinationId id, std::string& problem) const {
+    problem.clear();
+    const auto* scene = file.FindDestination(id);
+    if (id != kWorldDestination && !scene) {
+        problem = std::format("unknown destination {:016x}", id);
+        return {};
+    }
+    if (!file.HasIndependentDestinations()) return StartScenePath();
+    const std::string& relative = scene ? scene->path : file.startScene;
+    const auto payload = folder / FromText(relative);
+    std::error_code ec;
+    const auto root = std::filesystem::canonical(folder, ec);
+    if (!ec) {
+        const auto resolved = std::filesystem::weakly_canonical(payload, ec);
+        if (!ec && std::ranges::mismatch(root, resolved).in1 == root.end() && resolved != root) return payload;
+    }
+    problem = std::format("destination {:016x} does not resolve inside the project: {}", id, relative);
+    return {};
 }
 
 bool IsProjectRelativePath(std::string_view path) {
@@ -118,6 +219,7 @@ OpenedProject OpenProjectFolder(const std::filesystem::path& folder) {
     OpenedProject opened;
     opened.folder = folder;
     opened.path = found[0];
+    opened.file.version = document["version"].get<int>();
     opened.file.name = document.contains("name") && document["name"].is_string()
                            ? document["name"].get<std::string>()
                            : PathText(found[0].stem());
@@ -129,9 +231,15 @@ OpenedProject OpenProjectFolder(const std::filesystem::path& folder) {
         }
         opened.file.startScene = document["startScene"].get<std::string>();
     }
+    if (opened.file.HasIndependentDestinations()) {
+        if (std::string problem = ReadDestinations(document, opened); !problem.empty()) {
+            return Failed(std::format("{}: {}", PathText(opened.path), problem));
+        }
+    }
     Json extras = Json::object();
     for (auto it = document.begin(); it != document.end(); ++it) {
-        if (it.key() != "format" && it.key() != "version" && it.key() != "name" && it.key() != "startScene") {
+        if (it.key() != "format" && it.key() != "version" && it.key() != "name" && it.key() != "startScene" &&
+            (!opened.file.HasIndependentDestinations() || it.key() != "independentScenes")) {
             extras[it.key()] = it.value();
         }
     }
@@ -145,11 +253,24 @@ std::string WriteProjectFile(const std::filesystem::path& path, const ProjectFil
     if (!IsProjectRelativePath(project.startScene)) {
         return std::format("the start scene, \"{}\", is not a path inside the project's folder", project.startScene);
     }
+    if (project.version != kLegacyProjectVersion && !project.HasIndependentDestinations()) return "invalid project version";
+    if (project.HasIndependentDestinations()) {
+        if (auto problem = ValidateDestinations(project, path.parent_path()); !problem.empty()) return problem;
+    } else if (!project.independentScenes.empty()) {
+        return "independent destinations require project version 2";
+    }
     Json document = Json::object();
     document["format"] = std::string(kProjectFormat);
-    document["version"] = kProjectVersion;
+    document["version"] = project.version;
     document["name"] = project.name;
     document["startScene"] = project.startScene;
+    if (project.HasIndependentDestinations()) {
+        Json catalog = Json::array();
+        for (const auto& scene : project.independentScenes) {
+            catalog.push_back({{"id", std::format("{:016x}", scene.id)}, {"name", scene.name}, {"path", scene.path}});
+        }
+        document["independentScenes"] = std::move(catalog);
+    }
     if (!project.extras.empty()) {
         const Json extras = Json::parse(project.extras, nullptr, false);
         if (extras.is_object()) {
@@ -164,6 +285,58 @@ std::string WriteProjectFile(const std::filesystem::path& path, const ProjectFil
     if (const SceneReport saved = SaveTextFile(text, path); !saved.ok) {
         return saved.error;
     }
+    return {};
+}
+
+std::string CreateProjectDestination(OpenedProject& project, std::string_view name, DestinationId& id) {
+    if (!IsProjectDestinationName(name)) return "invalid independent destination name";
+    const std::scoped_lock lock(destinationCatalogMutex);
+    auto updated = OpenProjectFolder(project.folder);
+    if (!updated.ok) return updated.error;
+    if (updated.path != project.path || updated.file.startScene != project.file.startScene)
+        return "project catalog changed; reopen the project before editing its destinations";
+    if (!updated.file.HasIndependentDestinations() &&
+        Json::parse(updated.file.extras, nullptr, false).contains("independentScenes")) {
+        return "legacy independentScenes metadata conflicts with the version 2 catalog";
+    }
+    updated.file.version = kProjectVersion;
+    DestinationId nextId = NewSceneId();
+    while (updated.file.FindDestination(nextId)) nextId = NewSceneId();
+    updated.file.independentScenes.push_back({nextId, std::string(name), std::format("scenes/independent-{:016x}.scene", nextId)});
+
+    std::string error;
+    const auto path = updated.DestinationPath(nextId, error);
+    if (path.empty()) return error;
+    std::error_code ec;
+    if (std::filesystem::exists(path, ec) || ec) return "could not reserve the new independent scene path";
+    std::filesystem::create_directories(path.parent_path(), ec);
+    if (ec) return std::format("could not create the independent scene directory: {}", ec.message());
+    if (auto problem = ValidateDestinations(updated.file, updated.folder); !problem.empty()) return problem;
+    const auto saved = SaveTextFile(R"({"format":"pixie-scene","version":2,"sceneScopes":[],"entities":[]})" "\n", path);
+    if (!saved.ok) return saved.error;
+    if (auto problem = WriteProjectFile(updated.path, updated.file); !problem.empty()) {
+        std::filesystem::remove(path, ec);
+        if (ec) problem += std::format("; could not remove the unpublished scene: {}", ec.message());
+        return problem;
+    }
+    project.file = std::move(updated.file);
+    id = nextId;
+    return {};
+}
+
+std::string RenameProjectDestination(OpenedProject& project, DestinationId id, std::string_view name) {
+    if (id == kWorldDestination || !IsProjectDestinationName(name)) return "invalid independent destination or name";
+    const std::scoped_lock lock(destinationCatalogMutex);
+    auto updated = OpenProjectFolder(project.folder);
+    if (!updated.ok) return updated.error;
+    if (updated.path != project.path || updated.file.startScene != project.file.startScene)
+        return "project catalog changed; reopen the project before editing its destinations";
+    auto& scenes = updated.file.independentScenes;
+    const auto found = std::ranges::find(scenes, id, &ProjectDestination::id);
+    if (found == scenes.end()) return std::format("unknown destination {:016x}", id);
+    found->name = name;
+    if (auto problem = WriteProjectFile(updated.path, updated.file); !problem.empty()) return problem;
+    project.file = std::move(updated.file);
     return {};
 }
 

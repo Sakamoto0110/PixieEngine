@@ -21,6 +21,19 @@ struct ColliderHandle2D {
     bool operator==(const ColliderHandle2D&) const = default;
 };
 
+struct JointHandle2D {
+    const void* owner = nullptr;
+    std::uint64_t value = 0;
+    bool operator==(const JointHandle2D&) const = default;
+};
+
+struct RevoluteJoint2D {
+    // Anchors are local to each body, in world units.
+    pxPoint localAnchorA;
+    pxPoint localAnchorB;
+    bool collideConnected = false;
+};
+
 struct CollisionFilter2D {
     std::uint64_t category = 1;
     std::uint64_t mask = ~std::uint64_t{0};
@@ -127,6 +140,10 @@ public:
     // Places the proxy without a teleport revision, contact end events or velocity.
     PIXIE_RUNTIME_API void PlaceCharacterProxy(BodyHandle2D proxy, pxPoint center);
     PIXIE_RUNTIME_API bool ContainsBody(BodyHandle2D body) const;
+    // Runtime-only constraint. Removing either body also retires its joints.
+    PIXIE_RUNTIME_API JointHandle2D AddRevoluteJoint(BodyHandle2D a, BodyHandle2D b, const RevoluteJoint2D& definition);
+    PIXIE_RUNTIME_API bool ContainsJoint(JointHandle2D joint) const;
+    PIXIE_RUNTIME_API bool RemoveJoint(JointHandle2D joint);
     PIXIE_RUNTIME_API std::vector<ColliderHandle2D> BodyColliders(BodyHandle2D body) const;
     PIXIE_RUNTIME_API CollisionMaterial2D Material(ColliderHandle2D collider) const;
     PIXIE_RUNTIME_API BodyMotion2D BodyMotion(BodyHandle2D body) const;

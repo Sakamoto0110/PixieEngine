@@ -39,6 +39,27 @@ bool OmitSensorFixture() {
 #endif
 }
 }
+TEST(RevoluteJointKeepsAStaticPivotAndRetiresWithItsBody) {
+    CollisionWorld2D world;
+    world.SetGravity({0, 10});
+    const auto pivot = Body(world, {0, 0}, BodyType2D::Static);
+    BodyShape2D bobShape;
+    bobShape.halfSize = {.5, .5};
+    RigidBody2D bobBody;
+    bobBody.initialVelocity = {4, 0};
+    const auto bob = world.AddBody({0, 4}, 0, bobBody, {&bobShape, 1});
+    const auto joint = world.AddRevoluteJoint(pivot, bob, {{0, 0}, {0, -4}});
+    CHECK(world.ContainsJoint(joint));
+    for (int step = 0; step < 30; ++step) Tick(world);
+    const auto motion = world.BodyMotion(bob);
+    const auto anchor = world.BodyWorldPoint(bob, {0, -4});
+    CHECK(std::abs(motion.rotation) > 0.1);
+    CHECK(std::hypot(anchor.x, anchor.y) < 0.03);
+    CHECK(world.RemoveBody(bob));
+    CHECK(!world.ContainsJoint(joint));
+    CHECK(!world.RemoveJoint(joint));
+}
+
 TEST(SensorMassIsExcludedFromCompoundDistribution) {
     CollisionWorld2D world;
     std::array<BodyShape2D, 2> shapes;

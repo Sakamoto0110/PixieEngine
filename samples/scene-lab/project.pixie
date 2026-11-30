@@ -1,0 +1,43 @@
+{
+  "format": "pixie-project",
+  "version": 2,
+  "name": "Lumen Lab",
+  "startScene": "scenes/entry.scene",
+  "independentScenes": [
+    {
+      "id": "1000000000000012",
+      "name": "Access Control",
+      "path": "scenes/access.scene"
+    },
+    {
+      "id": "1000000000000013",
+      "name": "Load Test",
+      "path": "scenes/pressure.scene"
+    },
+    {
+      "id": "1000000000000014",
+      "name": "Power Restoration",
+      "path": "scenes/power.scene"
+    },
+    {
+      "id": "1000000000000015",
+      "name": "Pendulum Bay",
+      "path": "scenes/pendulum.scene"
+    },
+    {
+      "id": "1000000000000018",
+      "name": "Level -2 / Core",
+      "path": "scenes/core.scene"
+    },
+    {
+      "id": "1000000000000016",
+      "name": "Ground Floor / Control",
+      "path": "scenes/control.scene"
+    },
+    {
+      "id": "1000000000000017",
+      "name": "Level -1 / Machinery",
+      "path": "scenes/machinery.scene"
+    }
+  ]
+}

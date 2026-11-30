@@ -16,14 +16,20 @@ namespace pixie {
 // player's default viewport follows gameplay camera selection in the active World.
 class ProjectApp final : public App {
 public:
-    ProjectApp(std::unique_ptr<Project> project, SessionSettings settings)
-        : session_(std::move(project), settings) {}
+    ProjectApp(std::unique_ptr<Project> project, SessionSettings settings,
+               ProjectSession::ProjectFactory destinationFactory = {})
+        : session_(std::move(project), settings, {}, std::move(destinationFactory)) {}
 
     PIXIE_RUNTIME_API bool Start(Window& window) override;
     PIXIE_RUNTIME_API void Update(const FrameTime& time, const Input& input) override;
     PIXIE_RUNTIME_API void Render(const FrameTime& time, const Input& input) override;
     PIXIE_RUNTIME_API void Stop() override;
     Telemetry* GetTelemetry() override { return session_.GetTelemetry(); }
+    PIXIE_RUNTIME_API bool ConsumeInputReset() override;
+    std::optional<bool> DefaultPolygonAntialiasing() const override { return session_.DefaultPolygonAntialiasing(); }
+    void SetPolygonAntialiasingOverride(std::optional<bool> enabled) override {
+        session_.SetPolygonAntialiasingOverride(enabled);
+    }
 
     ProjectSession& Session() { return session_; }
 
@@ -34,6 +40,7 @@ private:
     double totalMilliseconds_ = 0.0;
     double slowestMilliseconds_ = 0.0;
     int steps_ = 0;
+    bool resetInput_ = false;
 };
 
 } // namespace pixie

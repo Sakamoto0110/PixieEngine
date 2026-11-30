@@ -24,14 +24,16 @@ struct PixieSession {
     pixie::ProjectSession& session;
     std::unique_ptr<pixie::dev::WorldDispatcher> dispatcher;
     explicit PixieSession(std::unique_ptr<pixie::Project> project, pixie::SessionSettings settings, bool candidate = false,
-                          pixie::ProjectSession::ProjectFactory factory = {})
-        : candidateAuthoring(candidate), ownedSession(std::make_unique<pixie::ProjectSession>(std::move(project), settings, std::move(factory))), session(*ownedSession) {}
+                          pixie::ProjectSession::ProjectFactory factory = {},
+                          pixie::ProjectSession::ProjectFactory destinationFactory = {})
+        : candidateAuthoring(candidate), ownedSession(std::make_unique<pixie::ProjectSession>(std::move(project), settings, std::move(factory), std::move(destinationFactory))), session(*ownedSession) {}
     // Never returned by the C API and never passed to pixie_session_destroy.
     explicit PixieSession(pixie::ProjectSession& borrowed) : session(borrowed) {}
 #else
     pixie::ProjectSession session;
     explicit PixieSession(std::unique_ptr<pixie::Project> project, pixie::SessionSettings settings, bool candidate = false,
-                          pixie::ProjectSession::ProjectFactory factory = {})
-        : candidateAuthoring(candidate), session(std::move(project), settings, std::move(factory)) {}
+                          pixie::ProjectSession::ProjectFactory factory = {},
+                          pixie::ProjectSession::ProjectFactory destinationFactory = {})
+        : candidateAuthoring(candidate), session(std::move(project), settings, std::move(factory), std::move(destinationFactory)) {}
 #endif
 };

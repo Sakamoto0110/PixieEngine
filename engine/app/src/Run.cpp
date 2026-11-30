@@ -15,6 +15,7 @@
 #include <chrono>
 #include <format>
 #include <optional>
+#include <vector>
 
 namespace pixie {
 
@@ -134,10 +135,16 @@ int Run(App& app, const RunConfig& config) {
     PlayerInput input(config);
     Window window;
 #ifdef PIXIE_DEVELOPMENT
-    if (!window.Create(config.width, config.height, config.title, !config.hidden)) return 1;
+    const bool visible = !config.hidden;
 #else
-    if (!window.Create(config.width, config.height, config.title)) return 1;
+    constexpr bool visible = true;
 #endif
+    if (!window.Create(config.width, config.height, config.title, visible && !config.windowPosition)) return 1;
+    if (config.windowPosition) {
+        const auto [x, y] = *config.windowPosition;
+        glfwSetWindowPos(window.Handle(), x, y);
+        if (visible) glfwShowWindow(window.Handle());
+    }
     const Surface& surface = window;
     surface.MakeCurrent();
     GLFWwindow* handle = window.Handle();
@@ -210,6 +217,7 @@ int Run(App& app, const RunConfig& config) {
     RateMeter meter(start);
     bool vsync = config.vsync;
     double frameCap = config.frameRateCap;
+    std::optional<bool> polygonAntialiasing;
     Telemetry telemetry;
     const auto updateMetric = telemetry.RegisterTiming("host.update");
     const auto renderMetric = telemetry.RegisterTiming("host.render");
@@ -218,8 +226,13 @@ int Run(App& app, const RunConfig& config) {
     auto nextMetrics = start;
 
     while (!window.ShouldClose()) {
+        input.debug.SetProjectAntialiasing(app.DefaultPolygonAntialiasing());
         window.PollEvents();
         const auto& settings = input.debug.CurrentSettings();
+        if (settings.polygonAntialiasing != polygonAntialiasing) {
+            polygonAntialiasing = settings.polygonAntialiasing;
+            app.SetPolygonAntialiasingOverride(polygonAntialiasing);
+        }
         telemetry.SetEnabled(settings.telemetry.value_or(false));
         if (auto* metrics = app.GetTelemetry(); metrics && settings.telemetry) metrics->SetEnabled(*settings.telemetry);
         if (settings.vsync != vsync) {
@@ -254,6 +267,17 @@ int Run(App& app, const RunConfig& config) {
             {
                 const TelemetryScope measure(telemetry,updateMetric);
                 app.Update(time, input.game);
+            }
+            if (app.ConsumeInputReset()) {
+                // Preserve hardware keys already routed to the game as held levels.
+                // The destination still receives a clean event batch and no pointer capture.
+                std::vector<int> held;
+                for (int key = GLFW_KEY_SPACE; key <= GLFW_KEY_LAST; ++key) {
+                    if (input.game.IsDown(static_cast<Key>(key)) && glfwGetKey(window.Handle(), key) == GLFW_PRESS)
+                        held.push_back(key);
+                }
+                input.game.ResetControls();
+                for (const int key : held) input.game.SetKey(key, true);
             }
             input.game.EndUpdate();
             meter.CountUpdate();

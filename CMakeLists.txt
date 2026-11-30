@@ -94,7 +94,7 @@ foreach(boundary core platform render app runtime)
 endforeach()
 target_sources(pixie_shared PRIVATE $<TARGET_OBJECTS:pixie_capi_objects>)
 target_link_libraries(pixie_shared PUBLIC pixie::pixie pixie::math EnTT::EnTT glew_headers
-    PRIVATE glew glfw box2d ${CMAKE_DL_LIBS})
+    PRIVATE glew glfw box2d miniaudio ${CMAKE_DL_LIBS})
 if(WIN32)
     target_link_libraries(pixie_shared PRIVATE shell32 ole32)
     if(PIXIE_DEV_CHANNEL)

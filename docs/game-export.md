@@ -125,6 +125,13 @@ An explicit OS-library policy is separate from app-local CRT requirements;
 finding a third-party DLL in the development machine's System32 is not enough
 to classify it as a Windows dependency.
 
+The manifest includes the project catalog, saved World and all registered
+[independent destination payloads](modules/runtime/REFERENCE.md#independent-destinations)
+at their catalog paths. A required payload must be present and readable.
+For legacy project catalogs, the exporter discovers the start scene and the
+scene files under `scenes/`. The packaged player uses the same destination
+request and publication rules as Engine Play.
+
 Scene asset references are discovered through native built-in descriptors.
 An atlas-backed `Sprite` includes its `.atlas.json` descriptor and the descriptor's PNG.
 The exporter checks the referenced frame and decoded PNG dimensions before copying, and checks

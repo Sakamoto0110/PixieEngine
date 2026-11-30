@@ -107,7 +107,7 @@ int PlayerMain(int argc, char** argv) {
 #ifdef PIXIE_DEVELOPMENT
     session.seed = config.seed;
 #endif
-    pixie::ProjectApp app(pixie::CreateProject(), session);
+    pixie::ProjectApp app(pixie::CreateProject(), session, pixie::CreateProject);
     app.Session().SetPhysicsDebug(physicsDebug);
     if (!app.Session().OpenProject(folder)) {
         pixie::LogError(std::format("player: {}: {}", PathText(folder), app.Session().Error()));

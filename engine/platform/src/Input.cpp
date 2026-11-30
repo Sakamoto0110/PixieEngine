@@ -75,6 +75,11 @@ void Input::SetCursor(pxPoint position, InputModifiers modifiers) {
     if (delta.x != 0 || delta.y != 0) events_.emplace_back(MouseMoveEvent{position, delta, modifiers});
 }
 
+void Input::SyncCursor(pxPoint position) {
+    cursorAtLastUpdate_ = cursorAtLastUpdate_ + (position - cursor_);
+    cursor_ = position;
+}
+
 void Input::AddScroll(pxVec2 offset) { AddScroll(offset, modifiers_); }
 void Input::AddScroll(pxVec2 offset, InputModifiers modifiers) {
     scroll_ += offset;
@@ -99,6 +104,34 @@ void Input::AddFramebufferResize(FramebufferSize size) {
 
 void Input::AddJoystickConnection(int joystick, bool connected) {
     events_.emplace_back(JoystickConnectionEvent{joystick, connected});
+}
+
+Input Input::AtUpdateStart() const {
+    Input start;
+    start.keys_ = keys_;
+    start.buttons_ = buttons_;
+    start.cursor_ = start.cursorAtLastUpdate_ = cursorAtLastUpdate_;
+    for (auto event = events_.rbegin(); event != events_.rend(); ++event) {
+        if (const auto* key = std::get_if<KeyEvent>(&*event); key && !key->Repeat()) {
+            start.keys_[static_cast<std::size_t>(key->key)] = key->Released() ? kDown : 0;
+        } else if (const auto* button = std::get_if<MouseButtonEvent>(&*event)) {
+            start.buttons_[static_cast<std::size_t>(button->button)] = button->Released() ? kDown : 0;
+        }
+    }
+    start.EndUpdate();
+    start.modifiers_ = start.HeldModifiers();
+    return start;
+}
+
+void Input::ReleaseAbsentControls(const Input& source) {
+    for (int key = 0; key < kKeyCount; ++key) {
+        const auto index = static_cast<std::size_t>(key);
+        if ((keys_[index] & kDown) != 0 && (source.keys_[index] & kDown) == 0) SetKey(key, false);
+    }
+    for (int button = 0; button < kButtonCount; ++button) {
+        const auto index = static_cast<std::size_t>(button);
+        if ((buttons_[index] & kDown) != 0 && (source.buttons_[index] & kDown) == 0) SetMouseButton(button, false);
+    }
 }
 
 void Input::EndUpdate() {
@@ -136,6 +169,13 @@ void Input::ReleaseAll() {
     }
     scroll_ = pxVec2(0.0);
     cursorAtLastUpdate_ = cursor_;
+}
+
+void Input::ResetControls() {
+    keys_.fill(0);
+    buttons_.fill(0);
+    modifiers_ = InputModifiers::None;
+    EndUpdate();
 }
 
 bool Input::IsDown(Key key) const {

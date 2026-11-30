@@ -4,6 +4,8 @@
 #include "Product.hpp"
 #include "pixie/core/Image.hpp"
 #include "pixie/runtime/ProjectFile.hpp"
+#include "pixie/runtime/Scene.hpp"
+#include "pixie/runtime/World.hpp"
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/SpriteAtlas.hpp"
 #include <nlohmann/json.hpp>
@@ -188,10 +190,29 @@ void Closure(const Json& manifest, const fs::path& output, bool sourcePaths) {
         return sourcePaths ? FromUtf8(item.at("source").get<std::string>())
                            : output / Relative(item.at("destination").get<std::string>());
     };
+    std::set<std::string> scenes;
+    pixie::OpenedProject project;
     for (const auto& item : manifest.at("files")) {
         const auto destination = item.at("destination").get<std::string>();
         files.insert(Lower(destination));
         if (item.at("role") == "asset") assets.emplace(Lower(destination), filePath(item));
+        if (item.at("role") == "scene") scenes.insert(Lower(destination));
+        if (item.at("role") == "project") {
+            const auto path = filePath(item);
+            project = pixie::OpenProjectFolder(path.parent_path());
+            if (!project.ok || project.path != path)
+                throw std::runtime_error("cannot verify the exported project catalog: " + project.error);
+        }
+    }
+    pixie::ComponentTypes sceneTypes;
+    if (project.file.HasIndependentDestinations()) {
+        if (!scenes.erase(Lower(project.file.startScene))) throw std::runtime_error("export omits World");
+        for (const auto& destination : project.file.independentScenes) {
+            if (!scenes.erase(Lower(destination.path)))
+                throw std::runtime_error("export omits independent destination: " + destination.path);
+        }
+        if (!scenes.empty()) throw std::runtime_error("export includes scenes absent from the destination catalog");
+        pixie::DescribeRuntimeComponents(sceneTypes);
     }
     std::map<std::string, SpriteAtlas> atlases;
     const auto assetPath = [&](const std::string& path) {
@@ -201,7 +222,13 @@ void Closure(const Json& manifest, const fs::path& output, bool sourcePaths) {
     };
     for (const auto& item : manifest.at("files")) {
         if (item.at("role") == "scene") {
-            const auto scene = ReadScene(FileAccessPath(filePath(item)));
+            const auto path = filePath(item);
+            const auto scene = ReadScene(FileAccessPath(path));
+            if (project.file.HasIndependentDestinations()) {
+                pixie::World check;
+                if (const auto report = pixie::ReadScene(check, sceneTypes, scene.dump()); !report.ok)
+                    throw std::runtime_error("cannot admit exported destination " + Utf8(path) + ": " + report.error);
+            }
             for (const auto& entity : scene.at("entities")) {
                 const auto components = entity.find("components");
                 if (components == entity.end()) continue;
@@ -458,9 +485,17 @@ public:
             Asset(path);
             return FileAccessPath(project_ / Relative(path));
         };
-        std::set<fs::path> scenes{project.StartScenePath()};
+        std::set<fs::path> scenes;
+        const auto addDestination = [&](pixie::DestinationId id) {
+            std::string error;
+            auto path = project.DestinationPath(id, error);
+            if (path.empty()) throw std::runtime_error(error);
+            scenes.insert(std::move(path));
+        };
+        addDestination(pixie::kWorldDestination);
+        for (const auto& scene : project.file.independentScenes) addDestination(scene.id);
         const auto directory = project_ / "scenes";
-        if (fs::exists(directory)) {
+        if (!project.file.HasIndependentDestinations() && fs::exists(directory)) {
             NoReparse(directory);
             for (const auto& entry : fs::recursive_directory_iterator(directory)) {
                 if (Reparse(entry.path())) throw std::runtime_error("scene tree contains a reparse point");

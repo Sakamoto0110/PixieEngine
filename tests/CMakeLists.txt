@@ -45,11 +45,13 @@ add_executable(engine-tests
     TestMain.cpp
     engine/CameraTests.cpp
     engine/ViewTests.cpp
+    engine/ShapeCoverageTests.cpp
     engine/FixedStepperTests.cpp
     engine/DeterministicCaptureTests.cpp
     engine/InputTests.cpp
     engine/DebugConsoleTests.cpp
     engine/DebugOverlayTests.cpp
+    engine/HudSessionTests.cpp
     engine/PlayerDebugTests.cpp
     engine/TextTests.cpp
     engine/TelemetryTests.cpp
@@ -96,6 +98,7 @@ add_executable(runtime-tests
     runtime/UserDataTests.cpp
     runtime/WorldTests.cpp
     runtime/InputControlTests.cpp
+    runtime/HudTests.cpp
     runtime/LightingEnvironmentTests.cpp
     runtime/PresentationTests.cpp
     runtime/TelemetryTests.cpp
@@ -109,6 +112,14 @@ target_compile_definitions(runtime-tests PRIVATE
     "PIXIE_TEST_PARENTING_SCENE=\"${CMAKE_CURRENT_SOURCE_DIR}/runtime/fixtures/native-parenting/scenes/main.scene\"")
 pixie_target_defaults(runtime-tests)
 add_test(NAME runtime-tests COMMAND runtime-tests)
+
+add_executable(independent-destinations-tests TestMain.cpp runtime/IndependentDestinations.cpp)
+target_include_directories(independent-destinations-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(independent-destinations-tests PRIVATE Pixie::Shared)
+pixie_target_defaults(independent-destinations-tests)
+set_target_properties(independent-destinations-tests PROPERTIES FOLDER tests)
+add_test(NAME independent-destinations COMMAND independent-destinations-tests)
+set_tests_properties(independent-destinations PROPERTIES TIMEOUT 90)
 
 # Explicit experimental scope-gravity qualification; does not enable a runtime feature.
 add_executable(local-gravity-runtime-probe qualification/local-gravity/runtime.cpp)

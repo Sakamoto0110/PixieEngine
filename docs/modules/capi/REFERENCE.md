@@ -197,7 +197,8 @@ path. See [version 3 parenting scenes](../runtime/REFERENCE.md#version-3-parenti
   plus token-checked explicit conversion/save of the current fallback project's start scene.
   Version 27 adds explicitly contracted development-module candidate authoring with fresh
   matching Project/descriptors/World reconstruction. Version 28 adds candidate fragment preparation,
-  presentation snapshots and viewport camera operations. Detect optional exports separately.
+  presentation snapshots and viewport camera operations. Version 29 adds independent project
+  destinations and asynchronous transition queries. Detect optional exports separately.
   The local MCP bridge and its qualification client derive their exact expected
   C API version from this header at build time; protocol version remains separate.
 - A project or scene that cannot be read or written returns `PIXIE_ERROR_IO`. Folder paths are
@@ -486,6 +487,26 @@ Presentation migration and settings edits are complete candidate documents. Cano
 legacy lighting representations cannot coexist. Environment, view and renderer values have
 one writer.
 
+### Independent destinations
+
+The [runtime destination contract](../runtime/REFERENCE.md#independent-destinations)
+defines storage, lifecycle and game requests. ABI 29 adds the
+`pixie_project_destination_*` calls to
+[pixie_capi.h](../../../capi/include/pixie_capi.h) and the SDK's .NET bindings.
+The owning thread calls them between frame operations. World has ID 0 and
+catalog index 0. `count`, `at` and `active` observe the catalog and current
+storage. `create` and `rename` persist the catalog without switching.
+`select` loads a saved Edit destination and refuses a switch away from dirty
+authorship. Reacquire the existing scene edit token when the World revision
+changes. Scene version, snapshot, conversion and Save apply to the selected
+Edit payload. Independent Play starts from saved World and rejects Save.
+Stop restores the pre-Play Edit storage and unsaved state.
+
+The `transition` query returns None, Pending, Completed or Refused. A Refused
+status includes the requested destination and a diagnostic while the query
+itself succeeds. All measured strings use UTF-8 lengths excluding the final
+NUL. Capacity zero measures and a positive capacity must include room for NUL.
+
 ## Rendering
 
 `pixie_session_render(&texture)` draws the World (sprites, paths, particles, shapes, the project's overlay) into
@@ -677,8 +698,8 @@ diagnostics even in scenes without geometry.
 
 ## Non-goals
 
-The project opens the start-scene document. Logical Scene scopes inside it are
-enumerated through the Scene scope calls. Field access follows registered descriptors,
+The project opens the World payload. Logical Scene scopes inside the active
+payload are enumerated through the Scene scope calls. Field access follows registered descriptors,
 including supported typed record lists. Arbitrary nested C++ structs are outside that
 surface. Entity names can be edited via `pixie_entity_set_name`.
 

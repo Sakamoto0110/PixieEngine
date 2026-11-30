@@ -81,9 +81,10 @@ editor. Edit the game source there, then return to the Editor to build and reope
   and restricted candidate authoring. v3 supports authored parenting in the
   unscoped family and requires a separate destination when changing scene family.
   [Scene versions and custom code](gameplay.md#scene-versions-and-custom-code)
-- Compose game UI with `ScreenCanvas` and your game input/state. The inspected
-  public surfaces provide no prefab workflow, general player widget toolkit or
-  general audio API. Check the [public API map](api-map.md) for actual entry points.
+- Compose game UI with `ScreenCanvas` and your game input/state. See the
+  [public API map](api-map.md) for the available rendering and runtime surfaces.
+- Use [session audio](../modules/runtime/REFERENCE.md#session-audio) to preload
+  WAV files and play effects and loops during Play.
 - The public SDK excludes the private native automation channel.
 
 ## Handoff instruction for an assistant

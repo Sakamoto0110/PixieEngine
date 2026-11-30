@@ -38,12 +38,14 @@ void CharacterController2D::Configure(CharacterSettings2D settings) {
         settings.acceleration, settings.braking, settings.gravity, settings.terminalSpeed,
         settings.jumpSpeed, settings.maxSlopeDegrees, settings.coyoteSeconds, settings.jumpBufferSeconds,
         settings.effectiveMass, settings.maxPushForce, settings.maxPushSpeed, settings.maxSupportForce,
-        settings.maxInheritedSpeed, settings.maxCarryStep, settings.maxRecoveryDistance};
+        settings.maxInheritedSpeed, settings.maxCarryStep, settings.maxRecoveryDistance,
+        settings.impactVelocityHalfLife};
     for (double v : values) if (!std::isfinite(v) || v < 0)
         throw std::invalid_argument("character settings must be finite and nonnegative");
     if (settings.radius <= 0 || settings.maxSlopeDegrees >= 90)
         throw std::invalid_argument("invalid character radius or slope limit");
     settings_ = settings;
+    if (settings_.impactVelocityHalfLife == 0 || settings_.effectiveMass == 0) impactVelocity_ = {0, 0};
 }
 void CharacterController2D::Teleport(pxPoint position) {
     if (!std::isfinite(position.x) || !std::isfinite(position.y))
@@ -52,6 +54,7 @@ void CharacterController2D::Teleport(pxPoint position) {
     state_.position = position;
     coyote_ = bufferedJump_ = 0;
     coupling_ = {};
+    impactVelocity_ = {0, 0};
     prepared_ = jumping_ = false;
     preparedWorld_ = nullptr;
 }
@@ -170,6 +173,7 @@ void CharacterController2D::FinishStep(const CollisionWorld2D& collision) {
     const auto fail = [&](CharacterBlocked2D reason) {
         state_.position = preparedPosition_;
         state_.velocity = {0, 0}; state_.grounded = false;
+        impactVelocity_ = {0, 0};
         coupling_.support = {}; coupling_.supportShape = {};
         coupling_.worldVelocity = {0, 0}; coupling_.carried = {0, 0};
         coupling_.blocked = reason; coupling_.unsafePlacement = true;
@@ -204,19 +208,40 @@ void CharacterController2D::FinishStep(const CollisionWorld2D& collision) {
             }))
             coupling_.blocked = CharacterBlocked2D::CarryObstructed;
     }
-    // Bodies pressing on the character move it, bounded like its own push, without changing its velocity.
+    // Move external impacts through the same capsule constraints as commanded movement.
     auto pressed = carried.position;
-    if ((received_.x != 0 || received_.y != 0) && settings_.effectiveMass > 0) {
-        const auto velocity = Limited(received_ * (1 / settings_.effectiveMass), settings_.maxPushSpeed);
-        pressed = collision.MoveCapsule(carried.position, settings_.radius, settings_.halfSegment,
-            velocity * preparedDelta_, {0, 0}, threshold, preparedFilter_).position;
+    const bool retainImpact = settings_.impactVelocityHalfLife > 0;
+    if (settings_.effectiveMass > 0 &&
+        (received_.x != 0 || received_.y != 0 || impactVelocity_.x != 0 || impactVelocity_.y != 0)) {
+        const auto velocity = Limited(impactVelocity_ + received_ * (1 / settings_.effectiveMass), settings_.maxPushSpeed);
+        const auto response = collision.MoveCapsule(carried.position, settings_.radius, settings_.halfSegment,
+            velocity * preparedDelta_, retainImpact ? velocity : pxVec2{0, 0}, threshold, preparedFilter_);
+        pressed = response.position;
         coupling_.receivedImpulse = std::hypot(received_.x, received_.y);
+        if (retainImpact) {
+            impactVelocity_ = response.velocity * std::exp2(-preparedDelta_ / settings_.impactVelocityHalfLife);
+            if (std::hypot(impactVelocity_.x, impactVelocity_.y) < 0.5) impactVelocity_ = {0, 0};
+        }
     }
-    const auto moved = collision.MoveCapsule(pressed, settings_.radius, settings_.halfSegment,
+    auto moved = collision.MoveCapsule(pressed, settings_.radius, settings_.halfSegment,
         state_.velocity * preparedDelta_, state_.velocity, threshold, preparedFilter_);
-    const auto contacts = collision.CapsuleContacts(moved.position, settings_.radius, settings_.halfSegment, preparedFilter_);
-    for (const auto& c : contacts) {
-        if (c.separation < -collision.CapsuleSlop() - 0.001) { fail(CharacterBlocked2D::NoValidPlacement); return; }
+    const auto contactsAt = [&](pxPoint position) {
+        return collision.CapsuleContacts(position, settings_.radius, settings_.halfSegment, preparedFilter_);
+    };
+    const double penetrationLimit = -collision.CapsuleSlop() - 0.001;
+    const auto overlaps = [penetrationLimit](const auto& contacts) {
+        return std::ranges::any_of(contacts, [penetrationLimit](const CapsuleContact2D& contact) {
+            return contact.separation < penetrationLimit;
+        });
+    };
+    auto contacts = contactsAt(moved.position);
+    if (overlaps(contacts)) {
+        // Intent can drive the capsule into a narrowing gap after carry and impact have
+        // already found a safe pose. Settle from that pose without the blocked intent.
+        moved = collision.MoveCapsule(pressed, settings_.radius, settings_.halfSegment,
+            {0, 0}, {0, 0}, threshold, preparedFilter_);
+        contacts = contactsAt(moved.position);
+        if (overlaps(contacts)) { fail(CharacterBlocked2D::NoValidPlacement); return; }
     }
     state_ = moved;
     coupling_.carried = Difference(carried.position, preparedPosition_);

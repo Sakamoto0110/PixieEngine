@@ -78,7 +78,10 @@ All under `runtime/include/pixie/runtime/`:
 | `PathDrawing.hpp` | `SubmitPaths`, `PathLine`, and `PathContains` |
 | `Culling.hpp` | `PaddedView`, and `SpriteInView`, `TextInView`, `PathInView`, and `ShapeInView`: what drawing skips off screen |
 | `SpriteImages.hpp` | `SpriteImages`, the images a session's sprites draw |
+| `SpriteAnimation.hpp` | Per-entity sprite playback, restart, and one-shot completion |
 | `ScreenCanvas.hpp` | `ScreenCanvas`, what a project draws on the screen layer, and `TextStyle` |
+| `Hud.hpp` | World-scoped HUD layers, viewport anchors, keyboard focus and input capture |
+| `ActionInput.hpp` | Game-defined actions bound to keys and pointer buttons |
 | `Fonts.hpp` | `Fonts`, the fonts a session's text names |
 | `Text.hpp` | `Text`, text in the scene |
 | `TextDrawing.hpp` | `TextBlock`, `TextCorners`, `TextContains`, and `SubmitText` |
@@ -746,6 +749,53 @@ makes a new project in a folder that is empty or does not exist yet: the project
 folder's name, and gets its project file and a start scene whose one entity, `shape`, is a circle
 at the origin.
 
+### Independent destinations
+
+A version 2 project catalog opts into independent destinations. Its ordered
+`independentScenes` array contains objects with exactly `id`, `name`, and `path`.
+IDs are unique nonzero unsigned 64-bit values, written as 16 lowercase hexadecimal
+digits. Names are UTF-8 display labels and can repeat. World has ID 0 and still uses
+`startScene`. Each registered path addresses its own project-relative `.scene`
+file. IDs, names and paths are catalog data. Renaming a destination keeps its ID
+and file. Existing scene payloads retain their v1, v2 or v3 semantics. A legacy
+v2 scope and an authored entity Scene ID each belong to their own domains.
+
+Explicit destination creation publishes the catalog and a new empty v2 scene
+payload. Legacy project creation and legacy scope editing keep their existing
+formats. In Edit, selecting another destination loads its saved payload after
+the host handles pending edits. A failed load keeps the live storage and revision.
+Save, snapshots and explicit scene-format conversion address the selected Edit
+payload.
+
+Play enters the saved World. Stop restores the retained Edit storage, its unsaved
+data and native camera context. Each successful replacement changes the World
+revision. Hosts rebind views, gestures and selection using both the destination
+and the authored entity ID. Save during independent Play is refused.
+
+Game code includes [ProjectDestination.hpp](../../../runtime/include/pixie/runtime/ProjectDestination.hpp).
+`ActiveDestination(world)` identifies the World in a callback or candidate Build.
+`RequestDestination(world, id)` queues one request during a live simulation step
+or its `BeforeStep`. A second request while it is pending returns Busy. A request
+for the current destination returns AlreadyActive when the slot is free. Other
+Worlds, candidate Build and calls outside the step return Unavailable. Once
+the entire step returns, the session loads and builds the destination and commits
+it on success. A refusal leaves the old World and its completed step intact.
+`LatestDestinationTransition(world)` exposes the result and a borrowed diagnostic.
+The three-argument `RequestDestination(world, id, arrival)` supplies a
+project-owned arrival marker to the successful destination Build. This lets
+stairs and an elevator enter the same World at different authored positions.
+Use `SetDestinationPreloadTargets(world, targets)` in Build to tell the session
+which outgoing destinations to read ahead. An empty list disables preloading
+for that World. Projects that omit the declaration use adjacent catalog entries.
+Reentering a destination reloads its saved data with fresh physics, clock and
+triggers. The host clears held game controls after successful publication.
+
+Independent destinations use a fresh Project factory with the cooperative
+candidate lifecycle described below. Code may explicitly share progress values
+through its factory or an owned module value. Keep registry pointers, entity
+handles and simulation resources bound to their World. Build and teardown avoid
+side effects on the live destination or shared progress.
+
 ### Edit and play
 
 `OpenProject(folder)`, before or after `Start`, opens a project folder in a session; it fails, with
@@ -759,11 +809,11 @@ A session with a project has two modes (`SessionMode`):
 - `Edit`, where it starts: `Advance`, `StepOnce`, and `Update` run no step and the project's
   `BeforeStep` is not called; `Advance` pans and zooms the camera (`PanAndZoom`: middle button and
   wheel). Edits change the World, which stays the only copy of the state.
-- `Play`: `Play()` writes the scene's entities to memory and builds the World again from them,
+- Legacy `Play`: `Play()` writes the scene's entities to memory and builds the World again from them,
   unpaused; `StopPlaying()` builds it again from that copy and returns to `Edit`, so nothing done in
   play stays. The camera is kept across both.
 
-`Reset` builds the World again from the scene's entities as they are now. `Save()` writes the
+For a legacy project, `Reset` builds the World from the scene's current entities. `Save()` writes the
 scene's entities to the start scene's file through the shared private save guard; in `Play`, it writes the ones
 `Play` kept. `MarkChanged()` notes an edit, and is ignored outside `Edit`; `HasUnsavedChanges()`
 reports it until the next save. `ProjectName()` is the project file's name, or the `Project`'s
@@ -890,6 +940,18 @@ folder of `PROJECT_DIR`, or else the first folder above the executable that hold
 (`pixie/app/RunOptions.hpp` in the App boundary: `--ups`, `--fps`, `--vsync`, `--quit-after`,
 `--screenshot`).
 
+### Session audio
+
+`SceneAudio(World&)` borrows the session's `AudioPlayer` during the game update.
+The first preload opens the playback device and decodes a project-relative WAV.
+A load or device failure returns `false`, so the game can continue. Preload clips
+before playback to keep decoding out of interaction and transition paths.
+
+`Play` restarts the specified clip and mixes it with other clips. `Loop` starts
+or adjusts a loop while retaining its playback cursor. `SetVolume` controls all
+voices in the session. Independent destinations share the same cache and device.
+Leaving Play, opening another project or stopping the session releases playback.
+
 ## Drawing
 
 `SubmitShapes(world, renderer, alpha)` submits each entity with `Transform2D` and `Shape` to a
@@ -999,8 +1061,9 @@ An atlas reference selects a still frame or a named animation from the descripto
 from 1 to 120, `loop: true`, and a nonempty list of ordered `frameIds` belonging to that atlas.
 Frame IDs can repeat to hold the same drawing for multiple steps.
 
-Play and the standalone player advance animations from the World's simulation time. Pausing
-holds the current frame and a fixed step advances simulation time. Edit mode shows the first
+Play and the standalone player advance authored animations from the World's simulation time.
+Games can opt individual sprites into [per-entity playback](#per-entity-sprite-playback).
+Pausing holds the current frame and a fixed step advances simulation time. Edit mode shows the first
 frame. A missing animation name logs a diagnostic and uses the authored `frameId` as a fallback.
 Saves and entity snapshots retain the authored reference for repair. Reassign a sprite after
 renaming its animation. Scene document versions and older Sprite components remain supported.
@@ -1017,6 +1080,29 @@ should use the same layout as the color atlas.
 The reflected fields use the existing C API text field contract. Use the matching Engine SDK
 when loading atlas-backed scenes in an Editor or player. Rebuild native C++ modules against that
 SDK because the `Sprite` and session resource cache layouts changed.
+
+#### Per-entity sprite playback
+
+`PlaySpriteAnimation(entity, clip, mode)` starts the named clip on the
+entity's current atlas at its first frame. Pass an empty name to use the
+Sprite's authored clip. `RestartSpriteAnimation` starts the active clip again
+with the same mode. `StopSpriteAnimation` returns the sprite to its authored
+frame or World-clock animation. The Sprite's FPS override applies to both
+paths.
+
+Each controlled sprite advances on its own clock during the World's fixed
+step. `Loop` repeats. `Once` holds the last frame and sets
+`FinishedThisStep()` for one update. Later World systems and Behaviours can
+read that pulse with `GetSpriteAnimation(entity)`. `Finished()` remains true
+until the sprite starts, restarts, or stops playback.
+
+A play request requires a live Sprite with a valid atlas reference and a
+clip name. The session resolves the asset on use, so a request can be made
+in `Build` before the new World is published. An unavailable clip or atlas
+image pauses advancement and produces no completion. Drawing, picking,
+viewport bounds and sprite-alpha shadows use the same frame. The playback
+state lives in the World. Saving or copying the authored sprite preserves
+its original atlas reference and leaves the runtime clock out of the scene.
 
 #### Resource ownership and explicit refresh
 
@@ -1104,6 +1190,35 @@ a text within the widest (`TextAlign`), and `Measure` gives the widest line and 
 measuring and drawing agree. Text that belongs to the World is the `Text` component, below; a
 label that follows an entity at a fixed size on screen (a nameplate) stays code on the screen layer,
 through `WorldToScreen`, since when it shows and what it says are the game's rules.
+
+### HUD layers and action bindings
+
+Register layers with `GetHud(world).Add(HudLayer{...})` in `Project::Build`. Each
+World owns its registered layers. The session draws `Project::DrawScreen` first,
+then the visible HUD layers in their registration order. Each layer flushes all
+its shapes, paths, sprites and text before the next one draws. A single
+`Display` layer works as a static, screen-fixed HUD and passes input through.
+
+`HudLayout` resolves its top-left and bottom-right corners using fractions of
+the viewport and offsets in pixels. Set both anchors to `{1, 1}` and the offsets
+to `{-208, -60}` and `{-16, -16}` for a fixed 192 by 44 pixel panel, 16 pixels
+from the bottom and right edges. Use different anchors to stretch with the
+viewport. Drawing and pointer hit testing share the resolved rectangle.
+
+Visible interactive layers receive pointer events from top to bottom. A handler
+returns true to consume the event. A consumed button press gives that layer
+keyboard focus and owns its pointer gesture through release. Focus can also be
+set explicitly with `SetFocus`. The topmost visible modal blocks gameplay input
+and layers underneath it, including clicks outside its rectangle. Showing a
+modal releases controls held by gameplay. Those controls require a new press
+after the modal closes. Window focus, resize and device connection notifications
+still reach gameplay.
+
+`ActionInput<Action>` queries gameplay input with a span of
+`ActionBinding<Action>` entries. Keep the binding storage alive for the map.
+An action may have several keys or mouse buttons. Press and release queries
+match any configured control. Use the `Input` received by `BeforeStep` or a World
+system so HUD input capture applies to those actions.
 
 ### Text in the scene
 
@@ -1378,8 +1493,20 @@ sensor pairs are directional. [Lifetimes, reasons and qualification](../../body-
 define the usage limits; motor sensor registration remains pending. The motor
 uses capsule queries for its own motion. Its kinematic proxy participates in body contacts
 and particle queries while remaining outside published contact/sensor begin/end events.
-Motor queries skip proxies. See [character proxies](../../character-body-coupling.md#character-proxies).
+Motor queries skip proxies. `impactVelocityHalfLife` enables a decaying external
+velocity from received contact impulses. The configured push speed caps that
+velocity, and capsule sweeps clip it against colliders. At zero, received
+impulses displace the character during the impact tick only.
+See [character proxies](../../character-body-coupling.md#character-proxies).
 
+
+### Revolute joints
+
+`CollisionWorld2D::AddRevoluteJoint` joins two live bodies at local anchors in
+world units. At least one body is dynamic. The constraint holds the anchors
+together and allows relative rotation. The handle belongs to that physics service.
+Removing either body retires the joint. Game code can recreate the joint after a
+scene rebuild by resolving the new body handles through `SceneBody2D`.
 
 ### Physics phase, contact snapshots and pool diagnostics
 

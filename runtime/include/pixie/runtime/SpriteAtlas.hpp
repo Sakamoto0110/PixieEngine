@@ -34,6 +34,7 @@ struct SpriteAtlasAnimation {
     std::vector<std::string> frameIds;
 
     PIXIE_RUNTIME_API std::string_view FrameAt(double seconds, int fpsOverride = 0) const;
+    PIXIE_RUNTIME_API double Duration(int fpsOverride = 0) const;
     static constexpr int kMaxFps = 120;
 };
 

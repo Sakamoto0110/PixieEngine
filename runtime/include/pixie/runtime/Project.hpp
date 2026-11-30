@@ -69,6 +69,9 @@ public:
     virtual bool IsAuthoringFieldLocked(const Entity& /*entity*/, std::string_view /*type*/,
                                         std::string_view /*field*/) const { return false; }
     virtual bool AuthoringCircle(const Entity& /*entity*/, AuthoringCircle2D& /*circle*/) const { return false; }
+
+    // Smooth polygon coverage in the World, lighting passes, and screen drawing.
+    virtual bool PolygonAntialiasing() const { return false; }
 };
 
 // Every game library defines this: the project with its default settings. The C API's library for

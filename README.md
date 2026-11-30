@@ -1,7 +1,7 @@
 # PixieEngine
 
 Workspace contributors: start with the [Engine filesystem map](FILESYSTEM.md) for
-local ownership and the [Pixie workspace entry](../../.governance/workplaces/void-workplace/README.md)
+local ownership and the [Pixie workspace entry](../.governance/workplaces/void-workplace/README.md)
 for applicable shared rules and cross-project navigation. These documentation routes
 do not make a workspace or sibling checkout a build/runtime dependency.
 
@@ -15,6 +15,14 @@ independent C# application that consumes an installed Engine SDK.
 for [SDK setup](docs/handbook/setup.md#obtain-the-inputs), public API usage and
 examples. The [Editor walkthrough](https://github.com/Sakamoto0110/PixieEditor/blob/d1760e14549da826fecddec3550244123f9ea715/docs/handbook.md#1-choose-the-sdk-and-create-a-project)
 takes you through save, code build, Play/Stop and export.
+
+For the Windows x64 0.4.0.0 pair, download `PixieEditor-0.4.0.0-windows-x64.zip`
+from the [Editor release](https://github.com/Sakamoto0110/PixieEditor/releases/tag/v0.4.0.0)
+and `PixieEngine-SDK-0.4.0.0-windows-x64.zip` from the
+[Engine release](https://github.com/Sakamoto0110/PixieEngine/releases/tag/v0.4.0.0).
+Extract each whole ZIP separately; **Choose SDK** selects the extracted SDK
+directory containing `sdk.json`. The Runtime ZIP is a player package, not an
+authoring SDK. Follow the setup guide's prerequisites before launching.
 
 | Component | Purpose | Guide |
 |---|---|---|

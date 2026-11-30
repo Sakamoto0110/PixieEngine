@@ -5,6 +5,7 @@
 #include "pixie/runtime/LightingEnvironment2D.hpp"
 #include "pixie/runtime/ParticleSystem.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
+#include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/SpriteImages.hpp"
 #include "pixie/runtime/Transform2D.hpp"
 #include "pixie/runtime/World.hpp"
@@ -367,7 +368,8 @@ void GatherOccluders(World& world, double alpha, std::vector<OccluderEdge>& edge
             if (outlines == nullptr || sprite == nullptr || (images == nullptr && sprite->atlasFrame.IsSet())) {
                 continue;
             }
-            const SpriteSource source = images != nullptr ? images->Source(*sprite)
+            const SpriteSource source = images != nullptr
+                ? images->Source(*sprite, registry.try_get<const SpriteAnimationPlayback>(id))
                 : SpriteSource{sprite->image, sprite->region, sprite->pivot};
             pxVec2 pixelSize;
             const std::vector<OutlineEdge>& outline =

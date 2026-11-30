@@ -240,8 +240,19 @@ const SpriteAtlasAnimation* SpriteAtlas::FindAnimation(std::string_view name) co
     return found == animations_.end() ? nullptr : &found->second;
 }
 
+namespace {
+int PlaybackFps(const SpriteAtlasAnimation& animation, int overrideFps) {
+    return overrideFps > 0 && overrideFps <= SpriteAtlasAnimation::kMaxFps ? overrideFps : animation.fps;
+}
+} // namespace
+
+double SpriteAtlasAnimation::Duration(int fpsOverride) const {
+    const int rate = PlaybackFps(*this, fpsOverride);
+    return rate > 0 ? static_cast<double>(frameIds.size()) / rate : 0.0;
+}
+
 std::string_view SpriteAtlasAnimation::FrameAt(double seconds, int fpsOverride) const {
-    const int rate = fpsOverride > 0 && fpsOverride <= kMaxFps ? fpsOverride : fps;
+    const int rate = PlaybackFps(*this, fpsOverride);
     if (frameIds.empty() || rate <= 0) return {};
     if (!std::isfinite(seconds) || seconds <= 0.0) return frameIds.front();
     const auto count = static_cast<double>(frameIds.size());

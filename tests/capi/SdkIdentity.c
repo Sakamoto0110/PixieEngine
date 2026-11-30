@@ -8,6 +8,9 @@
 #define NOMINMAX
 #include <windows.h>
 
+#define PIXIE_STRINGIFY_DETAIL(value) #value
+#define PIXIE_STRINGIFY(value) PIXIE_STRINGIFY_DETAIL(value)
+
 static int failures;
 static int checks;
 #define CHECK(condition) do { ++checks; if (!(condition)) { \
@@ -37,7 +40,7 @@ static void Queries(void) {
     CHECK(pixie_sdk_identity(identity, length + 1) == length);
     CHECK(identity[length] == '\0' && (int32_t)strlen(identity) == length);
     CHECK(strcmp(identity, PIXIE_SDK_RUNTIME_IDENTITY_JSON) == 0);
-    CHECK(pixie_api_version() == 28);
+    CHECK(pixie_api_version() == PIXIE_CAPI_VERSION);
     CHECK(pixie_capabilities() == PIXIE_SDK_EXPECTED_CAPABILITIES);
     CHECK(pixie_sdk_identity(&sentinel, 0) == length && sentinel == 'Q');
     memset(guarded, 'Q', (size_t)length + 3);
@@ -111,7 +114,8 @@ static void Modules(char** paths) {
             RefuseOverride(override_identity, paths[index], "{}", good);
             RefuseOverride(override_identity, paths[index], "{", good);
             RefuseOverride(override_identity, paths[index], "{\"schemaVersion\":2}", good);
-            changed = Replace(base, "\"cApiVersion\":28", "\"cApiVersion\":28.0");
+            changed = Replace(base, "\"cApiVersion\":" PIXIE_STRINGIFY(PIXIE_CAPI_VERSION),
+                              "\"cApiVersion\":" PIXIE_STRINGIFY(PIXIE_CAPI_VERSION) ".0");
             CHECK(changed != NULL);
             if (changed) { RefuseOverride(override_identity, paths[index], changed, good); free(changed); }
             changed = Replace(base, "\"schemaVersion\":1", "\"schemaVersion\":1,\"schemaVersion\":1");

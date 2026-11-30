@@ -5,6 +5,7 @@
 #include "pixie/runtime/Parenting2D.hpp"
 
 #include "pixie/runtime/Sprite.hpp"
+#include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/SpriteImages.hpp"
 #include "pixie/runtime/Text.hpp"
 #include "pixie/runtime/TextDrawing.hpp"
@@ -51,7 +52,11 @@ pxPoint ToWorld(const Transform2D& transform, pxVec2 local) {
 } // namespace
 
 SpriteGeometry ResolveSpriteGeometry(const Sprite& sprite, SpriteImages& images) {
-    const auto source = images.Source(sprite);
+    return ResolveSpriteGeometry(sprite, images, nullptr);
+}
+
+SpriteGeometry ResolveSpriteGeometry(const Sprite& sprite, SpriteImages& images, const SpriteAnimationPlayback* playback) {
+    const auto source = images.Source(sprite, playback);
     return {PixelSize(source, images), source.pivot};
 }
 
@@ -184,7 +189,7 @@ void Submit(World& world, SpriteRenderer& renderer, SpriteImages& images, double
             return;
         }
         const Sprite& sprite = *item.sprite;
-        const SpriteSource source = images.Source(sprite);
+        const SpriteSource source = images.Source(sprite, registry.try_get<const SpriteAnimationPlayback>(item.id));
         const pxVec2 pixelSize = PixelSize(source, images);
         if (view != nullptr && !SpriteInView(sprite, drawn, pixelSize, *view)) {
             return;

@@ -26,6 +26,8 @@ public enum PixieMode
     Edit = 1,
 }
 
+public enum PixieDestinationTransitionStatus { None = 0, Pending = 1, Completed = 2, Refused = 3 }
+
 public enum PixieEnvironmentSelectionKind { LegacyWorld = 0, Scene = 1 }
 public enum PixieEnvironmentResolutionKind { LegacyWorld = 0, SceneInheritedWorld = 1, RemovedSceneFallback = 2, SceneOverride = 3 }
 public enum PixieEnvironmentLightingState { Absent = 0, Disabled = 1, Configured = 2 }
@@ -404,6 +406,29 @@ internal static unsafe partial class PixieCapi
 
     [LibraryImport(Library, EntryPoint = "pixie_project_revision")]
     internal static partial PixieResult ProjectRevision(nint session, out PixieSceneEditToken token);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_count")]
+    internal static partial PixieResult ProjectDestinationCount(nint session, out int count);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_at")]
+    internal static partial PixieResult ProjectDestinationAt(nint session, int index, out ulong id,
+        byte* name, int capacity, out int length);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_active")]
+    internal static partial PixieResult ProjectDestinationActive(nint session, out ulong id);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_create", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ProjectDestinationCreate(nint session, string name, out ulong id);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_rename", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ProjectDestinationRename(nint session, ulong id, string name);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_select")]
+    internal static partial PixieResult ProjectDestinationSelect(nint session, ulong id);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_transition")]
+    internal static partial PixieResult ProjectDestinationTransition(nint session, out int status, out ulong requestedId,
+        byte* diagnostic, int capacity, out int length);
 
     [LibraryImport(Library, EntryPoint = "pixie_project_scene_version")]
     internal static partial PixieResult ProjectSceneVersion(nint session, out int version);

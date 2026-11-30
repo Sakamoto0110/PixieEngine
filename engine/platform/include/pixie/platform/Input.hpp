@@ -112,6 +112,9 @@ public:
     // The cursor in framebuffer pixels, origin at the top-left corner, Y down.
     PIXIE_PLATFORM_API void SetCursor(pxPoint position);
     PIXIE_PLATFORM_API void SetCursor(pxPoint position, InputModifiers modifiers);
+    // Synchronize the absolute pointer without recording movement or losing
+    // movement already accumulated in this update.
+    PIXIE_PLATFORM_API void SyncCursor(pxPoint position);
     PIXIE_PLATFORM_API void AddScroll(pxVec2 offset);
     PIXIE_PLATFORM_API void AddScroll(pxVec2 offset, InputModifiers modifiers);
     PIXIE_PLATFORM_API void AddTextInput(char32_t codepoint);
@@ -125,12 +128,21 @@ public:
     std::span<const InputEvent> Events() const { return events_; }
     InputModifiers Modifiers() const { return modifiers_; }
 
+    // The held controls and cursor before the first event in this update.
+    PIXIE_PLATFORM_API Input AtUpdateStart() const;
+    // Release controls that the source has cleared without sending a release
+    // event. Controls acquired only by the source stay out of this snapshot.
+    PIXIE_PLATFORM_API void ReleaseAbsentControls(const Input& source);
+
     // Called after each fixed update: forgets the presses, releases, scroll, and movement it saw.
     PIXIE_PLATFORM_API void EndUpdate();
 
     // A modal host UI or focus loss cancels held controls. Report their releases once, discard
     // pending presses/movement/scroll, and keep the current cursor position.
     PIXIE_PLATFORM_API void ReleaseAll();
+
+    // A new simulation receives no controls held by retired storage. Keeps the pointer position.
+    PIXIE_PLATFORM_API void ResetControls();
 
     PIXIE_PLATFORM_API bool IsDown(Key key) const;
     // Pressed at least once since the previous update, even if released again.

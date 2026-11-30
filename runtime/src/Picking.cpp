@@ -5,6 +5,7 @@
 #include "pixie/runtime/PathDrawing.hpp"
 #include "pixie/runtime/Shape.hpp"
 #include "pixie/runtime/Sprite.hpp"
+#include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
 #include "pixie/runtime/Text.hpp"
 #include "pixie/runtime/TextDrawing.hpp"
@@ -45,8 +46,10 @@ entt::entity PickAt(World& world, pxPoint point, double tolerance, SpriteImages*
     ForEachDrawnInOrder(world, [&](const Drawn& drawn) {
         const bool covers =
             drawn.sprite != nullptr
-                ? sprites != nullptr && SpriteContains(ResolveSpriteGeometry(*drawn.sprite, *sprites),
-                                                       drawn.transform, point, tolerance)
+                ? sprites != nullptr && SpriteContains(
+                      ResolveSpriteGeometry(*drawn.sprite, *sprites,
+                                            world.Registry().try_get<const SpriteAnimationPlayback>(drawn.id)),
+                      drawn.transform, point, tolerance)
                 : fonts != nullptr && TextContains(*drawn.text, drawn.transform, TextBlock(*drawn.text, *fonts),
                                                    point, tolerance);
         if (covers) {

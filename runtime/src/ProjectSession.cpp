@@ -1,5 +1,6 @@
 #include "pixie/runtime/ProjectSession.hpp"
 #include "SceneSave.hpp"
+#include "DestinationRuntime.hpp"
 
 #include "pixie/runtime/Culling.hpp"
 #include "pixie/runtime/Picking.hpp"
@@ -7,6 +8,7 @@
 #include "pixie/render/RenderTarget.hpp"
 #include "pixie/render/gl/GlLoader.hpp"
 #include "pixie/core/Log.hpp"
+#include "pixie/runtime/Hud.hpp"
 #include "pixie/runtime/LightingDrawing.hpp"
 #include "pixie/runtime/ParticleStep.hpp"
 #include "pixie/runtime/Scene.hpp"
@@ -14,6 +16,7 @@
 #include "pixie/runtime/PathDrawing.hpp"
 #include "pixie/runtime/ScreenCanvas.hpp"
 #include "pixie/runtime/ShapeDrawing.hpp"
+#include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/SceneMovement2D.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
 
@@ -22,16 +25,16 @@
 #include <chrono>
 #include <cmath>
 #include <format>
-#include <fstream>
-#include <sstream>
 #include <stdexcept>
 
 namespace pixie {
 namespace { std::atomic<std::uint64_t> nextSessionIdentity{1}; }
 
-ProjectSession::ProjectSession(std::unique_ptr<Project> project, SessionSettings settings, ProjectFactory candidateFactory)
+ProjectSession::ProjectSession(std::unique_ptr<Project> project, SessionSettings settings, ProjectFactory candidateFactory,
+                               ProjectFactory destinationFactory)
     : identity_(nextSessionIdentity.fetch_add(1)), candidateFactory_(std::move(candidateFactory)),
-      project_(std::move(project)), settings_(settings), stepper_(settings.updateRate) {
+      destinationFactory_(std::move(destinationFactory)), project_(std::move(project)), settings_(settings),
+      stepper_(settings.updateRate) {
     DescribeRuntimeComponents(types_);
     project_->Describe(types_);
 }
@@ -47,31 +50,34 @@ bool ProjectSession::OpenProject(const std::filesystem::path& folder) {
         error_ = opened.error;
         return false;
     }
-    const std::filesystem::path scenePath = opened.StartScenePath();
-    std::ifstream in(scenePath, std::ios::binary);
-    if (!in) {
-        error_ = std::format("the start scene, {}, could not be opened", opened.file.startScene);
+    const std::optional<DestinationId> destination = opened.file.HasIndependentDestinations()
+        ? std::optional{kWorldDestination} : std::nullopt;
+    if (destination && !SupportsIndependentDestinations()) {
+        error_ = "independent destinations require a factory-qualified project";
         return false;
     }
-    std::ostringstream text;
-    text << in.rdbuf();
-    // Read once into a World of its own, so a scene that cannot be read is refused here.
+    std::string text;
+    if (!ReadDestination(opened, kWorldDestination, text)) return false;
+    // Read into isolated storage before changing the current project or World.
     World check;
-    if (const SceneReport report = ReadScene(check, types_, text.str()); !report.ok) {
+    if (const SceneReport report = ReadScene(check, types_, text); !report.ok) {
         error_ = std::format("{}: {}", opened.file.startScene, report.error);
         return false;
     }
     std::error_code identityError;
     const bool sameProject = opened_ && std::filesystem::equivalent(opened_->folder, opened.folder, identityError)
         && !identityError;
-    if (started_ && !Build(true, text.str())) return false;
+    if (started_ && !BuildDestination(true, text, destination, {}, nullptr, destination.has_value())) return false;
+    audio_.SetFolder(opened.folder);
     images_.SetFolder(opened.folder);
     outlines_.SetFolder(opened.folder);
     fonts_.SetFolder(opened.folder);
     nextImageCheck_ = {};
+    destinationPreloads_.clear();
     opened_ = std::move(opened);
-    sceneText_ = text.str();
+    sceneText_.swap(text);
     playedFrom_.clear();
+    retainedEdit_.reset();
     mode_ = SessionMode::Edit;
     unsaved_ = false;
     if (!sameProject) { SetViewportEnvironment({}); SetViewportCamera({}); }
@@ -104,8 +110,11 @@ bool ProjectSession::Start(FramebufferSize size) {
 }
 
 void ProjectSession::Stop() {
+    audio_.Reset();
+    destinationPreloads_.clear();
     ++worldRevision_;
     world_.reset();
+    retainedEdit_.reset();
     target_.Destroy();
     images_.ReleaseAll();
     fonts_.ReleaseAll();
@@ -120,6 +129,14 @@ void ProjectSession::Stop() {
 }
 
 bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBuildTimings* timings, bool validateMovement) {
+    const std::optional<DestinationId> destination = opened_ && opened_->file.HasIndependentDestinations()
+        ? std::optional{ActiveDestinationId()} : std::nullopt;
+    return BuildDestination(resetCamera, sceneText, destination, DestinationOutcome(), timings, validateMovement);
+}
+
+bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneText,
+                                      std::optional<DestinationId> destination, DestinationTransition transition,
+                                      SceneBuildTimings* timings, bool validateMovement, RetainedEdit* retainEdit) {
     const auto preparing = std::chrono::steady_clock::now();
     // Declaration order also governs failed-candidate teardown: World, types, Project.
     std::unique_ptr<Project> candidateProject;
@@ -133,14 +150,16 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
         candidateCamera.SetTiltDegrees(0.0);
     }
     try {
-        if (candidateFactory_) {
+        const auto& factory = destination && destinationFactory_ ? destinationFactory_ : candidateFactory_;
+        if (destination && !factory) throw std::runtime_error("independent destinations require a factory-qualified project");
+        if (factory) {
             if (!sceneText.empty()) {
                 if (const auto problem = SceneImportAdmissionError(types_, sceneText); !problem.empty()) {
                     error_ = problem;
                     return false;
                 }
             }
-            candidateProject = candidateFactory_();
+            candidateProject = factory();
             if (candidateProject.get() == project_.get()) {
                 candidateProject.release(); // A broken factory must not destroy the live Project.
                 throw std::runtime_error("candidate factory returned the published Project");
@@ -151,6 +170,11 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
             if (!types_.SameSchema(candidateTypes)) throw std::runtime_error("candidate component schema changed");
         }
         candidate = std::make_unique<World>(settings_.seed);
+        if (destination) {
+            candidate->Registry().ctx().emplace<detail::DestinationRuntime>(detail::DestinationRuntime{
+                *destination, transition.status, transition.requested, std::string(transition.diagnostic), false,
+                transition.arrival, std::nullopt});
+        }
         for (const auto& action : (candidateProject ? candidateTypes : types_).TriggerActions()) {
             candidate->Triggers().Subscribe(action.id, action.name, action.function, action.source);
         }
@@ -163,6 +187,7 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
             warnings = report.warnings;
         }
         const int authoredFormat = SceneFormatVersion(*candidate);
+        AddSpriteAnimationStep(*candidate, images_);
         (candidateProject ? *candidateProject : *project_).Build(*candidate, candidateCamera);
         // After the project's Build, so a project that adds the step itself keeps its place.
         AddParticleStep(*candidate);
@@ -182,6 +207,11 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
                 error_ = std::format("candidate movement is invalid: {}", problems.front());
                 return false;
             }
+        }
+        candidate->Registry().ctx().emplace<AudioPlayer*>(&audio_);
+        if (world_) {
+            const auto* previousHud = world_->Registry().ctx().find<Hud>();
+            if (previousHud && previousHud->inputStarted_) GetHud(*candidate).ContinueInput(*previousHud);
         }
     } catch (const std::exception& failure) {
         error_ = std::format("{}: World build failed: {}", ProjectName(), failure.what());
@@ -211,6 +241,11 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
     }
     camera_ = candidateCamera;
     ++worldRevision_;
+    if (retainEdit) {
+        retainEdit->world.swap(candidate);
+        retainEdit->types.Swap(candidateTypes);
+        retainEdit->project.swap(candidateProject);
+    }
     candidate.reset();
     // Retired callbacks/descriptors must be gone before their matching Project.
     { ComponentTypes retiredTypes; candidateTypes.Swap(retiredTypes); }
@@ -225,9 +260,14 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
 
 void ProjectSession::Reset() {
     error_.clear();
+    if (opened_ && opened_->file.HasIndependentDestinations() && mode_ == SessionMode::Play) {
+        std::string saved;
+        if (ReadDestination(*opened_, ActiveDestinationId(), saved) && Build(false, saved, nullptr, true)) stepper_.Drop();
+        return;
+    }
     std::string nextSceneText = sceneText_;
     if (world_) {
-        if (!candidateFactory_) project_->Capture(*world_);
+        if (!candidateFactory_ && !(opened_ && opened_->file.HasIndependentDestinations())) project_->Capture(*world_);
         if (opened_) {
             try {
                 nextSceneText = WriteScene(*world_, types_);
@@ -270,6 +310,7 @@ bool ProjectSession::Play() {
     if (mode_ == SessionMode::Play) {
         return true;
     }
+    if (opened_->file.HasIndependentDestinations()) return PlayIndependentProject();
     std::string nextPlayedFrom;
     try {
         RefreshAuthoringPreview();
@@ -296,11 +337,13 @@ bool ProjectSession::StopPlaying() {
     if (mode_ == SessionMode::Edit) {
         return true;
     }
+    if (retainedEdit_) return RestoreRetainedEdit();
     std::string nextSceneText = playedFrom_;
     if (!Build(false, nextSceneText)) return false;
     sceneText_.swap(nextSceneText);
     playedFrom_.clear();
     mode_ = SessionMode::Edit;
+    audio_.Reset();
     stepper_.Drop();
     return true;
 }
@@ -310,6 +353,12 @@ bool ProjectSession::Save() {
         error_ = "no project is open, so there is nowhere to save";
         return false;
     }
+    if (opened_->file.HasIndependentDestinations() && mode_ == SessionMode::Play) {
+        error_ = "stop Play before saving an independent destination project";
+        return false;
+    }
+    const auto path = opened_->DestinationPath(ActiveDestinationId(), error_);
+    if (path.empty()) return false;
     std::vector<std::string> warnings;
     std::string text;
     try {
@@ -322,7 +371,7 @@ bool ProjectSession::Save() {
     for (const std::string& warning : warnings) {
         LogWarning(std::format("{}: {}", ProjectName(), warning));
     }
-    if (const SceneReport saved = detail::SaveSceneText(text, opened_->StartScenePath()); !saved.ok) {
+    if (const SceneReport saved = detail::SaveSceneText(text, path); !saved.ok) {
         error_ = saved.error;
         return false;
     }
@@ -349,7 +398,9 @@ bool ProjectSession::ConvertStartSceneToV2() {
         return false;
     }
     std::string converted;
-    const auto report = ConvertSceneFileV1ToV2(*world_, types_, opened_->StartScenePath(), &converted);
+    const auto path = opened_->DestinationPath(ActiveDestinationId(), error_);
+    if (path.empty()) return false;
+    const auto report = ConvertSceneFileV1ToV2(*world_, types_, path, &converted);
     if (!report.ok) { error_ = report.error; return false; }
     // The file is committed: only nonallocating state changes remain.
     sceneText_.swap(converted);
@@ -376,12 +427,25 @@ void ProjectSession::Update(double delta, const Input& input) {
     if (mode_ == SessionMode::Edit) {
         return;
     }
-    project_->BeforeStep(*world_, camera_, input);
-    const auto start = std::chrono::steady_clock::now();
-    world_->Step(delta, input);
-    images_.SetAnimationTime(world_->Elapsed());
-    lastStepMilliseconds_ =
-        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    {
+        struct RequestPhase {
+            detail::DestinationRuntime* state;
+            explicit RequestPhase(World& world) : state(world.Registry().ctx().find<detail::DestinationRuntime>()) {
+                if (state) state->acceptsRequests = true;
+            }
+            ~RequestPhase() { if (state) state->acceptsRequests = false; }
+        } requestPhase(*world_);
+        auto* hud = world_->Registry().ctx().find<Hud>();
+        const auto viewport = camera_.Viewport();
+        const Input& gameplay = hud ? hud->RouteInput(input, {double(viewport.width), double(viewport.height)}) : input;
+        project_->BeforeStep(*world_, camera_, gameplay);
+        const auto start = std::chrono::steady_clock::now();
+        world_->Step(delta, gameplay);
+        images_.SetAnimationTime(world_->Elapsed());
+        lastStepMilliseconds_ =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    }
+    FinishDestinationRequest();
 }
 
 void ProjectSession::Advance(double frameDelta) {
@@ -429,6 +493,7 @@ constexpr double kCullPadding = 32.0;
 
 void ProjectSession::Render(double alpha) {
     RefreshAuthoringPreview();
+    shapes_.SetPolygonAntialiasing(polygonAntialiasingOverride_.value_or(DefaultPolygonAntialiasing()));
     const Camera2D camera = ResolvedCamera().camera;
     const pxColorRgba background = project_->Background();
     const ViewportEnvironment2D environment = ResolveViewportEnvironment2D(*world_, environmentSelection_);
@@ -543,10 +608,8 @@ void ProjectSession::Render(double alpha) {
 
     ScreenCanvas screen(camera, shapes_, paths_, sprites_, text_, images_, fonts_);
     project_->DrawScreen(*world_, screen);
-    const Camera2D pixels = ScreenCanvas::PixelCamera(camera.Viewport());
-    shapes_.Flush(pixels.MakeView());
-    paths_.Flush(pixels.MakeView());
-    sprites_.Flush(pixels.MakeView());
+    screen.FlushLayer();
+    if (auto* hud = world_->Registry().ctx().find<Hud>()) hud->Draw(screen);
 }
 
 void ProjectSession::DrawLightingPass(double alpha, const TextSources& texts, const pxRect& view, LightingPass pass, const Camera2D& camera) {
