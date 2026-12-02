@@ -17,12 +17,26 @@ void SetViewport(FramebufferSize size) {
 }
 
 
+void ClearDepth() {
+    GLboolean writing = GL_TRUE;
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &writing);
+    glDepthMask(GL_TRUE);
+    const float farDepth = 1.0f;
+    glClearBufferfv(GL_DEPTH, 0, &farDepth);
+    glDepthMask(writing);
+}
+
 RenderTarget::~RenderTarget() {
     assert(framebuffer_ == 0 && "Destroy the render target while the GL context is current");
 }
 
-bool RenderTarget::Create(FramebufferSize size) {
+bool RenderTarget::Create(FramebufferSize size) { return CreateAttachments(size, false); }
+
+bool RenderTarget::CreateWithDepth(FramebufferSize size) { return CreateAttachments(size, true); }
+
+bool RenderTarget::CreateAttachments(FramebufferSize size, bool withDepth) {
     Destroy();
+    depthRequested_ = withDepth;
     if (size.width <= 0 || size.height <= 0) {
         LogError(std::format("RenderTarget: invalid size {}x{}", size.width, size.height));
         return false;
@@ -36,10 +50,16 @@ bool RenderTarget::Create(FramebufferSize size) {
 
     glCreateFramebuffers(1, &framebuffer_);
     glNamedFramebufferTexture(framebuffer_, GL_COLOR_ATTACHMENT0, texture_, 0);
+    if (withDepth) {
+        glCreateRenderbuffers(1, &depth_);
+        glNamedRenderbufferStorage(depth_, GL_DEPTH_COMPONENT24, size.width, size.height);
+        glNamedFramebufferRenderbuffer(framebuffer_, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_);
+    }
     const GLenum status = glCheckNamedFramebufferStatus(framebuffer_, GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE) {
         LogError(std::format("RenderTarget: framebuffer incomplete (0x{:X})", status));
         Destroy();
+        depthRequested_ = withDepth;
         return false;
     }
     size_ = size;
@@ -50,7 +70,7 @@ bool RenderTarget::Resize(FramebufferSize size) {
     if (IsValid() && size.width == size_.width && size.height == size_.height) {
         return true;
     }
-    return Create(size);
+    return CreateAttachments(size, depthRequested_);
 }
 
 void RenderTarget::Destroy() {
@@ -62,6 +82,11 @@ void RenderTarget::Destroy() {
         glDeleteTextures(1, &texture_);
         texture_ = 0;
     }
+    if (depth_ != 0) {
+        glDeleteRenderbuffers(1, &depth_);
+        depth_ = 0;
+    }
+    depthRequested_ = false;
     size_ = {};
 }
 
