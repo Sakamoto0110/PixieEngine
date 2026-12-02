@@ -5,7 +5,9 @@ add_library(pixie_runtime OBJECT
     src/AudioPlayer.cpp
     src/CameraFollow2D.cpp
     src/CollisionWorld2D.cpp
+    src/CollisionWorld3D.cpp
     src/CharacterController2D.cpp
+    src/CharacterMotor3D.cpp
     src/SceneMovement2D.cpp
     src/LegacyKeyboardControl2D.cpp
     src/MovementGizmos2D.cpp

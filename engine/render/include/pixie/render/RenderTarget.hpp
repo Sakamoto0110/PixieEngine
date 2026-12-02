@@ -10,6 +10,7 @@ namespace pixie {
 // Operations on the current context and currently bound framebuffer.
 PIXIE_RENDER_API void ClearColor(float red, float green, float blue, float alpha = 1.0f);
 PIXIE_RENDER_API void SetViewport(FramebufferSize size);
+PIXIE_RENDER_API void ClearDepth();
 
 
 // An offscreen framebuffer with one RGBA8 color texture, for drawing into a texture that something
@@ -27,7 +28,9 @@ public:
 
     /// Replaces the framebuffer at size. A nonpositive size or incomplete target leaves it empty.
     PIXIE_RENDER_API bool Create(FramebufferSize size);
-    /// Reuses a valid same-size target. Recreating invalidates previously borrowed GL names.
+    /// Creates a color target with a 24-bit depth attachment for 3D passes.
+    PIXIE_RENDER_API bool CreateWithDepth(FramebufferSize size);
+    /// Reuses a valid same-size target and preserves the selected depth mode.
     PIXIE_RENDER_API bool Resize(FramebufferSize size);
     PIXIE_RENDER_API void Destroy();
 
@@ -39,11 +42,16 @@ public:
     GLuint ColorTexture() const { return texture_; }
     GLuint Framebuffer() const { return framebuffer_; }
     FramebufferSize Size() const { return size_; }
+    bool HasDepth() const { return depth_ != 0; }
     bool IsValid() const { return framebuffer_ != 0; }
 
 private:
+    bool CreateAttachments(FramebufferSize size, bool withDepth);
+
     GLuint framebuffer_ = 0;
     GLuint texture_ = 0;
+    GLuint depth_ = 0;
+    bool depthRequested_ = false;
     FramebufferSize size_;
 };
 
