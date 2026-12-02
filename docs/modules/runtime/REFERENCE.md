@@ -1651,3 +1651,39 @@ The resolver applies tilt alongside zoom and constrains the resulting ground
 footprint after following the target. Culling, rendering and pointer picking
 use that same view. Sprites and shapes lie on the projected plane. HUD elements
 continue in pixel space. See the [render contract](../render/REFERENCE.md#view-and-coordinates).
+
+## Native 3D runtime
+
+Use `CameraFollow3D` with a resolved entity position and the existing
+`CameraFollowSmoothing` half-life. The default eye offset looks straight down.
+An inclined offset creates an oblique perspective with the same follow timing.
+Call `Reset` when switching to a destination that should snap to a new focus.
+
+Register the same indexed geometry used for rendering with
+`CollisionWorld3D::AddStaticMesh`. The world captures transformed, double-sided
+triangles and gives each collider a stable ID until removal. A
+`PhysicsMaterial3D` controls friction and restitution independently of the
+visual material. Physics materials combine using the geometric mean of
+friction and the larger restitution. Ray queries return the first surface and
+its material, with distance in world units. Raycasts and sweeps can ignore one
+collider, so a moving prop can query against the rest of the room.
+`UpdateStaticMesh` replaces transformed triangles while retaining the existing
+collider ID and physics material. This supports kinematic platforms and props.
+
+`CollisionWorld3D::SetSharedMaterial` assigns a reusable contact material to
+an existing collider. `Capsule3D::sharedMaterial` does the same for a capsule.
+The next query or sweep reads the shared values. Updates to a collider's
+geometry preserve the reference. Clearing the reference or invalidating its
+value restores the inline coefficients. Edit shared values between queries.
+`PhysicsMaterial3D::Glass()` supplies contact coefficients for a glass surface.
+
+`MoveCapsule` continuously sweeps a vertical capsule through static geometry.
+It reports position, velocity, first contact and whether the movement contacted
+an upward-facing surface. The caller applies gravity and desired movement at a
+fixed step and owns any dynamic state. Set the capsule half segment to zero for
+a sphere. Start from an unoccupied position. The collision world supports static
+room geometry and kinematic actors. `MoveCharacter3D` adds gravity, grounded
+state and bounded stair ascent and descent. `AngularJoint3D` advances one
+kinematic angular degree of freedom toward a target with a speed limit and
+hard stops. Use independent instances for shoulders, elbows or a platform hinge.
+See [native 3D rendering](../render/REFERENCE.md#native-3d).

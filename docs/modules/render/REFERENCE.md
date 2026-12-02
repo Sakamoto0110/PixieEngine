@@ -116,6 +116,59 @@ waits for the GPU; `GpuTimes` holds the latest arrival, numbered by `sample`. Th
 curves are exact (`DecodeSrgb`, `EncodeSrgb`). With no lights or optional effects, ambient 1,
 exposure 1 and no tone mapping, the result equals the albedo byte for byte on the qualified renderers.
 
+## Native 3D
+
+Include the headers under `pixie/render/3d/`. Native geometry uses a
+right-handed, Y-up world. `Camera3D` produces the same immutable `View` value as
+the 2D camera. It accepts perspective and orthographic lenses and can look
+straight down with a stable up direction. `WorldToScreen` and `ScreenRay` use
+physical pixels from the top left. Projected depth is zero at the near plane and
+one at the far plane. Points in front of the eye can project outside the viewport
+or depth interval.
+
+`Mesh3D` owns indexed triangles with positions, normals and UVs. A
+counterclockwise face is front-facing. Use `MakeBoxMesh3D` and `MakePlaneMesh3D`
+for common geometry, or fill the vertex and triangle arrays directly.
+`MeshBuffer3D` uploads a validated copy and can be reused across draw calls and
+transforms. The same CPU geometry can be registered as static collision in the
+[runtime](../runtime/REFERENCE.md#native-3d-runtime).
+
+Draw through `MeshRenderer3D` into a framebuffer with depth. The window's default
+framebuffer can be used directly. For offscreen rendering, select
+`RenderTarget::CreateWithDepth`; ordinary color-only targets keep their existing
+behavior. Clear color and depth before a new frame. The renderer restores the
+state it changes so later 2D drawing can use the same framebuffer.
+
+A `VisualMaterial3D` provides linear RGBA, optional albedo texture, emissive RGB,
+roughness, metallic response and an alpha mode. Opaque and masked draws write
+depth. Blended draws are ordered back to front by mesh center and read depth
+without writing it. Split intersecting transparent geometry if it needs a
+finer sort. Texture coordinates follow the Engine's top-row-first image upload.
+The albedo encoding flags select premultiplied alpha and optional sRGB decoding.
+
+Assign `MeshDraw3D::sharedMaterial` to use the same visual material on several
+draws. The renderer borrows it for the duration of `Draw`; an empty reference
+uses the draw's inline material. The resolved appearance supplies the alpha
+mode to sorting and shadow selection as well as to the color pass.
+`VisualMaterial3D::Glass()` starts with tinted translucency, low roughness,
+and a stylized grazing-angle reflection. `glassEdgeStrength` controls the
+reflection on blended surfaces.
+
+`Lighting3D` combines ambient light with up to 32 directional, point or spot
+lights. Supply `shadow` and optionally `secondaryShadow` for two distinct
+directional or spot lights. Each `ShadowView3D` controls its own coverage and
+bias.
+Opaque and masked meshes can cast into the shadow map. Draws can opt out of
+receiving shadows.
+
+`ParticleRenderer3D` draws depth-tested instanced discs and streaks in world
+space. Set a particle's `streak` vector to give it an oriented centerline;
+a zero vector draws a disc.
+Particles can receive ambient, directional, point and spot lighting. Emission
+adds visible color, and `CollectParticleLights3D` supplies optional short-range
+point lights within a caller-owned budget. Draw particles after the solid
+geometry so walls and props occlude them.
+
 ## Packaging and evidence
 
 The internal object target is compiled with its lower-boundary dependencies only. The public consumer facade reaches the shared engine built by the root CMake target pixie_shared (output pixie.dll on Windows); this does not turn every included boundary into a permitted implementation dependency. Native C++ consumers must match toolchain/runtime settings. Core/Platform/Render/App ownership was established by the split; shared packaging is being qualified under [PIXIE-TODO-051](../../archive/todo-051-shared-engine-export-mcp-2026-11-01.md#pixie-todo-051--shared-engine-game-export-and-local-mcp-development-channel).
