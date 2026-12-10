@@ -71,7 +71,7 @@ The host binds the destination and selects the viewport. The world, camera and a
 | `SpriteRenderer` | `Submit` copies the instance and borrows the texture name through flush. Sprites use full world-space size, radians, normalized pivot and UVs, and a straight-alpha tint on a premultiplied texture. Flush keeps ascending layer order and insertion order within a layer. Only adjacent compatible texture/filter entries batch together. `belowLayer` is exclusive, including the default `INT_MAX`. Higher/equal entries stay queued, so use lower layer values for ordinary drawing. |
 | `PathRenderer` | Submit a polyline with full width in world units and a fill fraction clamped to [0, 1]. It copies per-segment capsule data, preserving end points and the distance along the line for the fill. Flush consumes the queue. `RoundCorners` and `PolylineLength` are CPU geometry helpers. Minimum visible width assumes the 2D view scale. |
 | `ParticleRenderer` | Draw uploads a span of 40-byte `Particle` values and interpolates previous/current position on the GPU using alpha. Position and radius use world units, velocity uses world units per second, and age/lifetime use seconds. Lifetime zero is indefinite. Blend, fade and minimum screen size apply to the pool. The particles carry birth-time color, radius and shape. Simulation and physics are caller-owned. |
-| `Font` and `TextRenderer` | Load TrueType outlines into CPU-owned bytes. UTF-8 layout uses cached em-size atlases and supports U+0020 through U+00FF plus the replacement glyph. Atlas sizes clamp to 4 through 256 pixels. Text uses a Y-down top-left anchor and borrowed glyph pointers into the atlas. `TextRenderer` uploads the atlas as a texture and submits glyph sprites into the caller's batch. Keep queued textures alive through flush before calling `Forget` or `Destroy`. World text uses a size ladder to bound atlas churn during zoom. |
+| `Font` and `TextRenderer` | Load TrueType outlines into CPU-owned bytes. UTF-8 layout uses cached em-size atlas pages for code points present in the font, with a replacement glyph for missing code points. Atlas sizes clamp to 4 through 256 pixels. Text uses a Y-down top-left anchor. The layout borrows each glyph and its atlas page. `TextRenderer` uploads the pages on demand and submits glyph sprites into the caller's batch. Keep queued textures alive through flush before calling `Forget` or `Destroy`. World text uses a size ladder to bound atlas churn during zoom. |
 | `OverlayVertex` and `DrawOverlay` | App owns overlay policy and geometry. Render draws top-left pixel-space triangles to default draw framebuffer zero, restoring the state it changes. The caller owns the program, buffer and vertex array created by `CreateOverlayDrawing`. |
 
 ## Lighting passes
@@ -138,6 +138,18 @@ framebuffer can be used directly. For offscreen rendering, select
 `RenderTarget::CreateWithDepth`; ordinary color-only targets keep their existing
 behavior. Clear color and depth before a new frame. The renderer restores the
 state it changes so later 2D drawing can use the same framebuffer.
+
+`LineRenderer3D` uploads the current segment list and submits one opaque,
+depth-tested draw. Each segment is one pixel wide and can interpolate between
+two linear RGB colors. Use `UploadBytes` to calculate the transfer size and
+`ParticleRenderer3D` for instanced, camera-facing markers.
+
+For lines that share a surface, draw opaque geometry first and pass
+`LineRenderer3D::kSurfaceDepthBias` as the third argument to `Draw`. The
+normalized depth bias moves the line fragments toward the camera while their
+projected positions stay fixed. An occluder closer by more than the bias still
+hides the line. Use the smallest bias that works for the view. The two-argument
+overload applies zero bias.
 
 A `VisualMaterial3D` provides linear RGBA, optional albedo texture, emissive RGB,
 roughness, metallic response and an alpha mode. Opaque and masked draws write

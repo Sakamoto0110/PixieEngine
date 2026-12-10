@@ -15,6 +15,8 @@ constexpr double kMarkerPixels = 14.0;
 
 constexpr pxColorRgba kBackground{20, 23, 31};
 constexpr pxColorRgba kBorder{70, 78, 98};
+constexpr pxColorRgba kGround{27, 32, 43};
+constexpr pxColorRgba kGrid{48, 58, 77};
 constexpr pxColorRgba kMarker{255, 255, 255};
 
 constexpr pxColorRgba kPalette[] = {
@@ -76,7 +78,8 @@ void ShapesApp::TrackViewport() {
 void ShapesApp::Update(const pixie::FrameTime& time, const pixie::Input& input) {
     TrackViewport();
     if (input.IsDown(pixie::MouseButton::Left) || input.IsDown(pixie::MouseButton::Right)) {
-        camera_.Pan(input.CursorMoved());
+        const auto movement = input.CursorMoved();
+        camera_.PanAt(input.Cursor() - movement, movement);
     }
     if (input.Scroll().y != 0.0) {
         camera_.ZoomAt(input.Cursor(), std::pow(kZoomStep, input.Scroll().y));
@@ -86,6 +89,9 @@ void ShapesApp::Update(const pixie::FrameTime& time, const pixie::Input& input) 
     }
     if (input.WasPressed(pixie::Key::Home)) {
         ResetCamera();
+    }
+    if (input.WasPressed(pixie::Key::P)) {
+        camera_.SetTiltDegrees(camera_.TiltDegrees() == 0.0 ? previewTilt_ : 0.0);
     }
 
     for (MovingShape& shape : shapes_) {
@@ -114,6 +120,15 @@ void ShapesApp::Render(const pixie::FrameTime& time, const pixie::Input& input) 
     // The world's border, four thin quads.
     const auto edge = static_cast<float>(kHalfWorld);
     const float thickness = static_cast<float>(1.5 / camera_.Zoom());
+    if (camera_.TiltDegrees() != 0.0) {
+        renderer_.Submit(pixie::ShapeKind::Quad, {{0.0f, 0.0f}, 0.0f, {edge, edge}, kGround});
+        for (int i = -4; i <= 4; ++i) {
+            const float line = static_cast<float>(i) * edge / 5.0f;
+            renderer_.Submit(pixie::ShapeKind::Quad, {{line, 0.0f}, 0.0f, {thickness, edge}, kGrid});
+            renderer_.Submit(pixie::ShapeKind::Quad, {{0.0f, line}, 0.0f, {edge, thickness}, kGrid});
+        }
+        renderer_.Flush(camera_.MakeView());
+    }
     renderer_.Submit(pixie::ShapeKind::Quad, {{0.0f, -edge}, 0.0f, {edge, thickness}, kBorder});
     renderer_.Submit(pixie::ShapeKind::Quad, {{0.0f, edge}, 0.0f, {edge, thickness}, kBorder});
     renderer_.Submit(pixie::ShapeKind::Quad, {{-edge, 0.0f}, 0.0f, {thickness, edge}, kBorder});
@@ -129,8 +144,9 @@ void ShapesApp::Render(const pixie::FrameTime& time, const pixie::Input& input) 
     }
     renderer_.Flush(camera_.MakeView());
 
-    // The marker is drawn last, so it stays on top; it keeps its size on screen at every zoom.
+    // The marker stays on top while sharing the ground projection.
     const pxPoint cursor = camera_.ScreenToWorld(input.Cursor());
+    if (!std::isfinite(cursor.x) || !std::isfinite(cursor.y)) return;
     const auto marker = static_cast<float>(kMarkerPixels / camera_.Zoom());
     renderer_.Submit(pixie::ShapeKind::Ring, {ToFloat(cursor), 0.0f, {marker, marker}, kMarker});
     renderer_.Submit(pixie::ShapeKind::Circle,

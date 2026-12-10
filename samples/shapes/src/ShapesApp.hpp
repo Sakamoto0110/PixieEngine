@@ -11,7 +11,8 @@
 // zooms around the cursor; a ring marks the world point under the cursor.
 class ShapesApp final : public pixie::App {
 public:
-    ShapesApp(int count, std::uint32_t seed) : count_(count), seed_(seed) {}
+    ShapesApp(int count, std::uint32_t seed, double tiltDegrees) : count_(count), seed_(seed),
+        previewTilt_(tiltDegrees > 0.0 ? tiltDegrees : 50.0) { camera_.SetTiltDegrees(tiltDegrees); }
 
     bool Start(pixie::Window& window) override;
     void Update(const pixie::FrameTime& time, const pixie::Input& input) override;
@@ -36,6 +37,7 @@ private:
 
     int count_;
     std::uint32_t seed_;
+    double previewTilt_;
     bool paused_ = false;
     pixie::Window* window_ = nullptr;
     pixie::Camera2D camera_;

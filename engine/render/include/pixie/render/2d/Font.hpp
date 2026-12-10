@@ -33,9 +33,7 @@ struct AtlasGlyph {
     float advance = 0.0f;
 };
 
-// A font rasterized at one pixel size: every glyph from U+0020 to U+00FF (Latin-1, so Portuguese,
-// Spanish, French, and German text) in one image, white with premultiplied alpha, as the
-// SpriteRenderer draws it. Other code points are drawn as the font's replacement glyph.
+// One page of a font rasterized at a pixel size, white with premultiplied alpha.
 struct FontAtlas {
     int pixelSize = 0;
     // From the baseline up to the top of the tallest glyph, and down to the bottom of the lowest, in
@@ -50,8 +48,9 @@ struct FontAtlas {
 
     static constexpr char32_t kFirst = 0x20;
     static constexpr char32_t kLast = 0xFF;
-    // The glyphs from kFirst to kLast, then the replacement glyph.
+    // Contiguous glyphs starting at firstCodepoint, then the replacement glyph.
     std::vector<AtlasGlyph> glyphs;
+    char32_t firstCodepoint = kFirst;
 };
 
 // How the lines of a text line up with each other, within the width of the widest.
@@ -63,6 +62,7 @@ struct PlacedGlyph {
     const AtlasGlyph* glyph = nullptr;
     float x = 0.0f;
     float baseline = 0.0f;
+    const FontAtlas* atlas = nullptr;
 };
 
 // A TrueType font, read whole from its file. Atlases are rasterized on first use for each pixel size
@@ -86,8 +86,10 @@ public:
     // Different for every Font made, never reused, so a cache of textures can key on it.
     std::uint64_t Id() const { return id_; }
 
-    // The atlas at `pixelSize` (clamped to [kMinPixelSize, kMaxPixelSize]).
+    // The Latin-1 atlas at `pixelSize` (clamped to [kMinPixelSize, kMaxPixelSize]).
     PIXIE_RENDER_API const FontAtlas& Atlas(int pixelSize);
+    // The immutable page containing a supported codepoint, or the Latin-1 page for fallback.
+    PIXIE_RENDER_API const FontAtlas& Atlas(int pixelSize, char32_t codepoint);
     static constexpr int kMinPixelSize = 4;
     static constexpr int kMaxPixelSize = 256;
 
@@ -102,6 +104,7 @@ public:
 private:
     struct Data;
     PIXIE_RENDER_API explicit Font(std::unique_ptr<Data> data);
+    const FontAtlas& BuildAtlas(int pixelSize, char32_t first, char32_t last);
 
     std::unique_ptr<Data> data_;
     std::uint64_t id_ = 0;

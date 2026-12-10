@@ -116,6 +116,22 @@ TEST(AtlasesHoldPremultipliedWhiteGlyphs) {
     }
 }
 
+TEST(UnicodeLayoutKeepsSupportedPagesAndUsesStableFallback) {
+    auto font = LoadInter();
+    CHECK(font.has_value());
+    if (!font) return;
+    const auto& latin = font->Atlas(24);
+    const auto glyphs = font->Layout("A\xE2\x82\xAC\xF4\x8F\xBF\xBF", 24);
+    CHECK(glyphs.size() == 3);
+    if (glyphs.size() != 3) return;
+    CHECK(glyphs[0].atlas == &latin && glyphs[0].glyph == &latin.Glyph(U'A'));
+    CHECK(glyphs[1].atlas != &latin && glyphs[1].glyph->x1 > glyphs[1].glyph->x0);
+    CHECK(glyphs[1].atlas == &font->Atlas(24, 0x20AC));
+    CHECK(glyphs[2].atlas == &latin && glyphs[2].glyph == &latin.Glyph(0xFFFD));
+    CHECK(Near(font->Measure("A\xE2\x82\xAC\xF4\x8F\xBF\xBF", 24).x,
+               glyphs[2].x + glyphs[2].glyph->advance, 1e-4));
+}
+
 TEST(TheLadderBoundsTheAtlasesOfWorldText) {
     using pixie::TextRenderer;
     CHECK(TextRenderer::LadderSize(0.5) == 8 && TextRenderer::LadderSize(8.0) == 8 && TextRenderer::LadderSize(8.01) == 12);

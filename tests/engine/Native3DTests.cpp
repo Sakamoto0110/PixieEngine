@@ -3,6 +3,7 @@
 #include "pixie/core/Image.hpp"
 #include "pixie/platform/Window.hpp"
 #include "pixie/render/3d/Camera3D.hpp"
+#include "pixie/render/3d/LineRenderer3D.hpp"
 #include "pixie/render/3d/MeshRenderer3D.hpp"
 #include "pixie/render/3d/ParticleRenderer3D.hpp"
 #include "pixie/render/RenderTarget.hpp"
@@ -62,6 +63,115 @@ std::array<unsigned char, 4> ReadPixel3D(pxPoint pixel, FramebufferSize size) {
 }
 
 } // namespace
+
+TEST(Native3DLinesReplaceDynamicDataBetweenDraws) {
+    Window window;
+    if (!window.Create(80, 80, "Native 3D line test", false)) {
+        CHECK(false);
+        return;
+    }
+    window.MakeCurrent();
+    if (!LoadGl()) {
+        CHECK(false);
+        return;
+    }
+    constexpr FramebufferSize size{80, 80};
+    const View view(pxMat4(1.0), pxMat4(1.0), size);
+    RenderTarget target;
+    LineRenderer3D renderer;
+    const bool ready = target.CreateWithDepth(size) && renderer.Create();
+    CHECK(ready);
+    if (ready) {
+        target.Bind();
+        glClearColor(0, 0, 0, 1);
+        std::array segments{LineSegment3D{{{-0.75f, -0.0125f, 0}, {1, 0, 0}},
+                                          {{0.75f, -0.0125f, 0}, {1, 0, 0}}}};
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        CHECK(renderer.Draw(view, segments));
+        CHECK(ReadPixel3D({40, 40}, size)[0] > 200);
+        segments[0].first.position.y = 0.4875f;
+        segments[0].last.position.y = 0.4875f;
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        CHECK(renderer.Draw(view, segments));
+        CHECK(ReadPixel3D({40, 40}, size)[0] == 0);
+        CHECK(ReadPixel3D({40, 20}, size)[0] > 200);
+        RenderTarget::BindDefault();
+    }
+    renderer.Destroy();
+    target.Destroy();
+}
+
+TEST(Native3DSurfaceLinesKeepTheirProjectionAndRespectOccluders) {
+    Window window;
+    if (!window.Create(128, 128, "Native 3D surface lines test", false)) {
+        CHECK(false);
+        return;
+    }
+    window.MakeCurrent();
+    if (!LoadGl()) {
+        CHECK(false);
+        return;
+    }
+
+    constexpr FramebufferSize size{128, 128};
+    constexpr float slope = 0.12f;
+    const View view(pxMat4(1.0), pxMat4(1.0), size);
+    const auto quad = [](float left, float right, float incline, float depth) {
+        Mesh3D mesh;
+        const pxVec3f normal = glm::normalize(pxVec3f(0, -incline, 1));
+        mesh.vertices = {{{left, -1, depth - incline}, normal}, {{right, -1, depth - incline}, normal},
+                         {{right, 1, depth + incline}, normal}, {{left, 1, depth + incline}, normal}};
+        mesh.triangles = {{0, 1, 2}, {0, 2, 3}};
+        return mesh;
+    };
+
+    RenderTarget target;
+    MeshBuffer3D surface, blocker;
+    MeshRenderer3D meshes;
+    LineRenderer3D lines;
+    const bool ready = target.CreateWithDepth(size) && surface.Create(quad(-1, 1, slope, 0)) &&
+        blocker.Create(quad(-0.15f, 0.15f, 0, -0.05f)) && meshes.Create() && lines.Create();
+    CHECK(ready);
+    if (ready) {
+        const auto draw = [](const MeshBuffer3D& mesh, pxVec4f color) {
+            MeshDraw3D item;
+            item.mesh = &mesh;
+            item.material.baseColor = color;
+            return item;
+        };
+        const std::array solids{draw(surface, {0, 0, 1, 1}), draw(blocker, {0, 1, 0, 1})};
+        Lighting3D lighting;
+        lighting.ambient = {1, 1, 1};
+        target.Bind();
+        unsigned stable = 0;
+        for (int i = 0; i < 12; ++i) {
+            const float y = (static_cast<float>(i) + 0.2f) / 512.0f;
+            const std::array segments{LineSegment3D{{{-0.8f, y, y * slope}, {1, 0, 0}},
+                                                   {{0.8f, y, y * slope}, {1, 0, 0}}}};
+            glClearColor(0, 0, 0, 1);
+            ClearDepth();
+            glClear(GL_COLOR_BUFFER_BIT);
+            CHECK(meshes.Draw(view, solids, lighting));
+            CHECK(lines.Draw(view, segments, LineRenderer3D::kSurfaceDepthBias));
+            const double expectedRow = (1.0 - y) * size.height / 2.0;
+            bool visible = false;
+            for (int offset = -1; offset <= 1; ++offset) {
+                const double row = std::floor(expectedRow) + offset;
+                visible |= ReadPixel3D({32, row}, size)[0] > 200;
+                const auto hidden = ReadPixel3D({64, row}, size);
+                CHECK(hidden[0] < 15 && hidden[1] > 200);
+            }
+            stable += visible ? 1u : 0u;
+        }
+        CHECK(stable == 12);
+        RenderTarget::BindDefault();
+    }
+    lines.Destroy();
+    meshes.Destroy();
+    blocker.Destroy();
+    surface.Destroy();
+    target.Destroy();
+}
 
 TEST(Native3DRenderingUsesDepthMaterialsAndShadowCasting) {
     Window window;

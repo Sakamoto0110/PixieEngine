@@ -146,6 +146,11 @@ bool ProjectSession::RenameDestination(DestinationId id, std::string_view name) 
     return error_.empty();
 }
 
+void ProjectSession::ResetDestinationViewport() {
+    if (ViewportCameraSelection().kind != CameraSelectionKind2D::Gameplay) SetViewportCamera({});
+    SetViewportEnvironment({});
+}
+
 bool ProjectSession::SelectDestination(DestinationId id) {
     if (!opened_ || mode_ != SessionMode::Edit || !world_) {
         error_ = "selecting an authoring destination requires an open project in Edit";
@@ -162,8 +167,7 @@ bool ProjectSession::SelectDestination(DestinationId id) {
     std::string text;
     if (!ReadDestination(*opened_, id, text) || !BuildDestination(true, text, id, {}, nullptr, true)) return false;
     sceneText_.swap(text);
-    SetViewportCamera({});
-    SetViewportEnvironment({});
+    ResetDestinationViewport();
     input_.ResetControls();
     stepper_.Drop();
     return true;
@@ -182,8 +186,7 @@ bool ProjectSession::PlayIndependentProject() {
     mode_ = SessionMode::Play;
     paused_ = false;
     PreloadAdjacentDestinations();
-    SetViewportCamera({});
-    SetViewportEnvironment({});
+    ResetDestinationViewport();
     input_.ResetControls();
     stepper_.Drop();
     return true;
@@ -234,8 +237,7 @@ void ProjectSession::FinishDestinationRequest() {
         LogInfo(std::format("Destination {:016x}: {} scene, {:.3f} ms ready, {:.3f} ms publication",
             id, preloadedText ? "preloaded" : "on-demand", elapsed, timings.publicationMilliseconds));
         PreloadAdjacentDestinations();
-        SetViewportCamera({});
-        SetViewportEnvironment({});
+        ResetDestinationViewport();
         input_.ResetControls();
         return;
     }

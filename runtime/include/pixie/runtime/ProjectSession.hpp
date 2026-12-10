@@ -250,6 +250,7 @@ private:
         std::future<std::optional<std::string>> text;
     };
     void PreloadAdjacentDestinations();
+    void ResetDestinationViewport();
     bool PlayIndependentProject();
     bool RestoreRetainedEdit();
     void FinishDestinationRequest();

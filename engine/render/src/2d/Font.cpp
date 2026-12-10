@@ -22,6 +22,7 @@ namespace {
 constexpr char32_t kReplacement = 0xFFFD;
 constexpr int kPadding = 2;
 constexpr int kLargestAtlas = 4096;
+constexpr char32_t kUnicodePageSize = 64;
 
 std::atomic<std::uint64_t> nextFontId{1};
 
@@ -34,12 +35,12 @@ bool IsControl(char32_t c) {
 struct Font::Data {
     std::vector<std::uint8_t> bytes;
     stbtt_fontinfo info{};
-    std::map<int, FontAtlas> atlases;
+    std::map<std::pair<int, char32_t>, FontAtlas> atlases;
 };
 
 const AtlasGlyph& FontAtlas::Glyph(char32_t codepoint) const {
-    if (codepoint >= kFirst && codepoint <= kLast) {
-        return glyphs[codepoint - kFirst];
+    if (codepoint >= firstCodepoint && codepoint - firstCodepoint < glyphs.size() - 1) {
+        return glyphs[codepoint - firstCodepoint];
     }
     return glyphs.back();
 }
@@ -120,23 +121,37 @@ std::optional<Font> Font::Load(const std::filesystem::path& path, std::string& e
 }
 
 const FontAtlas& Font::Atlas(int pixelSize) {
+    return BuildAtlas(pixelSize, FontAtlas::kFirst, FontAtlas::kLast);
+}
+
+const FontAtlas& Font::Atlas(int pixelSize, char32_t codepoint) {
+    if (codepoint <= FontAtlas::kLast || codepoint > 0x10FFFF || codepoint == kReplacement ||
+        (codepoint >= 0xD800 && codepoint <= 0xDFFF) ||
+        stbtt_FindGlyphIndex(&data_->info, static_cast<int>(codepoint)) == 0) {
+        return Atlas(pixelSize);
+    }
+    const char32_t first = codepoint - codepoint % kUnicodePageSize;
+    return BuildAtlas(pixelSize, first, first + kUnicodePageSize - 1);
+}
+
+const FontAtlas& Font::BuildAtlas(int pixelSize, char32_t first, char32_t last) {
     pixelSize = std::clamp(pixelSize, kMinPixelSize, kMaxPixelSize);
-    if (const auto found = data_->atlases.find(pixelSize); found != data_->atlases.end()) {
+    const auto key = std::pair{pixelSize, first};
+    if (const auto found = data_->atlases.find(key); found != data_->atlases.end()) {
         return found->second;
     }
 
-    constexpr int kCount = static_cast<int>(FontAtlas::kLast - FontAtlas::kFirst + 1) + 1;
     std::vector<int> codepoints;
-    for (char32_t c = FontAtlas::kFirst; c <= FontAtlas::kLast; ++c) {
+    for (char32_t c = first; c <= last; ++c) {
         codepoints.push_back(static_cast<int>(c));
     }
     // A font without U+FFFD gives its .notdef glyph for it.
     codepoints.push_back(static_cast<int>(kReplacement));
-    std::vector<stbtt_packedchar> packed(kCount);
+    std::vector<stbtt_packedchar> packed(codepoints.size());
     stbtt_pack_range range{};
     range.font_size = STBTT_POINT_SIZE(static_cast<float>(pixelSize));
     range.array_of_unicode_codepoints = codepoints.data();
-    range.num_chars = kCount;
+    range.num_chars = static_cast<int>(codepoints.size());
     range.chardata_for_range = packed.data();
 
     std::vector<std::uint8_t> alpha;
@@ -156,6 +171,7 @@ const FontAtlas& Font::Atlas(int pixelSize) {
 
     FontAtlas atlas;
     atlas.pixelSize = pixelSize;
+    atlas.firstCodepoint = first;
     const float scale = stbtt_ScaleForMappingEmToPixels(&data_->info, static_cast<float>(pixelSize));
     int ascent = 0, descent = 0, lineGap = 0;
     stbtt_GetFontVMetrics(&data_->info, &ascent, &descent, &lineGap);
@@ -175,7 +191,7 @@ const FontAtlas& Font::Atlas(int pixelSize) {
     for (std::size_t i = 0; i < alpha.size(); ++i) {
         std::fill_n(atlas.image.pixels.begin() + static_cast<std::ptrdiff_t>(i * 4), 4, alpha[i]);
     }
-    return data_->atlases.emplace(pixelSize, std::move(atlas)).first->second;
+    return data_->atlases.emplace(key, std::move(atlas)).first->second;
 }
 
 std::vector<PlacedGlyph> Font::Layout(std::string_view text, int pixelSize, TextAlign align) {
@@ -196,8 +212,9 @@ std::vector<PlacedGlyph> Font::Layout(std::string_view text, int pixelSize, Text
         if (IsControl(c)) {
             continue;
         }
-        const AtlasGlyph& glyph = atlas.Glyph(c);
-        placed.push_back({&glyph, x, baseline});
+        const FontAtlas& page = Atlas(pixelSize, c);
+        const AtlasGlyph& glyph = page.Glyph(c);
+        placed.push_back({&glyph, x, baseline, &page});
         x += glyph.advance;
     }
     lines.back().second = x;
@@ -233,7 +250,7 @@ pxVec2 Font::Measure(std::string_view text, int pixelSize) {
             x = 0.0;
             ++lines;
         } else if (!IsControl(c)) {
-            x += atlas.Glyph(c).advance;
+            x += Atlas(pixelSize, c).Glyph(c).advance;
         }
     }
     widest = std::max(widest, x);

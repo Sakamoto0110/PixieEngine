@@ -46,6 +46,11 @@ are retained in memory for the run.
 The active room opens from its authored scene and applies those values before
 its first render. The Lab's authored entity data is stored under `scenes/`.
 
+The player camera uses the active room's horizontal limits and vertical framing
+with the current viewport size and zoom. The Asset Manager lists a solid door
+and a sensor pressure plate under `prefabs/`. Drop them into a scene from the
+**Prefabs** filter. Their gameplay connection is defined by project code.
+
 The engine preloads the destinations declared by the room's outgoing routes.
 The session waits for a pending adjacent document while its current World keeps
 rendering, then validates and publishes the replacement between updates. The

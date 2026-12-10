@@ -1,0 +1,15 @@
+{
+  "format": "pixie-entities",
+  "version": 1,
+  "entities": [
+    {
+      "id": "1",
+      "name": "Pressure plate prefab",
+      "components": {
+        "Transform2D": { "position": [0, 0] },
+        "Shape": { "kind": "Quad", "size": [37, 3], "color": [235, 171, 70, 255] },
+        "Collider2D": { "halfSize": [37, 5], "sensor": true }
+      }
+    }
+  ]
+}

@@ -2,6 +2,9 @@
 #include "pixie_capi.h"
 #include "pixie/platform/Window.hpp"
 #include "pixie/render/gl/GlLoader.hpp"
+#include "pixie/runtime/CameraBounds2D.hpp"
+#include "pixie/runtime/CameraFollow2D.hpp"
+#include "pixie/runtime/GameplayCamera.hpp"
 #include "pixie/runtime/InputTriggers.hpp"
 #include "pixie/runtime/Name.hpp"
 #include "pixie/runtime/ProjectSession.hpp"
@@ -12,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -73,10 +77,12 @@ Entity Actor(World& world) {
 size_t CenterChannel(ProjectSession& session) {
     const auto texture = session.RenderToTarget(1);
     CHECK(texture != 0);
-    std::array<std::uint8_t, static_cast<std::size_t>(kSize.width) * kSize.height * 4> pixels{};
-    glGetTextureImage(texture, 0, GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixels.size()), pixels.data());
-    const auto at = static_cast<std::size_t>((kSize.height / 2) * kSize.width + kSize.width / 2) * 4;
-    return static_cast<std::size_t>(std::max_element(pixels.begin() + at, pixels.begin() + at + 3) - (pixels.begin() + at));
+    if (!texture) return 3;
+    const auto size = session.GetCamera().Viewport();
+    std::array<std::uint8_t, 4> pixel{};
+    glGetTextureSubImage(texture, 0, size.width / 2, size.height / 2, 0, 1, 1, 1,
+                         GL_RGBA, GL_UNSIGNED_BYTE, static_cast<GLsizei>(pixel.size()), pixel.data());
+    return static_cast<std::size_t>(std::max_element(pixel.begin(), pixel.begin() + 3) - pixel.begin());
 }
 
 struct Progress {
@@ -254,6 +260,98 @@ TEST(DestinationRequestsPublishOnlyAtTheBoundaryAndRestoreSavedState) {
     session.Stop();
 }
 
+TEST(PlayerUsesTheActiveWorldGameplayCameraForDrawingAndPicking) {
+    TemporaryProject temp;
+    std::filesystem::create_directories(temp.path / "payloads");
+    ProjectFile project;
+    project.name = "Gameplay camera";
+    project.version = kProjectVersion;
+    project.startScene = "payloads/world.scene";
+    project.independentScenes = {{kA, "Scene A", "payloads/a.scene"}};
+    CHECK(WriteProjectFile(temp.path / "Camera.pixie", project).empty());
+
+    ComponentTypes types;
+    DescribeRuntimeComponents(types);
+    const auto save = [&](const std::filesystem::path& path, std::uint64_t id, pxPoint position, pxColorRgba color) {
+        World world;
+        CHECK(ReadScene(world, types, R"({"format":"pixie-scene","version":2,"sceneScopes":[],"entities":[]})").ok);
+        auto actor = world.Create("Camera marker");
+        actor.Add<SceneId>(SceneId{id});
+        actor.Add<Transform2D>().position = position;
+        actor.Add<CameraComponent2D>().zoom = 2;
+        actor.Add<Shape>(Shape{ShapeKind::Circle, pxVec2(18.0), color});
+        WorldPresentation2D presentation;
+        presentation.camera = id;
+        CHECK(world.SetPresentation(presentation));
+        CHECK(SaveSceneFile(world, types, path).ok);
+    };
+    save(temp.path / project.startScene, kWorldActor, {120, 90}, pxColorRgba(245, 25, 25));
+    save(temp.path / "payloads/a.scene", kActorA, {-180, 40}, pxColorRgba(25, 245, 25));
+
+    Window window;
+    CHECK(window.Create(kSize.width, kSize.height, "Gameplay camera", false));
+    if (!window.Handle()) return;
+    window.MakeCurrent();
+    if (!LoadGl()) { CHECK(false); return; }
+
+    Progress progress;
+    const auto factory = [&progress] { return std::make_unique<RouteProject>(progress); };
+    ProjectApp app(factory(), {}, factory);
+    auto& session = app.Session();
+    CHECK(session.OpenProject(temp.path));
+    if (!app.Start(window)) { CHECK(false); app.Stop(); return; }
+    const auto checkViewport = [&](std::uint64_t id, pxPoint center, std::size_t colorChannel) {
+        const auto choice = session.ViewportCameraSelection();
+        CHECK(choice.kind == CameraSelectionKind2D::Gameplay);
+        const auto view = session.ResolvedCamera();
+        CHECK(view.kind == CameraResolutionKind2D::WorldDefault && view.camera.Center() == center);
+        const auto picked = session.PickViewport(choice, kSize, {kSize.width / 2, kSize.height / 2});
+        CHECK(picked.IsAlive());
+        if (picked) CHECK(picked.Get<SceneId>().value == id);
+        CHECK(CenterChannel(session) == colorChannel);
+    };
+    checkViewport(kWorldActor, {120, 90}, 0);
+    auto& world = session.GetWorld();
+    auto camera = Actor(world);
+    auto target = world.Create("Camera follow target");
+    target.Add<Transform2D>().position = {120, 90};
+    auto marker = world.Create("Smoothed center marker");
+    marker.Add<Transform2D>().position = {170, 90};
+    marker.Add<Shape>(Shape{ShapeKind::Circle, pxVec2(12.0), pxColorRgba(25, 25, 245)});
+    CHECK(SetCameraFollow2D(camera, target, {{0, 0}, {0.25}}));
+    target.Get<Transform2D>().position = {220, 90};
+    session.Update(0.25, {});
+    const auto center = session.ResolvedCamera().camera.Center();
+    CHECK(std::abs(center.x - 170) < 1e-10 && center.y == 90);
+    CHECK(session.PickViewport(session.ViewportCameraSelection(), kSize, {kSize.width / 2, kSize.height / 2}) == marker);
+    CHECK(CenterChannel(session) == 2);
+    camera.Add<CameraBounds2D>(CameraBounds2D{{0, -100}, {164, 200}});
+    session.Resize(kSize);
+    marker.Get<Transform2D>().position = {140, 90};
+    CHECK(session.ResolvedCamera().camera.Center() == pxPoint(140, 90));
+    CHECK(session.PickViewport(session.ViewportCameraSelection(), kSize, {kSize.width / 2, kSize.height / 2}) == marker);
+    CHECK(CenterChannel(session) == 2);
+    camera.Add<CameraTilt2D>().degrees = 50;
+    const auto tilted = session.ResolvedCamera().camera;
+    CHECK(tilted.TiltDegrees() == 50);
+    const pxPoint sample(70.5, 70.5);
+    marker.Get<Transform2D>().position = tilted.ScreenToWorld(sample);
+    CHECK(session.PickViewport(session.ViewportCameraSelection(), kSize, sample) == marker);
+    const auto texture = session.RenderToTarget(1);
+    std::array<std::uint8_t, 4> pixel{};
+    glGetTextureSubImage(texture, 0, 70, kSize.height - 71, 0, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                         static_cast<GLsizei>(pixel.size()), pixel.data());
+    CHECK(pixel[2] > pixel[0] && pixel[2] > pixel[1]);
+    CHECK(SetGameplayCamera(session.GetWorld(), {GameplayCameraKind::Free, 0, {}}));
+    CHECK(session.ResolvedCamera().kind == CameraResolutionKind2D::Free);
+    progress.next = kA;
+    progress.requestOnNextStep = true;
+    CompleteDestinationRequest(session);
+    CHECK(session.DestinationOutcome().status == DestinationTransitionStatus::Completed);
+    checkViewport(kActorA, {-180, 40}, 1);
+    app.Stop();
+}
+
 TEST(CApiPersistsCatalogAndRetainsDirtyEditOwnershipAcrossPlay) {
     TemporaryProject temp;
     const auto folder = temp.path.string();
@@ -267,6 +365,13 @@ TEST(CApiPersistsCatalogAndRetainsDirtyEditOwnershipAcrossPlay) {
     CHECK(pixie_session_open_project(kSize.width, kSize.height, folder.c_str(), &raw) == PIXIE_OK);
     if (!raw) return;
     std::unique_ptr<PixieSession, decltype(&pixie_session_destroy)> session(raw, pixie_session_destroy);
+    int32_t cameraKind = -1;
+    std::uint64_t cameraEntity = 1, cameraScene = 1;
+    CHECK(pixie_viewport_camera_set(raw, 3, 1, 0) == PIXIE_ERROR_ARGUMENT);
+    CHECK(pixie_viewport_camera_set(raw, 3, 0, 1) == PIXIE_ERROR_ARGUMENT);
+    CHECK(pixie_viewport_camera_set(raw, 3, 0, 0) == PIXIE_OK);
+    CHECK(pixie_viewport_camera_get(raw, &cameraKind, &cameraEntity, &cameraScene) == PIXIE_OK &&
+          cameraKind == 3 && cameraEntity == 0 && cameraScene == 0);
     int32_t count = 0, length = 0, status = -1, format = 0;
     std::uint64_t id = 9, a = 0, b = 0;
     CHECK(pixie_project_destination_count(raw, &count) == PIXIE_OK && count == 1);
@@ -297,6 +402,7 @@ TEST(CApiPersistsCatalogAndRetainsDirtyEditOwnershipAcrossPlay) {
     CHECK(pixie_project_revision(raw, &unchanged) == PIXIE_OK && unchanged.world_revision == edit.world_revision);
     CHECK(pixie_session_play(raw) == PIXIE_OK);
     CHECK(pixie_project_destination_active(raw, &id) == PIXIE_OK && id == 0);
+    CHECK(pixie_viewport_camera_get(raw, &cameraKind, &cameraEntity, &cameraScene) == PIXIE_OK && cameraKind == 3);
     CHECK(pixie_project_revision(raw, &played) == PIXIE_OK && played.world_revision > edit.world_revision);
     CHECK(pixie_entities(raw, nullptr, 0, &count) == PIXIE_OK && count == 1);
     CHECK(pixie_project_destination_select(raw, a) == PIXIE_ERROR_ARGUMENT);

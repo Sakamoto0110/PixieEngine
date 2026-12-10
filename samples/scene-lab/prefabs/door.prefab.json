@@ -1,0 +1,15 @@
+{
+  "format": "pixie-entities",
+  "version": 1,
+  "entities": [
+    {
+      "id": "1",
+      "name": "Door prefab",
+      "components": {
+        "Transform2D": { "position": [0, 0] },
+        "Shape": { "kind": "Quad", "size": [13, 67], "color": [116, 140, 156, 255] },
+        "Collider2D": { "halfSize": [13, 67] }
+      }
+    }
+  ]
+}

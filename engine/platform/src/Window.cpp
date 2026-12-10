@@ -2,10 +2,37 @@
 
 #include "FrameLimiter.hpp"
 #include "pixie/core/Log.hpp"
+#include "pixie/platform/Input.hpp"
 #include <GLFW/glfw3.h>
 #include <format>
 
 namespace pixie {
+
+struct Window::State {
+    FrameLimiter limiter{0.0};
+    std::unique_ptr<Input> input;
+};
+
+namespace {
+
+Input& WindowInput(GLFWwindow* window) {
+    return *static_cast<Input*>(glfwGetWindowUserPointer(window));
+}
+
+pxPoint FramebufferCursor(GLFWwindow* window, double x, double y) {
+    int width = 0, height = 0, pixelWidth = 0, pixelHeight = 0;
+    glfwGetWindowSize(window, &width, &height);
+    glfwGetFramebufferSize(window, &pixelWidth, &pixelHeight);
+    return {width > 0 ? x * pixelWidth / width : x, height > 0 ? y * pixelHeight / height : y};
+}
+
+void SyncCursor(GLFWwindow* window) {
+    double x = 0, y = 0;
+    glfwGetCursorPos(window, &x, &y);
+    WindowInput(window).SyncCursor(FramebufferCursor(window, x, y));
+}
+
+} // namespace
 
 Window::Window() = default;
 Window::Window(GLFWwindow* handle) : handle_(handle) {}
@@ -47,11 +74,50 @@ bool Window::ShouldClose() const { return glfwWindowShouldClose(handle_) != GLFW
 void Window::Close() const { glfwSetWindowShouldClose(handle_, GLFW_TRUE); }
 void Window::PollEvents() const { glfwPollEvents(); }
 void Window::WaitEvents(double seconds) const { glfwWaitEventsTimeout(seconds); }
-void Window::SetFrameRateCap(double rate) {
-    if (limiter_) limiter_->SetRate(rate);
-    else limiter_ = std::make_unique<FrameLimiter>(rate);
+
+Input* Window::EnableInput() {
+    if (!ownsSession_ || !handle_) return nullptr;
+    if (state_ && state_->input) return state_->input.get();
+    if (glfwGetWindowUserPointer(handle_)) return nullptr;
+
+    if (!state_) state_ = std::make_unique<State>();
+    state_->input = std::make_unique<Input>();
+    glfwSetWindowUserPointer(handle_, state_->input.get());
+    glfwSetInputMode(handle_, GLFW_LOCK_KEY_MODS, GLFW_TRUE);
+    SyncCursor(handle_);
+    state_->input->EndUpdate();
+
+    glfwSetKeyCallback(handle_, [](GLFWwindow* window, int key, int scanCode, int action, int modifiers) {
+        WindowInput(window).SetKey(key, static_cast<InputAction>(action), static_cast<InputModifiers>(modifiers), scanCode);
+    });
+    glfwSetCharCallback(handle_, [](GLFWwindow* window, unsigned int codepoint) {
+        WindowInput(window).AddTextInput(static_cast<char32_t>(codepoint));
+    });
+    glfwSetCursorPosCallback(handle_, [](GLFWwindow* window, double x, double y) {
+        WindowInput(window).SetCursor(FramebufferCursor(window, x, y));
+    });
+    glfwSetMouseButtonCallback(handle_, [](GLFWwindow* window, int button, int action, int modifiers) {
+        WindowInput(window).SetMouseButton(button, static_cast<InputAction>(action), static_cast<InputModifiers>(modifiers));
+    });
+    glfwSetScrollCallback(handle_, [](GLFWwindow* window, double x, double y) {
+        WindowInput(window).AddScroll({x, y});
+    });
+    glfwSetWindowFocusCallback(handle_, [](GLFWwindow* window, int focused) {
+        SyncCursor(window);
+        WindowInput(window).SetFocus(focused != GLFW_FALSE);
+    });
+    glfwSetFramebufferSizeCallback(handle_, [](GLFWwindow* window, int width, int height) {
+        SyncCursor(window);
+        WindowInput(window).AddFramebufferResize({width, height});
+    });
+    return state_->input.get();
 }
-void Window::WaitForFrame() { if (limiter_) limiter_->Wait(); }
+
+void Window::SetFrameRateCap(double rate) {
+    if (!state_) state_ = std::make_unique<State>();
+    state_->limiter.SetRate(rate);
+}
+void Window::WaitForFrame() { if (state_) state_->limiter.Wait(); }
 
 
 FramebufferSize Window::GetFramebufferSize() const {

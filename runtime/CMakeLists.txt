@@ -42,6 +42,7 @@ add_library(pixie_runtime OBJECT
     src/SpriteAtlas.cpp
     src/SpriteDrawing.cpp
     src/SpriteImages.cpp
+    src/StaticModel3D.cpp
     src/TextDrawing.cpp
     src/TriggerDispatcher.cpp
     src/SpatialGrid.cpp

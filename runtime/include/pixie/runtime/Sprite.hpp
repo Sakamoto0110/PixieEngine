@@ -7,9 +7,16 @@
 #include <pixie/pxColorRgba.hpp>
 #include <pixie/pxRect.hpp>
 
+#include <entt/entity/entity.hpp>
 #include <string>
 
 namespace pixie {
+
+// Shared sprite appearance. Add to a scene entity and reference it from any number of sprites.
+struct RenderMaterial2D {
+    pxColorRgba tint{255, 255, 255}; // Multiplies the sprite's RGB and opacity.
+    double glassHighlight = 0.0; // Strength of a stylized white reflection across the sprite.
+};
 
 // How an entity looks as an image: a PNG, or a part of one, drawn at its Transform2D. One image
 // pixel is one world unit, times the transform's scale, so a sprite has no size of its own.
@@ -32,6 +39,8 @@ struct Sprite {
     // An authored atlas reference selects a still frame or a looping animation.
     SpriteAtlasFrameRef atlasFrame;
     int animationFps = 0; // Zero uses the atlas clip's FPS.
+    // Optional entity with RenderMaterial2D in this World.
+    entt::entity material = entt::null;
 };
 
 } // namespace pixie
