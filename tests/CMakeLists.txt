@@ -44,6 +44,7 @@ add_executable(engine-tests
     ${PROJECT_SOURCE_DIR}/engine/app/src/DebugOverlay.cpp
     TestMain.cpp
     engine/CameraTests.cpp
+    engine/Native3DTests.cpp
     engine/ViewTests.cpp
     engine/FixedStepperTests.cpp
     engine/DeterministicCaptureTests.cpp
@@ -98,6 +99,7 @@ add_executable(runtime-tests
     runtime/InputControlTests.cpp
     runtime/LightingEnvironmentTests.cpp
     runtime/PresentationTests.cpp
+    runtime/Native3DPhysicsTests.cpp
     runtime/TelemetryTests.cpp
 )
 set_target_properties(runtime-tests PROPERTIES FOLDER tests)

@@ -8,6 +8,10 @@ add_library(pixie_render OBJECT
     src/2d/ShapeRenderer.cpp
     src/2d/SpriteRenderer.cpp
     src/2d/TextRenderer.cpp
+    src/3d/Camera3D.cpp
+    src/3d/Mesh3D.cpp
+    src/3d/MeshRenderer3D.cpp
+    src/3d/ParticleRenderer3D.cpp
     src/gl/GlBuffer.cpp
     src/gl/GlDebugOutput.cpp
     src/gl/GlLoader.cpp
