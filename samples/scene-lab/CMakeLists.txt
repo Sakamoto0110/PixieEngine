@@ -8,7 +8,7 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     include("${PIXIE_SDK_ROOT}/cmake/PixieProject.cmake")
 endif()
 
-pixie_game(scene-lab CANDIDATE_AUTHORING NO_GENERIC_TESTS SOURCES src/LumenLab.cpp
+pixie_game(scene-lab CANDIDATE_AUTHORING NO_GENERIC_TESTS SOURCES src/LumenLab.cpp src/LabCheckpoint.cpp
     PROJECT_DIR "${CMAKE_CURRENT_SOURCE_DIR}" ASSETS fonts/inter-regular.ttf fonts/inter-license.txt
     audio/ambience.wav audio/button.wav audio/shutter.wav audio/plate.wav audio/power.wav audio/impact.wav audio/pickup.wav)
 
@@ -18,5 +18,10 @@ if(WIN32 AND PIXIE_DEV_CHANNEL AND PIXIE_ENGINE_BUILD_TESTS)
         COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/qualify.py"
             --player $<TARGET_FILE:scene-lab>
             --output "${CMAKE_CURRENT_BINARY_DIR}/checks/$<CONFIG>")
-    set_tests_properties(scene-lab-route PROPERTIES RUN_SERIAL TRUE TIMEOUT 150)
+    add_test(NAME scene-lab-checkpoints
+        COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/qualify.py"
+            --player $<TARGET_FILE:scene-lab>
+            --output "${CMAKE_CURRENT_BINARY_DIR}/checks/$<CONFIG>-checkpoints"
+            --checkpoints)
+    set_tests_properties(scene-lab-route scene-lab-checkpoints PROPERTIES RUN_SERIAL TRUE TIMEOUT 150)
 endif()

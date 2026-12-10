@@ -1,9 +1,12 @@
 #include "Check.hpp"
 
+#include "pixie/runtime/Checkpoint.hpp"
+#include "pixie/runtime/Scene.hpp"
 #include "pixie/runtime/UserData.hpp"
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 using namespace pixie;
@@ -54,4 +57,31 @@ TEST(TheUserDataFolderIsMadeOnFirstUse) {
     // A name that makes no folder name gives none.
     CHECK(UserDataFolder("..").empty());
     std::filesystem::remove_all(root);
+}
+
+TEST(CheckpointSlotsPreservePayloadsAndRejectUnreadableData) {
+    const auto folder = std::filesystem::temp_directory_path() / ("pixie-checkpoint-test-" + std::to_string(NewSceneId()));
+    const auto slot = folder / "checkpoint.json";
+    CHECK(std::filesystem::create_directory(folder));
+
+    const auto missing = ReadCheckpoint(slot);
+    CHECK(!missing.value && missing.error.empty());
+    const Checkpoint first{0xf123456789abcdef, "Access card \"Ação\"\nwith a line break"};
+    CHECK(WriteCheckpoint(slot, first).empty());
+    auto loaded = ReadCheckpoint(slot);
+    CHECK(loaded.value && loaded.value->destination == first.destination && loaded.value->payload == first.payload);
+
+    const Checkpoint second{kWorldDestination, ""};
+    CHECK(WriteCheckpoint(slot, second).empty());
+    CHECK(!WriteCheckpoint(slot, {kWorldDestination, std::string(1, static_cast<char>(0xff))}).empty());
+    CHECK(!WriteCheckpoint(slot, {kWorldDestination, std::string(kMaxCheckpointPayloadBytes + 1, 'x')}).empty());
+    loaded = ReadCheckpoint(slot);
+    CHECK(loaded.value && loaded.value->destination == second.destination && loaded.value->payload.empty());
+
+    std::ofstream(slot, std::ios::binary) << R"({"format":"pixie-checkpoint","version":2,"destination":"0000000000000000","payload":""})";
+    CHECK(!ReadCheckpoint(slot).error.empty());
+    std::ofstream(slot, std::ios::binary) << R"({"format":"pixie-checkpoint","version":1,"destination":"zzzzzzzzzzzzzzzz","payload":""})";
+    CHECK(!ReadCheckpoint(slot).error.empty());
+    CHECK(std::filesystem::remove(slot));
+    CHECK(std::filesystem::remove(folder));
 }

@@ -2,9 +2,10 @@
 #include "pixie_capi.h"
 #include "pixie/platform/Window.hpp"
 #include "pixie/render/gl/GlLoader.hpp"
+#include "pixie/runtime/Checkpoint.hpp"
 #include "pixie/runtime/InputTriggers.hpp"
 #include "pixie/runtime/Name.hpp"
-#include "pixie/runtime/ProjectSession.hpp"
+#include "pixie/runtime/ProjectApp.hpp"
 #include "pixie/runtime/Scene.hpp"
 #include "pixie/runtime/SceneMovement2D.hpp"
 #include "pixie/runtime/Shape.hpp"
@@ -15,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -85,6 +87,8 @@ struct Progress {
     DestinationId next = kWorldDestination;
     bool requestOnNextStep = false;
     unsigned builds = 0;
+    std::optional<Checkpoint> restoreOnNextStep;
+    std::string handoff;
 };
 
 class RouteProject final : public Project {
@@ -97,6 +101,11 @@ public:
         ++progress_.builds;
         CHECK(RequestDestination(world, kA) == DestinationRequest::Unavailable);
         if (auto actor = Actor(world)) {
+            if (const auto payload = CheckpointPayload(world)) {
+                CHECK(!DestinationHandoff(world));
+                if (*payload != "saved operator") throw std::runtime_error("invalid operator checkpoint");
+                actor.Get<Transform2D>().position.x = 25;
+            }
             actor.Add<InputTriggers>().bindings = {
                 {TriggerDefinition{TriggerType::Key, true, static_cast<int>(Key::A), TriggerEdge::Press, 0,
                                    TriggerActionRef("travel")}, {}}
@@ -112,18 +121,31 @@ public:
             CHECK(ActiveDestination(live) == kWorldDestination && source.IsAlive());
             CHECK(LatestDestinationTransition(live).status == DestinationTransitionStatus::Pending);
             CHECK(LatestDestinationTransition(live).arrival == 37);
+            CHECK(SetDestinationHandoff(live, "before physics"));
+            CHECK(!DestinationHandoff(live));
             source.Get<Transform2D>().position.x = 10;
         });
         world.AddSystem(SystemPhase::PostUpdate, "route after physics", [this](World& live, const FrameTime&, const Input&) {
-            if (ActiveDestination(live) == kWorldDestination && LatestDestinationTransition(live).status == DestinationTransitionStatus::Pending) {
+            if (ActiveDestination(live) == kWorldDestination &&
+                LatestDestinationTransition(live).status == DestinationTransitionStatus::Pending &&
+                LatestDestinationTransition(live).arrival == 37) {
                 if (progress_.requestsAfterPhysics.empty())
                     progress_.requestsAfterPhysics.push_back(ActiveDestination(live));
                 CHECK(Actor(live).IsAlive());
+                CHECK(SetDestinationHandoff(live, "after physics"));
             }
         });
+        if (const auto payload = DestinationHandoff(world)) progress_.handoff = *payload;
     }
 
     void BeforeStep(World& world, Camera2D&, const Input&) override {
+        if (progress_.restoreOnNextStep) {
+            CHECK(RequestCheckpoint(world, std::move(*progress_.restoreOnNextStep)) == DestinationRequest::Queued);
+            progress_.restoreOnNextStep.reset();
+            CHECK(!SetDestinationHandoff(world, "must not replace checkpoint"));
+            CHECK(!CheckpointPayload(world));
+            return;
+        }
         if (!progress_.requestOnNextStep) return;
         progress_.requestOnNextStep = false;
         const auto active = ActiveDestination(world);
@@ -204,6 +226,7 @@ TEST(DestinationRequestsPublishOnlyAtTheBoundaryAndRestoreSavedState) {
     CHECK(session.WorldRevision() == ++revision);
     CHECK(progress.triggerOwners == std::vector<DestinationId>{kWorldDestination});
     CHECK(progress.requestsAfterPhysics == std::vector<DestinationId>{kWorldDestination});
+    CHECK(progress.handoff == "after physics" && !DestinationHandoff(session.GetWorld()));
     CHECK(!session.GetInput().IsDown(Key::A));
     CHECK(session.GetWorld().Elapsed() == 0 && session.GetWorld().Steps() == 0);
     CHECK(session.DestinationOutcome().status == DestinationTransitionStatus::Completed);
@@ -248,6 +271,23 @@ TEST(DestinationRequestsPublishOnlyAtTheBoundaryAndRestoreSavedState) {
     CHECK(session.WorldRevision() == ++revision && session.GetWorld().Elapsed() == 0);
     CHECK(Actor(session.GetWorld()).Get<Transform2D>().position == pxPoint(0, 0));
     CheckActive(session, kWorldDestination, kWorldActor, 1, 0);
+
+    progress.restoreOnNextStep = Checkpoint{kWorldDestination, "saved operator"};
+    CompleteDestinationRequest(session);
+    CHECK(session.WorldRevision() == ++revision);
+    CHECK(session.ActiveDestinationId() == kWorldDestination && session.GetWorld().Steps() == 0);
+    CHECK(session.DestinationOutcome().status == DestinationTransitionStatus::Completed);
+    CHECK(Actor(session.GetWorld()).Get<Transform2D>().position.x == 25);
+    CHECK(!CheckpointPayload(session.GetWorld()) && !DestinationHandoff(session.GetWorld()));
+
+    auto& savedWorld = session.GetWorld();
+    progress.restoreOnNextStep = Checkpoint{kA, "invalid operator"};
+    CompleteDestinationRequest(session);
+    CHECK(session.DestinationOutcome().status == DestinationTransitionStatus::Refused);
+    CHECK(session.DestinationOutcome().diagnostic.find("invalid operator checkpoint") != std::string_view::npos);
+    CHECK(session.WorldRevision() == revision && &session.GetWorld() == &savedWorld);
+    CHECK(Actor(session.GetWorld()).Get<Transform2D>().position.x == 25);
+
     CHECK(session.StopPlaying());
     CHECK(session.WorldRevision() == ++revision && session.DestinationOutcome().status == DestinationTransitionStatus::None);
     CheckActive(session, kA, kActorA, 2, 1);

@@ -136,7 +136,8 @@ bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBu
 
 bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneText,
                                       std::optional<DestinationId> destination, DestinationTransition transition,
-                                      SceneBuildTimings* timings, bool validateMovement, RetainedEdit* retainEdit) {
+                                      SceneBuildTimings* timings, bool validateMovement, RetainedEdit* retainEdit,
+                                      std::optional<std::string_view> payload, bool restoringCheckpoint) {
     const auto preparing = std::chrono::steady_clock::now();
     // Declaration order also governs failed-candidate teardown: World, types, Project.
     std::unique_ptr<Project> candidateProject;
@@ -173,7 +174,8 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
         if (destination) {
             candidate->Registry().ctx().emplace<detail::DestinationRuntime>(detail::DestinationRuntime{
                 *destination, transition.status, transition.requested, std::string(transition.diagnostic), false,
-                transition.arrival, std::nullopt});
+                transition.arrival, std::nullopt, payload ? std::optional<std::string>(*payload) : std::nullopt,
+                restoringCheckpoint});
         }
         for (const auto& action : (candidateProject ? candidateTypes : types_).TriggerActions()) {
             candidate->Triggers().Subscribe(action.id, action.name, action.function, action.source);
@@ -189,6 +191,7 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
         const int authoredFormat = SceneFormatVersion(*candidate);
         AddSpriteAnimationStep(*candidate, images_);
         (candidateProject ? *candidateProject : *project_).Build(*candidate, candidateCamera);
+        if (auto* state = candidate->Registry().ctx().find<detail::DestinationRuntime>()) state->payload.reset();
         // After the project's Build, so a project that adds the step itself keeps its place.
         AddParticleStep(*candidate);
         InstallSceneMovement2D(*candidate);

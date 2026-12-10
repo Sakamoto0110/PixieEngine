@@ -4,6 +4,7 @@ add_library(pixie_runtime OBJECT
     src/LibraryCheck.cpp
     src/AudioPlayer.cpp
     src/CameraFollow2D.cpp
+    src/Checkpoint.cpp
     src/CollisionWorld2D.cpp
     src/CollisionWorld3D.cpp
     src/CharacterController2D.cpp
@@ -64,3 +65,4 @@ endif()
 
 include(${PROJECT_SOURCE_DIR}/cmake/PixieTargetDefaults.cmake)
 pixie_target_defaults(pixie_runtime)
+
