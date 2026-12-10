@@ -1,0 +1,128 @@
+{
+  "format": "pixie-project",
+  "version": 2,
+  "name": "Lumen Lab Facility",
+  "startScene": "scenes/infirmary.scene",
+  "independentScenes": [
+    {
+      "id": "4100000000000001",
+      "name": "Reception",
+      "path": "scenes/reception.scene"
+    },
+    {
+      "id": "4100000000000002",
+      "name": "Records",
+      "path": "scenes/records.scene"
+    },
+    {
+      "id": "4100000000000003",
+      "name": "Security",
+      "path": "scenes/security.scene"
+    },
+    {
+      "id": "4100000000000004",
+      "name": "Utility Hall",
+      "path": "scenes/utility.scene"
+    },
+    {
+      "id": "4100000000000005",
+      "name": "Generator",
+      "path": "scenes/generator.scene"
+    },
+    {
+      "id": "4100000000000006",
+      "name": "Fuel Depot",
+      "path": "scenes/fuel-depot.scene"
+    },
+    {
+      "id": "4100000000000007",
+      "name": "Pump Room",
+      "path": "scenes/pump-room.scene"
+    },
+    {
+      "id": "4100000000000008",
+      "name": "Diagnostics",
+      "path": "scenes/diagnostics.scene"
+    },
+    {
+      "id": "4100000000000009",
+      "name": "Observation",
+      "path": "scenes/observation.scene"
+    },
+    {
+      "id": "410000000000000a",
+      "name": "Cold Storage",
+      "path": "scenes/cold-storage.scene"
+    },
+    {
+      "id": "410000000000000b",
+      "name": "Robotics",
+      "path": "scenes/robotics.scene"
+    },
+    {
+      "id": "410000000000000c",
+      "name": "Workshop",
+      "path": "scenes/workshop.scene"
+    },
+    {
+      "id": "410000000000000d",
+      "name": "Test Rig",
+      "path": "scenes/test-rig.scene"
+    },
+    {
+      "id": "410000000000000e",
+      "name": "Relay Hub",
+      "path": "scenes/relay-hub.scene"
+    },
+    {
+      "id": "410000000000000f",
+      "name": "Signal Room",
+      "path": "scenes/signal-room.scene"
+    },
+    {
+      "id": "4100000000000010",
+      "name": "Bypass",
+      "path": "scenes/bypass.scene"
+    },
+    {
+      "id": "4100000000000011",
+      "name": "Control Lobby",
+      "path": "scenes/control-lobby.scene"
+    },
+    {
+      "id": "4100000000000012",
+      "name": "Control Center",
+      "path": "scenes/control-center.scene"
+    },
+    {
+      "id": "4100000000000013",
+      "name": "Service Crossing",
+      "path": "scenes/service-crossing.scene"
+    },
+    {
+      "id": "4100000000000014",
+      "name": "Stairwell -1 / 0",
+      "path": "scenes/basement-stairs.scene"
+    },
+    {
+      "id": "4100000000000015",
+      "name": "Stairwell 0 / 1",
+      "path": "scenes/stairs-0-1.scene"
+    },
+    {
+      "id": "4100000000000016",
+      "name": "Stairwell 1 / 2",
+      "path": "scenes/stairs-1-2.scene"
+    },
+    {
+      "id": "4100000000000017",
+      "name": "Stairwell 2 / 3",
+      "path": "scenes/stairs-2-3.scene"
+    },
+    {
+      "id": "4100000000000018",
+      "name": "Stairwell 3 / 4",
+      "path": "scenes/stairs-3-4.scene"
+    }
+  ]
+}
