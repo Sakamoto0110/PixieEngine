@@ -55,6 +55,11 @@ closing and reopening the player. Use F5 and F9 while the operator is in a room.
 Wait for a doorway transition or elevator ride to finish before using them.
 On Windows the slot is `%APPDATA%/Lumen Lab/checkpoint.json` by default.
 
+The player camera uses the active room's horizontal limits and vertical framing
+with the current viewport size and zoom. The Asset Manager lists a solid door
+and a sensor pressure plate under `prefabs/`. Drop them into a scene from the
+**Prefabs** filter. Their gameplay connection is defined by project code.
+
 The engine preloads the destinations declared by the room's outgoing routes.
 The session waits for a pending adjacent document while its current World keeps
 rendering, then validates and publishes the replacement between updates. The
@@ -78,3 +83,4 @@ Open the native player console with F3+C. Use `help` to list commands and `cls` 
 clear the output. Page Up and Page Down move through the output. The project
 starts with analytic polygon antialiasing. `-aa off`, `-aa analytic`, and
 `-aa default` control the current run. Opening the console clears its log.
+

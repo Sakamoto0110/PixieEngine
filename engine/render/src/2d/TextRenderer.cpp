@@ -26,7 +26,7 @@ int TextRenderer::LadderSize(double pixels) {
 }
 
 const Texture& TextRenderer::TextureOf(Font& font, const FontAtlas& atlas) {
-    Texture& texture = textures_[{font.Id(), atlas.pixelSize}];
+    Texture& texture = textures_[{font.Id(), atlas.pixelSize, atlas.firstCodepoint}];
     if (!texture.IsValid()) {
         texture.Create(atlas.image);
     }
@@ -34,13 +34,15 @@ const Texture& TextRenderer::TextureOf(Font& font, const FontAtlas& atlas) {
 }
 
 unsigned TextRenderer::AtlasTexture(Font& font, int pixelSize) {
-    return TextureOf(font, font.Atlas(pixelSize)).Id();
+    return AtlasTexture(font, font.Atlas(pixelSize));
+}
+
+unsigned TextRenderer::AtlasTexture(Font& font, const FontAtlas& atlas) {
+    return TextureOf(font, atlas).Id();
 }
 
 void TextRenderer::SubmitPixels(SpriteRenderer& sprites, Font& font, std::string_view text, pxPoint at,
                                 int pixelSize, pxColorRgba color, int layer) {
-    const FontAtlas& atlas = font.Atlas(pixelSize);
-    const unsigned texture = TextureOf(font, atlas).Id();
     const double left = std::round(at.x);
     const double top = std::round(at.y);
     for (const PlacedGlyph& placed : font.Layout(text, pixelSize)) {
@@ -55,16 +57,14 @@ void TextRenderer::SubmitPixels(SpriteRenderer& sprites, Font& font, std::string
         instance.pivot = {0.0f, 0.0f};
         instance.uv = {g.u0, g.v0, g.u1, g.v1};
         instance.color = color;
-        sprites.Submit(texture, SpriteFilter::Smooth, layer, instance);
+        sprites.Submit(AtlasTexture(font, *placed.atlas), SpriteFilter::Smooth, layer, instance);
     }
 }
 
 void TextRenderer::SubmitWorld(SpriteRenderer& sprites, Font& font, std::string_view text, pxPoint at, double size,
                                double zoom, pxColorRgba color, int layer) {
     const int pixelSize = LadderSize(size * zoom);
-    const FontAtlas& atlas = font.Atlas(pixelSize);
-    const unsigned texture = TextureOf(font, atlas).Id();
-    const double scale = size / atlas.pixelSize;
+    const double scale = size / pixelSize;
     for (const PlacedGlyph& placed : font.Layout(text, pixelSize)) {
         const AtlasGlyph& g = *placed.glyph;
         if (g.x1 <= g.x0 || g.y1 <= g.y0) {
@@ -77,13 +77,13 @@ void TextRenderer::SubmitWorld(SpriteRenderer& sprites, Font& font, std::string_
         instance.pivot = {0.0f, 0.0f};
         instance.uv = {g.u0, g.v0, g.u1, g.v1};
         instance.color = color;
-        sprites.Submit(texture, SpriteFilter::Smooth, layer, instance);
+        sprites.Submit(AtlasTexture(font, *placed.atlas), SpriteFilter::Smooth, layer, instance);
     }
 }
 
 void TextRenderer::Forget(const Font& font) {
     for (auto it = textures_.begin(); it != textures_.end();) {
-        if (it->first.first == font.Id()) {
+        if (std::get<0>(it->first) == font.Id()) {
             it->second.Destroy();
             it = textures_.erase(it);
         } else {

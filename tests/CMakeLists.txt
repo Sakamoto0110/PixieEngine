@@ -103,6 +103,7 @@ add_executable(runtime-tests
     runtime/LightingEnvironmentTests.cpp
     runtime/PresentationTests.cpp
     runtime/Native3DPhysicsTests.cpp
+    runtime/StaticModel3DTests.cpp
     runtime/TelemetryTests.cpp
 )
 set_target_properties(runtime-tests PROPERTIES FOLDER tests)

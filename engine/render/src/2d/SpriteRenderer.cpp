@@ -21,11 +21,16 @@ layout(location = 2) in vec2 aSize;
 layout(location = 3) in vec2 aPivot;
 layout(location = 4) in vec4 aUv;
 layout(location = 5) in vec4 aColor;
+layout(location = 6) in float aMaterialOpacity;
+layout(location = 7) in float aGlassHighlight;
 
 layout(location = 0) uniform mat4 uViewProjection;
 
 out vec2 vUv;
 out vec4 vColor;
+out vec2 vCorner;
+flat out float vMaterialOpacity;
+flat out float vGlassHighlight;
 
 void main() {
     vec2 corner = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1);
@@ -36,6 +41,9 @@ void main() {
     gl_Position = uViewProjection * vec4(world, 0.0, 1.0);
     vUv = mix(aUv.xy, aUv.zw, corner);
     vColor = vec4(aColor.rgb * aColor.a, aColor.a);
+    vCorner = corner;
+    vMaterialOpacity = aMaterialOpacity;
+    vGlassHighlight = aGlassHighlight;
 }
 )";
 
@@ -43,13 +51,19 @@ void main() {
 constexpr std::string_view kFragmentShader = R"(#version 450 core
 in vec2 vUv;
 in vec4 vColor;
+in vec2 vCorner;
+flat in float vMaterialOpacity;
+flat in float vGlassHighlight;
 
 layout(binding = 0) uniform sampler2D uImage;
 
 out vec4 oColor;
 
 void main() {
-    oColor = texture(uImage, vUv) * vColor;
+    vec4 color = texture(uImage, vUv) * vColor;
+    float band = 1.0 - smoothstep(0.025, 0.10, abs(vCorner.x + 0.65 * vCorner.y - 0.55));
+    color.rgb = mix(color.rgb, vec3(color.a), band * vGlassHighlight);
+    oColor = color * vMaterialOpacity;
 }
 )";
 
@@ -59,13 +73,14 @@ void main() {
 constexpr std::string_view kReceiverFragmentShader = R"(#version 450 core
 in vec2 vUv;
 in vec4 vColor;
+flat in float vMaterialOpacity;
 
 layout(binding = 0) uniform sampler2D uImage;
 
 out vec4 oColor;
 
 void main() {
-    oColor = vec4(vColor.rg, 0.0, 1.0) * step(0.5, texture(uImage, vUv).a * vColor.b);
+    oColor = vec4(vColor.rg, 0.0, 1.0) * step(0.5, texture(uImage, vUv).a * vColor.b * vMaterialOpacity);
 }
 )";
 
@@ -75,6 +90,7 @@ void main() {
 constexpr std::string_view kEmissionFragmentShader = R"(#version 450 core
 in vec2 vUv;
 in vec4 vColor;
+flat in float vMaterialOpacity;
 
 layout(binding = 0) uniform sampler2D uImage;
 
@@ -86,7 +102,7 @@ void main() {
     vec4 image = texture(uImage, vUv);
     vec3 straight = image.a > 0.0 ? image.rgb / image.a : vec3(0.0);
     vec3 tint = vColor.a > 0.0 ? vColor.rgb / vColor.a : vec3(0.0);
-    oColor = vec4(Decode(straight) * Decode(tint) * (vColor.a * 16.0) * image.a, image.a);
+    oColor = vec4(Decode(straight) * Decode(tint) * (vColor.a * 16.0), 1.0) * (image.a * vMaterialOpacity);
 }
 )";
 
@@ -103,6 +119,7 @@ std::string NormalVertexShader() {
 constexpr std::string_view kNormalFragmentShader = R"(#version 450 core
 in vec2 vUv;
 in vec4 vColor;
+flat in float vMaterialOpacity;
 flat in float vRotation;
 flat in vec2 vMirror;
 
@@ -112,7 +129,7 @@ out vec4 oNormal;
 
 void main() {
     vec4 image = texture(uImage, vUv);
-    if (image.a * vColor.b < 0.5) {
+    if (image.a * vColor.b * vMaterialOpacity < 0.5) {
         discard;
     }
     vec3 n = vec3(0.0, 0.0, 1.0);
@@ -149,6 +166,8 @@ bool SpriteRenderer::Create() {
     vertexArray_.Attribute(3, 0, 2, GL_FLOAT, offsetof(SpriteInstance, pivot));
     vertexArray_.Attribute(4, 0, 4, GL_FLOAT, offsetof(SpriteInstance, uv));
     vertexArray_.Attribute(5, 0, 4, GL_UNSIGNED_BYTE, offsetof(SpriteInstance, color), true);
+    vertexArray_.Attribute(6, 0, 1, GL_FLOAT, offsetof(SpriteInstance, materialOpacity));
+    vertexArray_.Attribute(7, 0, 1, GL_FLOAT, offsetof(SpriteInstance, glassHighlight));
 
     glCreateSamplers(static_cast<GLsizei>(samplers_.size()), samplers_.data());
     for (const unsigned sampler : samplers_) {

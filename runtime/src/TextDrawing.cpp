@@ -52,7 +52,6 @@ void SubmitText(const Text& text, const Transform2D& transform, Fonts& fonts, Te
     }
     const double scaleOnScreen = std::max(std::abs(transform.scale.x), std::abs(transform.scale.y));
     const int pixelSize = TextRenderer::LadderSize(text.size * scaleOnScreen * zoom);
-    const unsigned texture = renderer.AtlasTexture(*font, pixelSize);
     // World units, before the transform's scale, per pixel of the atlas.
     const double k = text.size / pixelSize;
     const pxVec2 block = font->Measure(text.text, pixelSize) * k;
@@ -78,7 +77,7 @@ void SubmitText(const Text& text, const Transform2D& transform, Fonts& fonts, Te
         instance.pivot = {0.0f, 0.0f};
         instance.uv = {g.u0, g.v0, g.u1, g.v1};
         instance.color = text.color;
-        sprites.Submit(texture, SpriteFilter::Smooth, text.layer, instance);
+        sprites.Submit(renderer.AtlasTexture(*font, *placed.atlas), SpriteFilter::Smooth, text.layer, instance);
     }
 }
 

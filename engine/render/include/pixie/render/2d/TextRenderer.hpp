@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <map>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace pixie {
@@ -40,6 +41,8 @@ public:
     // The texture of `font`'s atlas at `pixelSize`, uploaded on first use, for a caller that places
     // the glyphs itself (a text turned with its entity).
     PIXIE_RENDER_API unsigned AtlasTexture(Font& font, int pixelSize);
+    /// Uploads the page of a glyph returned by Font::Layout.
+    PIXIE_RENDER_API unsigned AtlasTexture(Font& font, const FontAtlas& atlas);
 
     // The smallest of 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, and 256 not below `pixels`; 256 above.
     PIXIE_RENDER_API static int LadderSize(double pixels);
@@ -52,7 +55,7 @@ public:
 private:
     PIXIE_RENDER_API const Texture& TextureOf(Font& font, const FontAtlas& atlas);
 
-    std::map<std::pair<std::uint64_t, int>, Texture> textures_;
+    std::map<std::tuple<std::uint64_t, int, char32_t>, Texture> textures_;
 };
 
 } // namespace pixie

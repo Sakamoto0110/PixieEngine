@@ -1018,6 +1018,12 @@ for a sprite with no area). `SpriteCorners` gives the rectangle's corners in wor
 `ResolveSpriteGeometry(sprite, images)` with the geometry overloads of these helpers. The overloads
 that take an authored `Sprite` and an explicit pixel size use its authored pivot.
 
+`Sprite::material` optionally refers to an entity with `RenderMaterial2D` in the same World.
+Its tint multiplies the sprite's RGB and its alpha scales opacity in the color and lighting passes.
+`glassHighlight` adds a stylized reflection across the sprite quad, clipped by the texture's alpha.
+The default material has a neutral tint and zero highlight. An empty or missing reference uses the
+sprite's own appearance. The material leaves sprite dimensions, picking and collision geometry independent.
+
 `SubmitSprites(world, renderer, images, alpha, texts)` submits each entity with a `Transform2D` and
 a `Sprite` to a `SpriteRenderer` (in the engine library), interpolated like shapes, and, with
 `texts` (a `TextSources`: the fonts, the text renderer, and the camera's zoom), each `Text` too, in
@@ -1447,6 +1453,13 @@ Use `Transform2D` with one of the following compositions:
 The default authored category is bit 1 and the mask admits all 31 scene bits. Each side’s
 mask must include a bit in the other side’s category. `CollisionLayers2D` supplies names for
 stable slots 1 through 31. Renaming or removing a label leaves stored filter bits in place.
+Each collider, including each enabled shape in a compound, can reference an entity with
+`PhysicsMaterial2D` in the same World. Its friction and restitution take precedence over the
+shape's local coefficients. Local values apply when the reference is empty or its target no
+longer supplies that component. Edits to a shared material reach its colliders on the next
+scene movement sync. Density remains a property of the shape. Sprite appearance uses its own
+material reference.
+
 Without a `PhysicsSettings2D` authority, gravity is `(0, 1100)` world units/s², the scale is
 32 world units per meter, and the solver uses four substeps. Scoped gravity policies resolve
 per entity for supported consumers such as motors and dynamic particles. The shared rigid-body
@@ -1615,7 +1628,8 @@ operations retain their explicit seed/reconstruction semantics.
 `SceneId`, use the authored defaults for an optional Scene scope, or use the host's
 free camera. An unavailable explicit choice falls through to the Scene default,
 then the World default, then the free camera. The choice lasts for that World
-instance. Saving does not persist gameplay choices.
+instance. An independent destination starts with its own World default unless
+its game code selects another camera. Saving does not persist gameplay choices.
 
 The standalone player follows gameplay by default. An embedded host may select
 `CameraSelectionKind2D::Gameplay` for a viewport to show the same game camera.
@@ -1681,6 +1695,14 @@ use that same view. Sprites and shapes lie on the projected plane. HUD elements
 continue in pixel space. See the [render contract](../render/REFERENCE.md#view-and-coordinates).
 
 ## Native 3D runtime
+
+`DecodeStaticGlb` and `LoadStaticGlb` load CPU-side indexed triangles with
+normals and optional UVs from a glTF 2.0 binary scene. Hierarchy transforms
+are baked into positions and normals, with triangle winding corrected for
+mirrored nodes. Base-color textures use embedded PNGs and `TEXCOORD_0`.
+The returned parts share material and image indices. Native consumers can
+upload the assets using `MeshBuffer3D` and `Texture` and supply a `MeshDraw3D`
+transform for each placement.
 
 Use `CameraFollow3D` with a resolved entity position and the existing
 `CameraFollowSmoothing` half-life. The default eye offset looks straight down.

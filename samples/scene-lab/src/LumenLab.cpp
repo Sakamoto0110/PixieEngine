@@ -837,15 +837,21 @@ private:
     void UpdateCamera(Camera2D& camera, double playerX, bool immediate) {
         const auto box = camera.Viewport();
         if (box.width <= 0 || box.height <= 0) return;
-        const double zoom = std::min(box.width / 850.0, box.height / 490.0);
-        camera.SetZoom(zoom);
-        const double halfWidth = box.width / (2 * zoom);
-        const double margin = std::min(halfWidth, widths[room_] * .5);
-        const double x = std::clamp(playerX, margin, widths[room_] - margin);
+        constexpr double frameWidth = 850;
+        constexpr double frameHeight = 490;
+        constexpr double corridorCenterY = 108;
+        camera.SetZoom(std::min(box.width / frameWidth, box.height / frameHeight));
+        const bool hasLandings = room_ >= groundFloor;
+        const pxPoint minimum{0, (hasLandings ? 90 : corridorCenterY) - frameHeight / 2};
+        const pxPoint maximum{widths[room_], (hasLandings ? 192 : corridorCenterY) + frameHeight / 2};
+
+        auto target = camera;
+        target.SetCenter({playerX, hasLandings ? Position(player_).y - 133 : corridorCenterY});
+        target.ConstrainTo(minimum, maximum);
+        const auto center = target.Center();
         const auto current = camera.Center();
-        const double y = room_ >= groundFloor ? std::clamp(Position(player_).y - 133, 90.0, 192.0) : 108;
-        camera.SetCenter({immediate ? x : current.x + (x - current.x) * .15,
-                          immediate ? y : current.y + (y - current.y) * .15});
+        camera.SetCenter(immediate ? center : pxPoint::Lerp(current, center, .15));
+        camera.ConstrainTo(minimum, maximum);
     }
 
     bool CrateOnPlate(World& world, pxPoint plate, double halfWidth) const {

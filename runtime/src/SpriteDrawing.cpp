@@ -171,6 +171,10 @@ void ForEachSpriteInDrawOrder(World& world,
 
 namespace {
 
+std::uint8_t TintChannel(std::uint8_t channel, std::uint8_t tint) {
+    return static_cast<std::uint8_t>((channel * tint + 127) / 255);
+}
+
 void Submit(World& world, SpriteRenderer& renderer, SpriteImages& images, double alpha, const TextSources* texts,
             const pxRect* view, LightingPass pass) {
     entt::registry& registry = world.Registry();
@@ -214,6 +218,17 @@ void Submit(World& world, SpriteRenderer& renderer, SpriteImages& images, double
                            static_cast<float>((r.x + r.width) / imageSize->x), static_cast<float>((r.y + r.height) / imageSize->y)};
         }
         instance.color = pass == LightingPass::Color ? sprite.color : PassColor(registry, item.id, sprite.color.a, pass);
+        if (const auto* material = registry.try_get<const RenderMaterial2D>(sprite.material)) {
+            instance.materialOpacity = material->tint.a / 255.0f;
+            if (pass == LightingPass::Color) {
+                auto& color = instance.color;
+                color.r = TintChannel(color.r, material->tint.r);
+                color.g = TintChannel(color.g, material->tint.g);
+                color.b = TintChannel(color.b, material->tint.b);
+                if (std::isfinite(material->glassHighlight))
+                    instance.glassHighlight = static_cast<float>(std::clamp(material->glassHighlight, 0.0, 1.0));
+            }
+        }
         if (pass == LightingPass::Normals && atlasMissing) instance.color.g = 0;
         renderer.Submit(texture.Id(), sprite.filter, sprite.layer, instance);
     });

@@ -36,6 +36,13 @@ struct CollisionLayerNames2D {
 // unnamed, diagnosed and never used to change physics filters. No backend is allocated.
 PIXIE_RUNTIME_API CollisionLayerNames2D DescribeCollisionLayers2D(const World& world);
 
+// Shared contact response. Add to a scene entity and reference it from any number of shapes.
+struct PhysicsMaterial2D {
+    double friction = 0.6;
+    double restitution = 0;
+    bool operator==(const PhysicsMaterial2D&) const = default;
+};
+
 enum class ColliderKind2D { Box, Circle, Polygon };
 
 /// Authored collision geometry. Pair with Transform2D for a static collider or add RigidBody2D
@@ -53,6 +60,8 @@ struct Collider2D {
     double density = 1, friction = 0.6, restitution = 0;
     bool sensor = false;
     double rotation = 0; // local radians, applied before entity scale and placement
+    // Optional entity with PhysicsMaterial2D in this World. Missing targets use the inline values.
+    entt::entity material = entt::null;
     bool operator==(const Collider2D&) const = default;
 };
 

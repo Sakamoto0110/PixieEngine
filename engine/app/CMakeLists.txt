@@ -3,6 +3,7 @@ add_library(pixie_app OBJECT
     src/DebugOverlay.cpp
     src/Run.cpp
     src/RunOptions.cpp
+    src/ScrollList.cpp
 )
 add_library(pixie_app_api INTERFACE)
 add_library(Pixie::App ALIAS pixie_app_api)

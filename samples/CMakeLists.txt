@@ -20,3 +20,4 @@ if(TARGET pixie-scene-capi AND TARGET capi-test)
     add_test(NAME sprites-project
              COMMAND capi-test $<TARGET_FILE:pixie-scene-capi> --open ${CMAKE_CURRENT_SOURCE_DIR}/sprites --scene-only)
 endif()
+
