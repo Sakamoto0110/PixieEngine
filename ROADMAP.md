@@ -189,7 +189,7 @@ retains OpenGL 4.5. The OpenGL 4.3 VMware test is recorded under
 
 ## Active delivery phases
 
-These compatibility routes lead to workspace-owned outcomes and accepted work.
+Transferred phases route to workspace-owned outcomes and accepted work.
 Engine technical contracts and the guardrails below retain their local ownership.
 
 | Phase | Outcome |
@@ -199,6 +199,8 @@ Engine technical contracts and the guardrails below retain their local ownership
 | [055](#pixie-roadmap-055) | Entity input and C++ component authoring |
 | [056](#pixie-roadmap-056) | Coherent Editor and C++ authoring loop |
 | [060](#pixie-roadmap-060) | Independent SDK, runtime and Editor delivery |
+| [062](#pixie-roadmap-062) | Public SDK capabilities for standalone native tools |
+| [065](#pixie-roadmap-065) | Reusable static 3D models in authored scenes |
 
 ### PIXIE-ROADMAP-053
 
@@ -235,6 +237,34 @@ This compatibility location carries no mutable status or acceptance criteria.
 Current owner: [workspace ROADMAP entry](../.governance/workplaces/void-workplace/ROADMAP.md#pixie-roadmap-061).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-roadmap-061) is historical context only.
+
+### PIXIE-ROADMAP-062
+
+Standalone native tools need reusable support for window input, frequently
+updated 3D drawing, and readable controls and text. The scope is composed of
+public SDK capabilities within the existing 2D-first and OpenGL 4.5 core
+guardrails.
+
+Acceptance requires an independent C++ consumer using the installed SDK to
+exercise these capabilities through the public interfaces and record the
+result. The [Engine TODO](TODO.md#pixie-todo-062--standalone-window-input-binding)
+owns the planned work.
+
+### PIXIE-ROADMAP-065
+
+Let creators build and revise 3D props and environments in Blender and place
+them in PixieEditor without editing or recompiling project code. A shared asset
+lets changes to a model's geometry and appearance reach every placement while
+keeping each entity's transform and gameplay settings.
+
+Acceptance requires a textured Blender model placed at least twice in a saved
+scene. Reopening the project and running it in the player must render both
+placements with their authored transforms and shared model resources. Reimport
+an edited model and verify that both placements update and retain their scene
+settings. A failed reimport must leave the last usable model in place and show
+an actionable diagnostic. The
+[Engine TODO](TODO.md#pixie-todo-065--import-static-3d-models-for-scene-authoring)
+owns the planned work.
 
 ## Active guardrails
 
