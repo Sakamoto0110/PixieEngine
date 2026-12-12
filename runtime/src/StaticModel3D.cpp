@@ -1,7 +1,8 @@
-#include "pixie/runtime/StaticModel3D.hpp"
+#include "pixie/runtime/ModelAsset3D.hpp"
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <fstream>
@@ -9,6 +10,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <set>
 
 namespace pixie {
 namespace {
@@ -67,9 +69,10 @@ class GltfReader {
 public:
     GltfReader(const Json& json, Bytes buffer) : json_(json), buffer_(buffer) {}
 
-    StaticModel3D Read() {
+    ModelAsset3D Read() {
         Require(json_.at("asset").at("version") == "2.0", "The GLB asset must use glTF 2.0");
-        Require(json_.value("extensionsRequired", Json::array()).empty(), "The GLB requires an unsupported extension");
+        for (const auto& extension : json_.value("extensionsRequired", Json::array()))
+            Require(extension == "EXT_texture_webp", "The GLB requires an unsupported extension");
         const auto& buffers = json_.at("buffers");
         Require(buffers.size() == 1 && !buffers.at(0).contains("uri"), "The GLB must contain one embedded buffer");
         buffer_ = Slice(buffer_, 0, Number(buffers.at(0), "byteLength"));
@@ -80,8 +83,9 @@ public:
         const auto& nodes = json_.at("nodes");
         visited_.resize(nodes.size());
         const auto& roots = scene.at("nodes");
-        for (std::size_t i = 0; i < roots.size(); ++i) ReadNode(Index(roots.at(i)), pxMat4(1.0), 0);
-        Require(!model_.parts.empty(), "The GLB scene has no supported triangle geometry");
+        for (const auto& root : roots) ReadNode(Index(root), std::nullopt, 0);
+        Require(!model_.meshes.empty(), "The GLB scene has no supported triangle geometry");
+        ReadAssembly();
         return std::move(model_);
     }
 
@@ -128,7 +132,8 @@ private:
     }
 
     void AddMaterial(const Json& material) {
-        StaticModelMaterial3D result;
+        ModelMaterial3D result;
+        result.name = material.value("name", std::string{});
         auto& surface = result.surface;
         const auto pbr = material.value("pbrMetallicRoughness", Json::object());
         const auto color = pbr.value("baseColorFactor", std::array<float, 4>{1, 1, 1, 1});
@@ -137,30 +142,69 @@ private:
         surface.roughness = pbr.value("roughnessFactor", 1.0f);
         surface.doubleSided = material.value("doubleSided", false);
         surface.alphaCutoff = material.value("alphaCutoff", 0.5f);
+        const auto unitRange = [](float value) { return value >= 0.0f && value <= 1.0f; };
+        Require(std::ranges::all_of(color, unitRange) && unitRange(surface.metallic) &&
+                unitRange(surface.roughness) && unitRange(surface.alphaCutoff),
+                "GLB material factors must be between zero and one");
         const auto alpha = material.value("alphaMode", std::string("OPAQUE"));
         Require(alpha == "OPAQUE" || alpha == "MASK" || alpha == "BLEND", "Invalid GLB alpha mode");
         if (alpha == "MASK") surface.alpha = MaterialAlpha3D::Mask;
         if (alpha == "BLEND") surface.alpha = MaterialAlpha3D::Blend;
-        if (pbr.contains("baseColorTexture")) {
-            const auto& info = pbr.at("baseColorTexture");
-            Require(info.value("texCoord", 0) == 0, "Only GLB base-color texture coordinates TEXCOORD_0 are supported");
-            const auto& texture = json_.at("textures").at(Number(info, "index"));
-            const auto source = Number(texture, "source");
-            if (const auto existing = imageSlots_.find(source); existing != imageSlots_.end()) {
-                result.baseColorImage = existing->second;
-            } else {
-                const auto& image = json_.at("images").at(source);
-                Require(image.value("mimeType", std::string{}) == "image/png", "The GLB base-color image must be an embedded PNG");
-                std::string error;
-                auto decoded = DecodePng(ViewBytes(View(Number(image, "bufferView"))), error);
-                if (!decoded) throw std::runtime_error("GLB base-color PNG: " + error);
-                result.baseColorImage = model_.images.size();
-                imageSlots_.emplace(source, model_.images.size());
-                model_.images.push_back(std::move(*decoded));
-            }
-            surface.albedoSrgb = true;
-        }
+        result.baseColor = ReadTexture(pbr, "baseColorTexture");
+        result.metallicRoughness = ReadTexture(pbr, "metallicRoughnessTexture");
+        result.normal = ReadTexture(material, "normalTexture");
+        result.occlusion = ReadTexture(material, "occlusionTexture");
+        if (result.normal) result.normalScale = material["normalTexture"].value("scale", 1.0f);
+        if (result.occlusion) result.occlusionStrength = material["occlusionTexture"].value("strength", 1.0f);
+        Require(std::isfinite(result.normalScale) && unitRange(result.occlusionStrength),
+                "Invalid GLB normal scale or occlusion strength");
+        surface.albedoSrgb = result.baseColor.has_value();
+        surface.albedoPremultiplied = false;
         model_.materials.push_back(std::move(result));
+    }
+
+    std::optional<std::size_t> ReadTexture(const Json& owner, const char* key) {
+        if (!owner.contains(key)) return {};
+        const auto& info = owner.at(key);
+        Require(info.value("texCoord", 0) == 0 && !info.contains("extensions"),
+                "GLB material textures require untransformed TEXCOORD_0");
+        const auto index = Number(info, "index");
+        if (const auto existing = textureSlots_.find(index); existing != textureSlots_.end())
+            return existing->second;
+        const auto& texture = json_.at("textures").at(index);
+        const auto webp = texture.value("extensions", Json::object()).value("EXT_texture_webp", Json::object());
+        const auto source = webp.contains("source") ? Number(webp, "source") : Number(texture, "source");
+        auto [imageSlot, newImage] = imageSlots_.try_emplace(source, model_.images.size());
+        if (newImage) {
+            const auto& image = json_.at("images").at(source);
+            const auto mime = image.value("mimeType", std::string{});
+            Require(!image.contains("uri") && (mime == "image/png" || mime == "image/jpeg" || mime == "image/webp"),
+                    "GLB images must be embedded PNG, JPEG or WebP");
+            std::string error;
+            const auto bytes = ViewBytes(View(Number(image, "bufferView")));
+            auto decoded = mime == "image/png" ? DecodePngStraight(bytes, error) :
+                           mime == "image/jpeg" ? DecodeJpeg(bytes, error) : DecodeWebp(bytes, error);
+            if (!decoded) throw std::runtime_error("GLB image: " + error);
+            model_.images.push_back(std::move(*decoded));
+        }
+        ModelTexture3D result;
+        result.image = imageSlot->second;
+        if (texture.contains("sampler")) {
+            const auto& sampler = json_.at("samplers").at(Number(texture, "sampler"));
+            result.magFilter = sampler.value("magFilter", result.magFilter);
+            result.minFilter = sampler.value("minFilter", result.minFilter);
+            result.wrapS = sampler.value("wrapS", result.wrapS);
+            result.wrapT = sampler.value("wrapT", result.wrapT);
+            const auto wrap = [](int mode) { return mode == 10497 || mode == 33071 || mode == 33648; };
+            Require((result.magFilter == 9728 || result.magFilter == 9729) &&
+                    (result.minFilter == 9728 || result.minFilter == 9729 ||
+                     (result.minFilter >= 9984 && result.minFilter <= 9987)) &&
+                    wrap(result.wrapS) && wrap(result.wrapT), "Invalid GLB sampler settings");
+        }
+        const auto output = model_.textures.size();
+        model_.textures.push_back(result);
+        textureSlots_.emplace(index, output);
+        return output;
     }
 
     static pxMat4 NodeMatrix(const Json& node) {
@@ -182,20 +226,37 @@ private:
         return pose.Matrix();
     }
 
-    void ReadNode(std::size_t index, const pxMat4& parent, std::size_t depth) {
+    void ReadNode(std::size_t index, std::optional<std::size_t> parent, std::size_t depth) {
         Require(depth < 256 && !visited_.at(index), "The GLB scene contains a repeated node or is nested too deeply");
         visited_[index] = true;
         const auto& node = json_.at("nodes").at(index);
         Require(!node.contains("skin"), "Skinned GLB nodes are unsupported");
-        const auto matrix = parent * NodeMatrix(node);
+        ModelNode3D result;
+        result.name = node.value("name", std::string{});
+        result.local = NodeMatrix(node);
+        result.parent = parent;
+        const auto det = glm::determinant(glm::dmat3(result.local));
+        Require(std::isfinite(det) && det != 0 && IsFinite3D(pxVec3(result.local[3])),
+                "Invalid GLB node transform");
+        if (node.contains("extras")) result.extras = node.at("extras").dump();
         if (node.contains("mesh")) {
-            const auto& mesh = json_.at("meshes").at(Number(node, "mesh"));
-            for (const auto& primitive : mesh.at("primitives")) AddPrimitive(primitive, matrix);
+            const auto source = Number(node, "mesh");
+            const auto [slot, inserted] = meshSlots_.try_emplace(source, model_.meshes.size());
+            result.mesh = slot->second;
+            if (inserted) {
+                auto& parts = model_.meshes.emplace_back();
+                for (const auto& primitive : json_.at("meshes").at(source).at("primitives"))
+                    parts.push_back(ReadPrimitive(primitive));
+                Require(!parts.empty(), "GLB mesh has no primitives");
+            }
         }
-        for (const auto& child : node.value("children", Json::array())) ReadNode(Index(child), matrix, depth + 1);
+        const auto output = model_.nodes.size();
+        model_.nodes.push_back(std::move(result));
+        metadata_.push_back(node.value("extras", Json::object()));
+        for (const auto& child : node.value("children", Json::array())) ReadNode(Index(child), output, depth + 1);
     }
 
-    void AddPrimitive(const Json& primitive, const pxMat4& matrix) {
+    ModelPrimitive3D ReadPrimitive(const Json& primitive) {
         Require(primitive.value("mode", 4) == 4 && !primitive.contains("targets"),
                 "The GLB importer requires static triangle primitives");
         const auto& attrs = primitive.at("attributes");
@@ -204,51 +265,107 @@ private:
         const auto indices = ReadAccessor(Number(primitive, "indices"), "SCALAR", 1);
         std::optional<Accessor> uv;
         if (attrs.contains("TEXCOORD_0")) uv = ReadAccessor(Number(attrs, "TEXCOORD_0"), "VEC2", 2);
+        std::optional<Accessor> tangent;
+        if (attrs.contains("TANGENT")) tangent = ReadAccessor(Number(attrs, "TANGENT"), "VEC4", 4);
         std::size_t material = 0;
         if (primitive.contains("material")) {
             const auto index = Number(primitive, "material");
             Require(index < model_.materials.size() - 1, "Invalid GLB material index");
             material = index + 1;
         }
+        const auto& surface = model_.materials.at(material);
         Require(positions.count == normals.count && (!uv || uv->count == positions.count) &&
-                (uv || !model_.materials.at(material).baseColorImage) && indices.count % 3 == 0,
+                (!tangent || tangent->count == positions.count) &&
+                (uv || !(surface.baseColor || surface.normal || surface.metallicRoughness || surface.occlusion)) &&
+                indices.count % 3 == 0,
                 "GLB attribute and index counts are inconsistent, or a textured primitive has no UVs");
 
-        const glm::dmat3 linear(matrix);
-        const double orientation = glm::determinant(linear);
-        Require(std::isfinite(orientation) && orientation != 0.0, "Singular GLB node transform");
-        const auto normalMatrix = glm::transpose(glm::inverse(linear));
-        StaticModelPart3D part;
+        ModelPrimitive3D part;
         part.material = material;
         part.mesh.vertices.reserve(positions.count);
         for (std::size_t i = 0; i < positions.count; ++i) {
-            const auto point = matrix * pxVec4(positions.Float(i, 0), positions.Float(i, 1), positions.Float(i, 2), 1);
-            const auto normal = normalMatrix * pxVec3(normals.Float(i, 0), normals.Float(i, 1), normals.Float(i, 2));
+            const auto point = pxVec3f(positions.Float(i, 0), positions.Float(i, 1), positions.Float(i, 2));
+            const auto normal = pxVec3f(normals.Float(i, 0), normals.Float(i, 1), normals.Float(i, 2));
             const pxVec2f texcoord = uv ? pxVec2f(uv->Float(i, 0), uv->Float(i, 1)) : pxVec2f(0.0f);
-            part.mesh.vertices.push_back({pxVec3f(point), pxVec3f(glm::normalize(normal)), texcoord});
+            part.mesh.vertices.push_back({point, normal, texcoord});
+            if (tangent) {
+                const pxVec4f value(tangent->Float(i, 0), tangent->Float(i, 1), tangent->Float(i, 2), tangent->Float(i, 3));
+                Require(IsFinite3D(pxVec3(value)) && std::abs(value.w) == 1.0f, "Invalid GLB tangent");
+                part.tangents.push_back(value);
+            }
         }
         part.mesh.triangles.reserve(indices.count / 3);
         for (std::size_t i = 0; i < indices.count; i += 3) {
             Triangle3D face{ReadInteger(indices.bytes, i * indices.stride, indices.width),
                 ReadInteger(indices.bytes, (i + 1) * indices.stride, indices.width),
                 ReadInteger(indices.bytes, (i + 2) * indices.stride, indices.width)};
-            if (orientation < 0.0) std::swap(face.b, face.c);
             part.mesh.triangles.push_back(face);
         }
         Require(part.mesh.IsValid(), "The GLB contains an invalid mesh or triangle index");
-        model_.parts.push_back(std::move(part));
+        return part;
+    }
+
+    static ButtonShape3D Shape(const Json& extras) {
+        const auto name = extras.at("button_shape").get<std::string>();
+        if (name == "round") return ButtonShape3D::Round;
+        if (name == "square") return ButtonShape3D::Square;
+        Require(name == "rect", "Unsupported GLB button_shape");
+        return ButtonShape3D::Rect;
+    }
+
+    void ReadAssembly() {
+        std::map<std::size_t, std::size_t> sockets;
+        std::set<std::string> ids;
+        std::optional<std::size_t> buttonBase;
+        for (std::size_t i = 0; i < model_.nodes.size(); ++i) {
+            const auto& extras = metadata_[i];
+            if (!extras.is_object()) continue;
+            const auto& node = model_.nodes[i];
+            if (extras.value("pixie_role", std::string{}) == "socket") {
+                auto id = extras.at("pixie_id").get<std::string>();
+                Require(!id.empty() && ids.insert(id).second, "Empty or duplicate GLB socket ID");
+                sockets.emplace(i, model_.sockets.size());
+                model_.sockets.push_back({std::move(id), Shape(extras), i, {}, {}});
+            } else if (!node.parent && node.name == "Base" && extras.contains("button_shape")) {
+                Require(!buttonBase, "A standalone GLB button requires a single Base root");
+                buttonBase = i;
+            }
+            if (!node.parent || !sockets.contains(*node.parent)) continue;
+            auto& socket = model_.sockets[sockets.at(*node.parent)];
+            if (node.name == "Outline") {
+                Require(!socket.outline, "Duplicate Outline within a GLB socket");
+                socket.outline = i;
+            }
+            if (extras.value("pixie_role", std::string{}) == "button_preview") {
+                Require(!socket.preview && Shape(extras) == socket.shape, "Invalid preview within a GLB socket");
+                socket.preview = i;
+            }
+        }
+        if (!buttonBase) return;
+        Require(std::ranges::count_if(model_.nodes, [](const auto& node) { return !node.parent; }) == 1,
+                "A standalone GLB button requires a single Base root");
+        const auto shape = Shape(metadata_[*buttonBase]);
+        for (std::size_t i = *buttonBase + 1; i < model_.nodes.size(); ++i) {
+            if (model_.nodes[i].parent != buttonBase || model_.nodes[i].name != "Cap") continue;
+            Require(!model_.button && metadata_[i].is_object(), "Invalid GLB Cap node");
+            const auto travel = metadata_[i].at("press_travel_m").get<double>();
+            Require(std::isfinite(travel) && travel > 0, "Invalid GLB button press travel");
+            model_.button = ModelButton3D{shape, *buttonBase, i, travel};
+        }
+        Require(model_.button.has_value(), "GLB button requires a Cap child");
     }
 
     const Json& json_;
     Bytes buffer_;
-    StaticModel3D model_;
+    ModelAsset3D model_;
     std::vector<bool> visited_;
-    std::map<std::size_t, std::size_t> imageSlots_;
+    std::vector<Json> metadata_;
+    std::map<std::size_t, std::size_t> imageSlots_, textureSlots_, meshSlots_;
 };
 
 } // namespace
 
-std::optional<StaticModel3D> DecodeStaticGlb(Bytes bytes, std::string& error) {
+std::optional<ModelAsset3D> DecodeModelGlb(Bytes bytes, std::string& error) {
     try {
         Require(bytes.size() >= 20 && bytes.size() <= kMaxAssetBytes && ReadInteger(bytes, 0) == kMagic &&
                 ReadInteger(bytes, 4) == 2 && ReadInteger(bytes, 8) == bytes.size(), "Invalid GLB 2.0 header or length");
@@ -269,7 +386,7 @@ std::optional<StaticModel3D> DecodeStaticGlb(Bytes bytes, std::string& error) {
     }
 }
 
-std::optional<StaticModel3D> LoadStaticGlb(const std::filesystem::path& path, std::string& error) {
+std::optional<ModelAsset3D> LoadModelGlb(const std::filesystem::path& path, std::string& error) {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     const std::streamoff length = file.tellg();
     if (length < 0 || length > static_cast<std::streamoff>(kMaxAssetBytes)) {
@@ -282,7 +399,51 @@ std::optional<StaticModel3D> LoadStaticGlb(const std::filesystem::path& path, st
         error = "Cannot read the GLB file";
         return std::nullopt;
     }
-    return DecodeStaticGlb(bytes, error);
+    return DecodeModelGlb(bytes, error);
+}
+
+namespace {
+
+std::optional<StaticModel3D> Flatten(std::optional<ModelAsset3D> model, std::string& error) {
+    if (!model) return {};
+    StaticModel3D result;
+    result.images = std::move(model->images);
+    for (const auto& material : model->materials) {
+        const auto image = material.baseColor ? std::optional{model->textures[*material.baseColor].image} : std::nullopt;
+        result.materials.push_back({material.surface, image});
+    }
+    std::vector<pxMat4> transforms;
+    for (const auto& node : model->nodes) {
+        transforms.push_back(node.parent ? transforms[*node.parent] * node.local : node.local);
+        if (!node.mesh) continue;
+        const auto transform = transforms.back();
+        const auto linear = glm::dmat3(transform);
+        const auto normalMatrix = glm::transpose(glm::inverse(linear));
+        for (const auto& primitive : model->meshes[*node.mesh]) {
+            auto& part = result.parts.emplace_back(StaticModelPart3D{primitive.mesh, primitive.material});
+            for (auto& vertex : part.mesh.vertices) {
+                vertex.position = pxVec3f(transform * pxVec4(vertex.position, 1));
+                vertex.normal = pxVec3f(glm::normalize(normalMatrix * pxVec3(vertex.normal)));
+            }
+            if (glm::determinant(linear) < 0)
+                for (auto& face : part.mesh.triangles) std::swap(face.b, face.c);
+            if (!part.mesh.IsValid()) {
+                error = "Invalid GLB node transform";
+                return {};
+            }
+        }
+    }
+    return result;
+}
+
+} // namespace
+
+std::optional<StaticModel3D> DecodeStaticGlb(Bytes bytes, std::string& error) {
+    return Flatten(DecodeModelGlb(bytes, error), error);
+}
+
+std::optional<StaticModel3D> LoadStaticGlb(const std::filesystem::path& path, std::string& error) {
+    return Flatten(LoadModelGlb(path, error), error);
 }
 
 } // namespace pixie

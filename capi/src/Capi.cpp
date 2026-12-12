@@ -18,6 +18,7 @@
 #include "pixie/runtime/Shape.hpp"
 #include "pixie/runtime/Sprite.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
+#include "pixie/runtime/ModelAsset3D.hpp"
 #include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/Text.hpp"
 #include "pixie/runtime/TextDrawing.hpp"
@@ -544,6 +545,51 @@ PixieResult pixie_project_save(PixieSession* s) {
             return Fail(PIXIE_ERROR_ARGUMENT, "no project is open");
         }
         return s->session.Save() ? PIXIE_OK : Fail(PIXIE_ERROR_IO, s->session.Error());
+    });
+}
+
+PixieResult pixie_glb_validate(const char* path) {
+    if (path == nullptr || *path == '\0') return Fail(PIXIE_ERROR_ARGUMENT, "expected a GLB file path");
+    return Guard([&] {
+        std::string problem;
+        return pixie::LoadModelGlb(FromUtf8(path), problem) ? PIXIE_OK : Fail(PIXIE_ERROR_IO, std::move(problem));
+    });
+}
+
+PixieResult pixie_project_reimport_glb(PixieSession* s, const char* reference, const char* staged) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (reference == nullptr || staged == nullptr || *staged == '\0')
+        return Fail(PIXIE_ERROR_ARGUMENT, "expected a model reference and a staged file");
+    return Guard([&] {
+        std::string problem;
+        return s->session.ReimportStaticModel(reference, FromUtf8(staged), problem)
+            ? PIXIE_OK : Fail(PIXIE_ERROR_IO, std::move(problem));
+    });
+}
+
+PixieResult pixie_model_assembly(PixieSession* s, uint32_t entity, const char* socket, char* buffer,
+                                int32_t capacity, int32_t* length) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (length == nullptr || capacity < 0 || (buffer == nullptr && capacity > 0))
+        return Fail(PIXIE_ERROR_ARGUMENT, "null length or buffer, or negative capacity");
+    return Guard([&] {
+        std::string problem;
+        const auto description = s->session.InspectStaticModel(ToEntity(entity), socket ? socket : "", problem);
+        if (description.empty()) return Fail(PIXIE_ERROR_ARGUMENT, std::move(problem));
+        if (description.size() > kMaxProjectSnapshotBytes)
+            return Fail(PIXIE_ERROR_ARGUMENT, "assembly snapshot exceeds 128 MiB");
+        *length = static_cast<int32_t>(description.size());
+        return capacity == 0 ? PIXIE_OK : Copy(description, buffer, capacity);
+    });
+}
+
+PixieResult pixie_model_button_edit(PixieSession* s, uint32_t entity, const char* request) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (request == nullptr) return Fail(PIXIE_ERROR_ARGUMENT, "missing button operation");
+    return Guard([&] {
+        std::string problem;
+        return s->session.EditModelButton(ToEntity(entity), request, problem)
+            ? PIXIE_OK : Fail(PIXIE_ERROR_ARGUMENT, std::move(problem));
     });
 }
 

@@ -325,6 +325,19 @@ PIXIE_API PixieResult pixie_session_open_project(int32_t width, int32_t height, 
 /* A recovered v2 snapshot cannot overwrite an existing v1 scene without explicit backed-up
  * conversion. Refusal is PIXIE_ERROR_IO and preserves the file and unsaved state. */
 PIXIE_API PixieResult pixie_project_save(PixieSession* session);
+
+/* Validates the GLB scene, geometry, embedded material images and assembly metadata. No session is required. */
+PIXIE_API PixieResult pixie_glb_validate(const char* path);
+
+/* Replaces a project-relative GLB with a staged regular file in the same directory. In Edit mode
+ * only, with the session context current. On success the staged file is moved to the model path.
+ * On failure the staged file and the last usable model are kept. */
+PIXIE_API PixieResult pixie_project_reimport_glb(PixieSession* session, const char* reference, const char* staged);
+/* Read assembly JSON. Supply an empty or null socket for the hierarchy and all sockets. */
+PIXIE_API PixieResult pixie_model_assembly(PixieSession* session, uint32_t entity, const char* socket,
+                                          char* buffer, int32_t capacity, int32_t* length);
+/* Apply a JSON socket operation. Press is transient and may run in Edit or Play. */
+PIXIE_API PixieResult pixie_model_button_edit(PixieSession* session, uint32_t entity, const char* request);
 /* 1 when the scene was edited since it was opened or saved, else 0. Creating an entity, adding or
  * removing a component, writing a field of a scene entity, and destroying one, in edit mode, edit
  * it. */

@@ -38,6 +38,8 @@
 
 namespace pixie {
 
+class StaticModelScene;
+
 struct SessionSettings {
     // The World's seed; a scene's own seed replaces it.
     std::uint64_t seed = 1;
@@ -218,6 +220,14 @@ public:
     // Session-owned images, resolved against the project folder (the working directory without
     // a project). Reload and release between frames with this session's GL context current.
     SpriteImages& Images() { return images_; }
+    /// Validates a staged sibling file before replacing the project GLB and its shared resources.
+    /// Edit mode only. A failed reimport keeps the old file and resources; the caller owns the staging file.
+    PIXIE_RUNTIME_API bool ReimportStaticModel(std::string_view reference, const std::filesystem::path& staged,
+                                               std::string& error);
+    /// Returns assembly hierarchy and poses, or just the requested socket. Matrices are column-major.
+    PIXIE_RUNTIME_API std::string InspectStaticModel(entt::entity entity, std::string_view socket, std::string& error);
+    /// Applies one socket operation. Press is transient and also works in Play mode.
+    PIXIE_RUNTIME_API bool EditModelButton(entt::entity entity, std::string_view request, std::string& error);
     // Session-owned World and screen fonts, with the same lifetime and context rules as images.
     Fonts& GetFonts() { return fonts_; }
 
@@ -300,6 +310,7 @@ private:
     EnvironmentSelection2D environmentSelection_;
     bool environmentFallbackReported_ = false;
     RenderTarget target_;
+    std::unique_ptr<StaticModelScene> models_;
     bool authoringPreviewDirty_ = false;
     bool started_ = false;
     bool paused_ = false;

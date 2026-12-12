@@ -1696,13 +1696,63 @@ continue in pixel space. See the [render contract](../render/REFERENCE.md#view-a
 
 ## Native 3D runtime
 
-`DecodeStaticGlb` and `LoadStaticGlb` load CPU-side indexed triangles with
-normals and optional UVs from a glTF 2.0 binary scene. Hierarchy transforms
-are baked into positions and normals, with triangle winding corrected for
-mirrored nodes. Base-color textures use embedded PNGs and `TEXCOORD_0`.
-The returned parts share material and image indices. Native consumers can
-upload the assets using `MeshBuffer3D` and `Texture` and supply a `MeshDraw3D`
-transform for each placement.
+`DecodeModelGlb` and `LoadModelGlb` read the default scene of a glTF 2.0
+binary model. They keep parent-first nodes, local matrices, names and node
+`extras`, including meshless nodes. Several nodes can reference the same
+mesh in mesh space. Materials use `TEXCOORD_0`, sampler settings and embedded
+PNG, JPEG or WebP images. Base color uses sRGB, and normal and ORM maps use
+linear channels. Authored tangents orient the normal map.
+
+The compatibility functions `DecodeStaticGlb` and `LoadStaticGlb` return
+transformed triangle parts and base-color appearance. They bake node
+transforms into positions and normals and correct mirrored winding. Use the
+model API when a consumer needs to manipulate nodes or bind to metadata.
+
+A scene's `StaticModel3D` component stores a project-relative `model` path, a
+visibility flag, and its position, Euler rotation in degrees, and scale.
+The session draws visible instances in a right-handed, Y-up perspective view
+that frames their combined bounds. It uses shared uploaded meshes and materials
+for every reference to the same file. The pass draws over the 2D world and
+before the overlay and HUD. Scene export collects the model and the optional
+`buttonRound`, `buttonSquare` and `buttonRect` GLB references. Set those
+references in the Inspector to supply the project's button assets for the
+placement. When placing a bench, the Editor fills matching sibling
+`button_round.glb`, `button_square.glb` and `button_rect.glb` paths already
+present in the project.
+
+### Assembly sockets
+
+In the GLB, a socket is a node with `extras.pixie_role = "socket"`, a unique
+`extras.pixie_id` within the model and `extras.button_shape` of `round`,
+`square` or `rect`. Place its origin at the center of the mounting surface,
+with local +Y pointing out of the panel and +X pointing right. Its direct
+`Outline` child marks the mounting location. A direct child with
+`pixie_role = "button_preview"` and the matching shape supplies default
+occupancy. Identical child names may occur under different sockets.
+
+A reusable button has a `Base` root with `button_shape` and a direct `Cap`
+child with a positive `press_travel_m`. The button mounts in the socket
+frame. Use `Button_CapSide` and `Button_CapTop` for the cap materials.
+Author the top UVs over the whole face. The rectangular label canvas uses a
+3:1 aspect ratio. Labels accept up to 48 printable ASCII characters. An
+action ID is a saved binding for game code. The press preview moves the
+cap along its local −Y and returns it to rest.
+
+Each placement saves independent occupancy, outline visibility, tint, label
+and action settings by socket ID. Occupancy can inherit the asset, be
+explicitly empty or be explicitly installed. Outlines start visible in every
+occupancy. The Inspector exposes these controls and the node hierarchy.
+`ProjectSession::InspectStaticModel` and the private MCP `world.assembly`
+command report the same assembly. Use the placement's scene ID and optionally
+a socket ID with MCP. The returned matrices use column-major order.
+
+`ProjectSession::ReimportStaticModel` takes a staged file beside the existing
+model. It decodes and uploads the replacement before committing the file and
+swapping its shared resources. Reimport preserves slot bindings through
+node name and order changes. It checks the open world and saved project scenes
+for settings that refer to removed or changed sockets and for incompatible
+replacement button assets. Clear the affected slot settings or repair the
+export before retrying a rejected reimport.
 
 Use `CameraFollow3D` with a resolved entity position and the existing
 `CameraFollowSmoothing` half-life. The default eye offset looks straight down.

@@ -27,9 +27,21 @@ add_subdirectory(glfw)
 add_library(stb_easy_font INTERFACE)
 target_include_directories(stb_easy_font SYSTEM INTERFACE stb)
 
-# stb_image: header-only; the engine compiles its implementation (PNG only) in Image.cpp.
+# stb_image: header-only. Image.cpp compiles the PNG and JPEG decoders.
 add_library(stb_image INTERFACE)
 target_include_directories(stb_image SYSTEM INTERFACE stb)
+
+# Build only the decoder needed for embedded GLB textures.
+function(pixie_add_webp_decoder)
+    set(BUILD_SHARED_LIBS OFF)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    foreach(tool ANIM_UTILS CWEBP DWEBP GIF2WEBP IMG2WEBP VWEBP WEBPINFO LIBWEBPMUX WEBPMUX EXTRAS)
+        set(WEBP_BUILD_${tool} OFF)
+    endforeach()
+    add_subdirectory(libwebp EXCLUDE_FROM_ALL)
+    set_target_properties(webpdecoder webpdecode webpdspdecode webputilsdecode PROPERTIES FOLDER external)
+endfunction()
+pixie_add_webp_decoder()
 
 # stb_truetype: header-only; the engine compiles its implementation in Font.cpp.
 add_library(stb_truetype INTERFACE)

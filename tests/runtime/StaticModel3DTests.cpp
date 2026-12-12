@@ -1,71 +1,10 @@
 #include "Check.hpp"
-#include "pixie/runtime/StaticModel3D.hpp"
+#include "pixie/runtime/ModelAsset3D.hpp"
 
-#include <nlohmann/json.hpp>
-
-#include <array>
-#include <bit>
+#include "StaticModelGlbFixture.hpp"
 
 using namespace pixie;
-
-namespace {
-
-void AppendU32(std::vector<std::uint8_t>& bytes, std::uint32_t word) {
-    for (unsigned shift = 0; shift < 32; shift += 8) bytes.push_back(static_cast<std::uint8_t>(word >> shift));
-}
-
-std::vector<std::uint8_t> TestGlb(std::uint8_t lastIndex) {
-    using Json = nlohmann::json;
-    auto json = Json::parse(R"json({
-        "asset":{"version":"2.0"},
-        "scene":0,
-        "scenes":[{"nodes":[0]}],
-        "nodes":[{"translation":[5,2,1],"children":[1,2]},
-                 {"scale":[-1,1,1],"mesh":0},
-                 {"translation":[1,0,0],"mesh":0}],
-        "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":0}]}],
-        "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.8,0.4,0.2,1],"baseColorTexture":{"index":0}}}],
-        "textures":[{"source":0}], "images":[{"mimeType":"image/png","bufferView":4}],
-        "buffers":[{"byteLength":0}],
-        "bufferViews":[{"buffer":0,"byteLength":36},
-                       {"buffer":0,"byteOffset":36,"byteLength":36},
-                       {"buffer":0,"byteOffset":72,"byteLength":24},
-                       {"buffer":0,"byteOffset":96,"byteLength":6},
-                       {"buffer":0,"byteOffset":104,"byteLength":0}],
-        "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
-                     {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},
-                     {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"},
-                     {"bufferView":3,"componentType":5123,"count":3,"type":"SCALAR"}]
-    })json");
-    std::vector<std::uint8_t> binary;
-    for (const float value : {0.f,0.f,0.f, 1.f,0.f,0.f, 0.f,1.f,0.f,
-                              0.f,0.f,1.f, 0.f,0.f,1.f, 0.f,0.f,1.f,
-                              0.f,0.f, 1.f,0.f, 0.f,1.f}) {
-        AppendU32(binary, std::bit_cast<std::uint32_t>(value));
-    }
-    binary.insert(binary.end(), {0,0, 1,0, lastIndex,0, 0,0});
-    const auto png = EncodePng(1, 1, std::array<std::uint8_t, 4>{240, 80, 12, 255});
-    binary.insert(binary.end(), png.begin(), png.end());
-    json["buffers"][0]["byteLength"] = binary.size();
-    json["bufferViews"][4]["byteLength"] = png.size();
-    while (binary.size() % 4 != 0) binary.push_back(0);
-    auto document = json.dump();
-    while (document.size() % 4 != 0) document.push_back(' ');
-
-    std::vector<std::uint8_t> bytes;
-    AppendU32(bytes, 0x46546C67);
-    AppendU32(bytes, 2);
-    AppendU32(bytes, static_cast<std::uint32_t>(28 + document.size() + binary.size()));
-    AppendU32(bytes, static_cast<std::uint32_t>(document.size()));
-    AppendU32(bytes, 0x4E4F534A);
-    bytes.insert(bytes.end(), document.begin(), document.end());
-    AppendU32(bytes, static_cast<std::uint32_t>(binary.size()));
-    AppendU32(bytes, 0x004E4942);
-    bytes.insert(bytes.end(), binary.begin(), binary.end());
-    return bytes;
-}
-
-} // namespace
+using model_fixture::TestGlb;
 
 TEST(StaticGlbImportsTexturedGeometryWithHierarchyAndMirroredWinding) {
     std::string error;
@@ -91,4 +30,24 @@ TEST(StaticGlbRejectsTruncationAndInvalidMeshIndices) {
     const auto bytes = TestGlb(2);
     CHECK(!DecodeStaticGlb(std::span(bytes).first(bytes.size() - 1), error) && !error.empty());
     CHECK(!DecodeStaticGlb(TestGlb(3), error) && error.find("triangle index") != std::string::npos);
+}
+
+TEST(ModelGlbRetainsSocketBranchesMetadataAndSharedMeshes) {
+    std::string error;
+    const auto model = DecodeModelGlb(TestGlb(2, {240, 80, 12, 255}, "slot_right"), error);
+    CHECK(model && error.empty());
+    if (!model) return;
+    CHECK(model->nodes.size() == 8 && model->meshes.size() == 1 && model->sockets.size() == 2);
+    if (model->sockets.size() != 2 || model->nodes.size() != 8) return;
+    const auto& left = model->sockets[0];
+    const auto& right = model->sockets[1];
+    CHECK(left.id == "slot_left" && left.shape == ButtonShape3D::Round && !left.preview);
+    CHECK(right.id == "slot_right" && right.shape == ButtonShape3D::Square && right.preview == 7);
+    CHECK(model->nodes[left.node].parent == 0 && !model->nodes[left.node].mesh);
+    CHECK(model->nodes[right.node].local[3] == pxVec4(2, 0, 0, 1));
+    CHECK(model->nodes[right.node].extras.find("\"channel\":7") != std::string::npos);
+    CHECK(left.outline == 4 && model->nodes[4].parent == left.node && model->nodes[4].mesh == 0);
+    CHECK(right.outline == 6 && model->nodes[6].parent == right.node && model->nodes[6].mesh == 0);
+    CHECK(!DecodeModelGlb(TestGlb(2, {240, 80, 12, 255}, "slot_left"), error));
+    CHECK(error.find("duplicate GLB socket ID") != std::string::npos);
 }

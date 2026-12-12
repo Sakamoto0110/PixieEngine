@@ -49,6 +49,26 @@ std::string FolderName(const std::filesystem::path& folder) {
     return PathText(normal.filename());
 }
 
+char LowerAscii(char ch) {
+    return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch;
+}
+
+bool IsDeviceName(std::string_view part) {
+    auto stem = part.substr(0, part.find('.'));
+    const auto last = stem.find_last_not_of(' ');
+    stem = last == std::string_view::npos ? std::string_view{} : stem.substr(0, last + 1);
+    for (const std::string_view name : {"con", "prn", "aux", "nul", "conin$", "conout$"}) {
+        if (std::ranges::equal(stem, name, {}, LowerAscii)) return true;
+    }
+    if (stem.size() <= 3) return false;
+    const auto prefix = stem.substr(0, 3);
+    const auto suffix = stem.substr(3);
+    return (std::ranges::equal(prefix, std::string_view{"com"}, {}, LowerAscii) ||
+            std::ranges::equal(prefix, std::string_view{"lpt"}, {}, LowerAscii)) &&
+           ((suffix.size() == 1 && suffix.front() >= '1' && suffix.front() <= '9') ||
+            suffix == "\xC2\xB9" || suffix == "\xC2\xB2" || suffix == "\xC2\xB3");
+}
+
 bool IsDestinationPath(std::string_view path) {
     if (!IsProjectRelativePath(path) || !path.ends_with(".scene") ||
         path.find_first_of("\"*<>?|") != std::string_view::npos ||
@@ -163,6 +183,26 @@ bool IsProjectRelativePath(std::string_view path) {
         const std::size_t end = std::min(path.find('/', start), path.size());
         const std::string_view part = path.substr(start, end - start);
         if (part.empty() || part == "." || part == "..") {
+            return false;
+        }
+        start = end + 1;
+    }
+    return true;
+}
+
+bool IsProjectAssetPath(std::string_view path, std::string_view suffix) {
+    if (path.size() <= suffix.size() || !IsProjectRelativePath(path) ||
+        !std::ranges::equal(path.substr(path.size() - suffix.size()), suffix, {}, LowerAscii) ||
+        path.find_first_of("<>\"|?*") != std::string_view::npos ||
+        std::ranges::any_of(path, [](unsigned char ch) { return ch < 32 || ch == 127; })) {
+        return false;
+    }
+
+    for (std::size_t start = 0; start < path.size();) {
+        const auto end = std::min(path.find('/', start), path.size());
+        const auto part = path.substr(start, end - start);
+        if (part.back() == '.' || part.back() == ' ' || IsDeviceName(part) ||
+            (end == path.size() && part.size() <= suffix.size())) {
             return false;
         }
         start = end + 1;

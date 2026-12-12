@@ -392,6 +392,19 @@ internal static unsafe partial class PixieCapi
     [LibraryImport(Library, EntryPoint = "pixie_project_save")]
     internal static partial PixieResult ProjectSave(nint session);
 
+    [LibraryImport(Library, EntryPoint = "pixie_glb_validate", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ValidateGlb(string path);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_reimport_glb", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ProjectReimportGlb(nint session, string path, string staged);
+
+    [LibraryImport(Library, EntryPoint = "pixie_model_assembly", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ModelAssembly(nint session, uint entity, string? socket, byte* buffer,
+        int capacity, out int length);
+
+    [LibraryImport(Library, EntryPoint = "pixie_model_button_edit", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ModelButtonEdit(nint session, uint entity, string request);
+
     [LibraryImport(Library, EntryPoint = "pixie_project_unsaved")]
     internal static partial int ProjectUnsaved(nint session);
 

@@ -225,7 +225,7 @@ internal sealed partial class EngineConnection : IAsyncDisposable
                 content.Add(ImageContentBlock.FromBytes(bytes, "image/png"));
             }
             var result = new CallToolResult { IsError = failed, Content = content };
-            if (!failed && (method is "world.triggers" or "world.trigger_post" || method.StartsWith("game.", StringComparison.Ordinal)))
+            if (!failed && (method is "world.triggers" or "world.trigger_post" or "world.assembly" || method.StartsWith("game.", StringComparison.Ordinal)))
                 result.StructuredContent = JsonSerializer.SerializeToElement(response["result"]?["value"]);
             return result;
         }

@@ -72,5 +72,7 @@ PIXIE_RUNTIME_API OpenedProject CreateProjectFolder(const std::filesystem::path&
 // True when `path` is relative, uses forward slashes, and has no "." or ".." part, so it stays
 // inside the folder it is relative to.
 PIXIE_RUNTIME_API bool IsProjectRelativePath(std::string_view path);
+/// Checks a portable project-relative file reference with the given extension.
+PIXIE_RUNTIME_API bool IsProjectAssetPath(std::string_view path, std::string_view suffix);
 
 } // namespace pixie

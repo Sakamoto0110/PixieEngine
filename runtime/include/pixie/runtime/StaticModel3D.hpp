@@ -30,8 +30,27 @@ struct StaticModel3D {
     std::vector<Image> images;
 };
 
+/// A scene placement of a shared static GLB. Angles are in degrees, in X, Y, Z application order.
+struct StaticModelInstance3D {
+    std::string model;
+    bool visible = true;
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+    double rotationX = 0.0;
+    double rotationY = 0.0;
+    double rotationZ = 0.0;
+    double scaleX = 1.0;
+    double scaleY = 1.0;
+    double scaleZ = 1.0;
+    std::string buttonRound;
+    std::string buttonSquare;
+    std::string buttonRect;
+    std::string slotOverrides;
+};
+
 /// Imports indexed triangle primitives from the GLB default scene.
-/// Base-color images must be embedded PNGs. No graphics context is required.
+/// Base-color images must be embedded PNG, JPEG or WebP. No graphics context is required.
 PIXIE_RUNTIME_API std::optional<StaticModel3D> DecodeStaticGlb(std::span<const std::uint8_t> bytes,
                                                              std::string& error);
 PIXIE_RUNTIME_API std::optional<StaticModel3D> LoadStaticGlb(const std::filesystem::path& path,

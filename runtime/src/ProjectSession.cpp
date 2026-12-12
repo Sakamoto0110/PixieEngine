@@ -1,6 +1,7 @@
 #include "pixie/runtime/ProjectSession.hpp"
 #include "SceneSave.hpp"
 #include "DestinationRuntime.hpp"
+#include "StaticModelScene.hpp"
 
 #include "pixie/runtime/Culling.hpp"
 #include "pixie/runtime/Picking.hpp"
@@ -34,7 +35,7 @@ ProjectSession::ProjectSession(std::unique_ptr<Project> project, SessionSettings
                                ProjectFactory destinationFactory)
     : identity_(nextSessionIdentity.fetch_add(1)), candidateFactory_(std::move(candidateFactory)),
       destinationFactory_(std::move(destinationFactory)), project_(std::move(project)), settings_(settings),
-      stepper_(settings.updateRate) {
+      stepper_(settings.updateRate), models_(std::make_unique<StaticModelScene>()) {
     DescribeRuntimeComponents(types_);
     project_->Describe(types_);
 }
@@ -72,6 +73,7 @@ bool ProjectSession::OpenProject(const std::filesystem::path& folder) {
     images_.SetFolder(opened.folder);
     outlines_.SetFolder(opened.folder);
     fonts_.SetFolder(opened.folder);
+    if (!sameProject) models_->SetFolder(opened.folder);
     nextImageCheck_ = {};
     destinationPreloads_.clear();
     opened_ = std::move(opened);
@@ -116,6 +118,7 @@ void ProjectSession::Stop() {
     world_.reset();
     retainedEdit_.reset();
     target_.Destroy();
+    models_->Reset();
     images_.ReleaseAll();
     fonts_.ReleaseAll();
     text_.Destroy();
@@ -127,6 +130,71 @@ void ProjectSession::Stop() {
     shapes_.Destroy();
     started_ = false;
 }
+
+bool ProjectSession::ReimportStaticModel(std::string_view reference, const std::filesystem::path& staged,
+                                          std::string& error) {
+    if (!started_ || !opened_ || mode_ != SessionMode::Edit) {
+        error = "Open a project in Edit mode to reimport a static model.";
+        return false;
+    }
+    std::vector<StaticModelInstance3D> savedPlacements;
+    const auto collect = [&](DestinationId destination) {
+        std::string text;
+        if (!ReadDestination(*opened_, destination, text)) {
+            error = error_;
+            return false;
+        }
+        World saved;
+        const auto report = ReadScene(saved, types_, text);
+        if (!report.ok) {
+            error = report.error;
+            return false;
+        }
+        for (const auto [entity, placement] : saved.Registry().view<const StaticModelInstance3D>().each())
+            savedPlacements.push_back(placement);
+        return true;
+    };
+    if (!collect(kWorldDestination)) return false;
+    for (const auto& destination : opened_->file.independentScenes)
+        if (!collect(destination.id)) return false;
+    return models_->Reimport(*world_, savedPlacements, reference, staged, error);
+}
+
+std::string ProjectSession::InspectStaticModel(entt::entity entity, std::string_view socket, std::string& error) {
+    if (!world_) {
+        error = "Open a world before inspecting an assembly.";
+        return {};
+    }
+    return models_->Inspect(*world_, entity, socket, error);
+}
+
+bool ProjectSession::EditModelButton(entt::entity entity, std::string_view request, std::string& error) {
+    auto* instance = world_ && world_->Registry().valid(entity)
+        ? world_->Registry().try_get<StaticModelInstance3D>(entity) : nullptr;
+    if (!instance || instance->model.empty()) {
+        error = "Select a placement with a static model assigned.";
+        return false;
+    }
+    auto replacement = instance->slotOverrides;
+    if (!models_->Edit(*instance, entity, request, mode_ == SessionMode::Edit, replacement, error)) return false;
+    if (replacement != instance->slotOverrides) {
+        const bool authored = world_->Registry().all_of<SceneId>(entity);
+        if (authored) BeginAuthoredMutation();
+        instance->slotOverrides.swap(replacement);
+        if (authored) MarkChanged();
+    }
+    return true;
+}
+
+namespace {
+
+bool ResizeSceneTarget(RenderTarget& target, FramebufferSize size, const World& world) {
+    if (!target.HasDepth() && StaticModelScene::HasVisibleModels(world))
+        return target.CreateWithDepth(size);
+    return target.Resize(size);
+}
+
+} // namespace
 
 bool ProjectSession::Build(bool resetCamera, std::string_view sceneText, SceneBuildTimings* timings, bool validateMovement) {
     const std::optional<DestinationId> destination = opened_ && opened_->file.HasIndependentDestinations()
@@ -236,6 +304,7 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
     // Publish only after the read, project Build and requested movement admission succeed.
     input_.EndUpdate();
     world_.swap(candidate);
+    models_->ClearPresses();
     images_.SetAnimationTime(world_->Elapsed());
     authoringPreviewDirty_ = false;
     if (candidateProject) {
@@ -346,6 +415,7 @@ bool ProjectSession::StopPlaying() {
     sceneText_.swap(nextSceneText);
     playedFrom_.clear();
     mode_ = SessionMode::Edit;
+    models_->ClearPresses();
     audio_.Reset();
     stepper_.Drop();
     return true;
@@ -597,6 +667,10 @@ void ProjectSession::Render(double alpha) {
             telemetry.RecordTiming(lightingMetrics_.gpuCombine, gpu.combine);
         }
     }
+    if (StaticModelScene::HasVisibleModels(*world_)) {
+        shapes_.Flush(camera.MakeView());
+        models_->Draw(*world_, camera.Viewport());
+    }
     if (mode_ == SessionMode::Edit) {
         SyncSceneMovement2D(*world_);
         if (!physicsDebugExplicit_) DrawMovementGizmos2D(*world_, shapes_, camera);
@@ -682,7 +756,7 @@ unsigned ProjectSession::RenderViewportToTarget(RenderTarget& target, Framebuffe
         {previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]}, previousDraw, previousRead};
     viewOverride_ = view;
     SetViewportCamera(camera); SetViewportEnvironment(environment); camera_.SetViewport(size);
-    if (size.width <= 0 || size.height <= 0 || !target.Resize(size)) return 0;
+    if (size.width <= 0 || size.height <= 0 || !ResizeSceneTarget(target, size, *world_)) return 0;
     target.Bind();
     try { Render(alpha); } catch (...) { RenderTarget::BindDefault(); throw; }
     RenderTarget::BindDefault(); return target.ColorTexture();
@@ -694,7 +768,7 @@ unsigned ProjectSession::RenderToTarget() {
 
 unsigned ProjectSession::RenderToTarget(double alpha) {
     const FramebufferSize size = camera_.Viewport();
-    if (size.width <= 0 || size.height <= 0 || !target_.Resize(size)) {
+    if (size.width <= 0 || size.height <= 0 || !ResizeSceneTarget(target_, size, *world_)) {
         return 0;
     }
     target_.Bind();

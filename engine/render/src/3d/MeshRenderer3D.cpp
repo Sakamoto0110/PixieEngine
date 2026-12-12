@@ -116,6 +116,23 @@ void MeshRenderer3D::Destroy() {
 }
 
 bool MeshRenderer3D::Draw(const View& view, std::span<const MeshDraw3D> meshes, const Lighting3D& lighting) {
+    std::vector<MeshPlacement3D> placements;
+    placements.reserve(meshes.size());
+    for (const auto& item : meshes) {
+        if (!item.transform.IsValid()) return false;
+        MeshPlacement3D placement;
+        placement.mesh = item.mesh;
+        placement.matrix = item.transform.Matrix();
+        placement.material = item.sharedMaterial ? item.sharedMaterial : &item.material;
+        placement.castsShadow = item.castsShadow;
+        placement.receivesShadow = item.receivesShadow;
+        placements.push_back(placement);
+    }
+    return DrawPlacements(view, placements, lighting);
+}
+
+bool MeshRenderer3D::DrawPlacements(const View& view, std::span<const MeshPlacement3D> meshes,
+                                    const Lighting3D& lighting) {
     const auto viewport = view.Viewport();
     if (!color_.IsValid() || viewport.width <= 0 || viewport.height <= 0 ||
         !IsFinite3D(pxVec3(lighting.ambient)) || lighting.lights.size() > kMaxLights) return false;
@@ -138,22 +155,20 @@ bool MeshRenderer3D::Draw(const View& view, std::span<const MeshDraw3D> meshes, 
     draws_.clear();
     draws_.reserve(meshes.size());
     for (const auto& item : meshes) {
-        const auto* material = item.sharedMaterial ? item.sharedMaterial : &item.material;
-        if (!item.mesh || !item.mesh->IsValid() || !item.transform.IsValid() || !ValidMaterial(*material)) return false;
-        const auto model = item.transform.Matrix();
-        const double depth = -(view.ViewMatrix() * model * pxVec4(item.mesh->center_, 1.0)).z;
-        if (!std::isfinite(depth)) return false;
-        const auto mirrored = glm::determinant(glm::dmat3(model)) < 0;
-        draws_.push_back({&item, material, model, depth, mirrored});
+        if (!item.mesh || !item.mesh->IsValid() || !item.material || !ValidMaterial(*item.material)) return false;
+        const double depth = -(view.ViewMatrix() * item.matrix * pxVec4(item.mesh->center_, 1.0)).z;
+        const auto det = glm::determinant(glm::dmat3(item.matrix));
+        if (!std::isfinite(depth) || !std::isfinite(det) || det == 0.0) return false;
+        draws_.push_back({item, depth, det < 0});
     }
     std::stable_sort(draws_.begin(), draws_.end(), [](const PreparedDraw& first, const PreparedDraw& second) {
-        const bool firstBlend = first.material->alpha == MaterialAlpha3D::Blend;
-        const bool secondBlend = second.material->alpha == MaterialAlpha3D::Blend;
+        const bool firstBlend = first.placement.material->alpha == MaterialAlpha3D::Blend;
+        const bool secondBlend = second.placement.material->alpha == MaterialAlpha3D::Blend;
         if (firstBlend != secondBlend) return !firstBlend;
         return firstBlend && first.viewDepth > second.viewDepth;
     });
 
-    const detail::DrawState3D state(true);
+    const detail::DrawState3D state(6);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_TRUE);
@@ -184,11 +199,11 @@ bool MeshRenderer3D::Draw(const View& view, std::span<const MeshDraw3D> meshes, 
             SetMatrix(depth_.Id(), 0, projection);
             SetMatrix(color_.Id(), slot == 0 ? 20 : 153, projection);
             for (const auto& item : draws_) {
-                if (!item.draw->castsShadow || item.material->alpha == MaterialAlpha3D::Blend) continue;
-                SetMatrix(depth_.Id(), 4, item.transform);
-                SetMaterial(depth_.Id(), *item.material);
-                glBindVertexArray(item.draw->mesh->array_.Id());
-                glDrawElements(GL_TRIANGLES, item.draw->mesh->indexCount_, GL_UNSIGNED_INT, nullptr);
+                if (!item.placement.castsShadow || item.placement.material->alpha == MaterialAlpha3D::Blend) continue;
+                SetMatrix(depth_.Id(), 4, item.placement.matrix);
+                SetMaterial(depth_.Id(), *item.placement.material);
+                glBindVertexArray(item.placement.mesh->array_.Id());
+                glDrawElements(GL_TRIANGLES, item.placement.mesh->indexCount_, GL_UNSIGNED_INT, nullptr);
             }
         }
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(state.framebuffer));
@@ -218,7 +233,8 @@ bool MeshRenderer3D::Draw(const View& view, std::span<const MeshDraw3D> meshes, 
     }
     bool blending = false;
     for (const auto& item : draws_) {
-        const auto& material = *item.material;
+        const auto& placement = item.placement;
+        const auto& material = *placement.material;
         if (material.alpha == MaterialAlpha3D::Blend && !blending) {
             glEnablei(GL_BLEND, 0);
             glDepthMask(GL_FALSE);
@@ -226,19 +242,30 @@ bool MeshRenderer3D::Draw(const View& view, std::span<const MeshDraw3D> meshes, 
         }
         detail::DrawState3D::SetEnabled(GL_CULL_FACE, material.doubleSided ? GL_FALSE : GL_TRUE);
         glFrontFace(item.mirrored ? GL_CW : GL_CCW);
-        SetMatrix(color_.Id(), 4, item.transform);
-        const auto normalMatrix = glm::mat3(glm::transpose(glm::inverse(glm::dmat3(item.transform))));
+        SetMatrix(color_.Id(), 4, placement.matrix);
+        const auto normalMatrix = glm::mat3(glm::transpose(glm::inverse(glm::dmat3(placement.matrix))));
         glProgramUniformMatrix3fv(color_.Id(), 8, 1, GL_FALSE, glm::value_ptr(normalMatrix));
         SetMaterial(color_.Id(), material);
         glProgramUniform2i(color_.Id(), 152, material.albedoPremultiplied ? 1 : 0, material.albedoSrgb ? 1 : 0);
         glProgramUniform1f(color_.Id(), 157, material.glassEdgeStrength);
+        const std::array maps{placement.maps.normal, placement.maps.metallicRoughness, placement.maps.occlusion, placement.label};
+        int mapMask = 0;
+        for (GLuint i = 0; i < maps.size(); ++i) {
+            if (!maps[i]) continue;
+            glBindTextureUnit(i + 2, maps[i]->Id());
+            mapMask |= 1 << i;
+        }
+        glProgramUniform1i(color_.Id(), 158, mapMask);
+        glProgramUniform2f(color_.Id(), 159, placement.maps.normalScale, placement.maps.occlusionStrength);
+        glProgramUniform3fv(color_.Id(), 160, 1, glm::value_ptr(placement.tint));
+        glProgramUniform1f(color_.Id(), 161, item.mirrored ? -1.f : 1.f);
         glProgramUniform3fv(color_.Id(), 12, 1, glm::value_ptr(material.emissive));
         const auto shadowIndex = [&](std::size_t slot) {
-            return shadows[slot] && item.draw->receivesShadow ? static_cast<int>(shadows[slot]->lightIndex) : -1;
+            return shadows[slot] && placement.receivesShadow ? static_cast<int>(shadows[slot]->lightIndex) : -1;
         };
         glProgramUniform2i(color_.Id(), 18, shadowIndex(0), shadowIndex(1));
-        glBindVertexArray(item.draw->mesh->array_.Id());
-        glDrawElements(GL_TRIANGLES, item.draw->mesh->indexCount_, GL_UNSIGNED_INT, nullptr);
+        glBindVertexArray(placement.mesh->array_.Id());
+        glDrawElements(GL_TRIANGLES, placement.mesh->indexCount_, GL_UNSIGNED_INT, nullptr);
     }
     draws_.clear();
     return true;

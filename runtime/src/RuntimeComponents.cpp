@@ -18,6 +18,7 @@
 #include "pixie/runtime/Transform2D.hpp"
 #include "pixie/runtime/Velocity2D.hpp"
 #include "pixie/runtime/SceneMovement2D.hpp"
+#include "pixie/runtime/StaticModel3D.hpp"
 
 namespace pixie {
 struct RuntimeComponentRegistration {
@@ -531,6 +532,37 @@ void DescribeRuntimeComponents(ComponentTypes& types) {
         .Field<&RenderMaterial2D::glassHighlight>("glassHighlight").Label("glass highlight").Range(0, 1).Scrub(0.01)
         .Tooltip("Strength of the stylized reflection across the sprite. Zero disables it.");
 
+    types.Add<StaticModelInstance3D>("StaticModel3D")
+        .Field<&StaticModelInstance3D::model>("model").Asset("glb")
+        .Tooltip("The static model, relative to the project folder.")
+        .Field<&StaticModelInstance3D::visible>("visible")
+        .Tooltip("Whether this placement is drawn.")
+        .Field<&StaticModelInstance3D::x>("x").Label("Position X").Scrub(0.1)
+        .Tooltip("Position along the world X axis.")
+        .Field<&StaticModelInstance3D::y>("y").Label("Position Y").Scrub(0.1)
+        .Tooltip("Height along the world Y axis.")
+        .Field<&StaticModelInstance3D::z>("z").Label("Position Z").Scrub(0.1)
+        .Tooltip("Position along the world Z axis.")
+        .Field<&StaticModelInstance3D::rotationX>("rotationX").Label("Rotation X").Degrees().Scrub(1.0)
+        .Tooltip("First rotation, around X.")
+        .Field<&StaticModelInstance3D::rotationY>("rotationY").Label("Rotation Y").Degrees().Scrub(1.0)
+        .Tooltip("Second rotation, around Y.")
+        .Field<&StaticModelInstance3D::rotationZ>("rotationZ").Label("Rotation Z").Degrees().Scrub(1.0)
+        .Tooltip("Third rotation, around Z.")
+        .Field<&StaticModelInstance3D::scaleX>("scaleX").Label("Scale X").Scrub(0.01)
+        .Tooltip("Scale along the model X axis.")
+        .Field<&StaticModelInstance3D::scaleY>("scaleY").Label("Scale Y").Scrub(0.01)
+        .Tooltip("Scale along the model Y axis.")
+        .Field<&StaticModelInstance3D::scaleZ>("scaleZ").Label("Scale Z").Scrub(0.01)
+        .Tooltip("Scale along the model Z axis.")
+        .Field<&StaticModelInstance3D::buttonRound>("buttonRound").Label("Round button").Asset("glb")
+        .Tooltip("Reusable button model for round sockets.")
+        .Field<&StaticModelInstance3D::buttonSquare>("buttonSquare").Label("Square button").Asset("glb")
+        .Tooltip("Reusable button model for square sockets.")
+        .Field<&StaticModelInstance3D::buttonRect>("buttonRect").Label("Rectangular button").Asset("glb")
+        .Tooltip("Reusable button model for rectangular sockets.")
+        .Field<&StaticModelInstance3D::slotOverrides>("slotOverrides").ReadOnly()
+        .Tooltip("Saved socket settings. Edit these through the assembly controls.");
     RuntimeComponentRegistration::Admit(types, firstRuntimeType);
 }
 

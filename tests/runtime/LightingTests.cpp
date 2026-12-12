@@ -2,6 +2,7 @@
 // editor draws them, and read back. Needs an OpenGL 4.5 context, which main opens hidden.
 
 #include "Check.hpp"
+#include "StaticModelGlbFixture.hpp"
 
 #include "pixie/core/Image.hpp"
 #include "pixie/render/2d/LightRenderer.hpp"
@@ -17,6 +18,7 @@
 #include "pixie/runtime/ScreenCanvas.hpp"
 #include "pixie/runtime/Shape.hpp"
 #include "pixie/runtime/Sprite.hpp"
+#include "pixie/runtime/StaticModel3D.hpp"
 #include "pixie/runtime/Transform2D.hpp"
 #include "pixie/runtime/World.hpp"
 
@@ -166,6 +168,79 @@ void AddSomeContent(Lab& lab) {
 }
 
 } // namespace
+
+TEST(ProjectSessionSharesSavedStaticModelsAndKeepsThemOnFailedReimport) {
+    namespace fs = std::filesystem;
+    using namespace pixie;
+    const auto folder = fs::temp_directory_path() /
+        ("pixie-static-model-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto created = CreateProjectFolder(folder);
+    CHECK(created.ok);
+    if (!created.ok) return;
+    CHECK(SaveTextFile(R"({"format":"pixie-scene","version":1,"seed":43,"entities":[]})",
+                       created.StartScenePath()).ok);
+    const auto asset = folder / "prop.glb";
+    const auto staged = folder / "prop.tmp";
+    const auto original = model_fixture::TestGlb(2);
+    CHECK(WriteFileBytes(asset, original));
+
+    auto count = [](const auto& pixels, bool right, bool green) {
+        int total = 0;
+        for (int y = 0; y < kSide; ++y) {
+            const int start = right ? kSide / 2 : 0;
+            for (int x = start; x < start + kSide / 2; ++x)
+                total += Channel(pixels, x, y, green ? 1 : 0) > Channel(pixels, x, y, green ? 0 : 1) + 20;
+        }
+        return total;
+    };
+
+    std::vector<std::uint8_t> savedPreview;
+    {
+        Lab lab({19, 19, 19});
+        CHECK(lab.session->OpenProject(folder));
+        for (double x : {-3.0, 3.0}) {
+            auto entity = lab.World().Create(x < 0.0 ? "left prop" : "right prop");
+            entity.Add<StaticModelInstance3D>(
+                StaticModelInstance3D{.model = "prop.glb", .x = x, .rotationZ = x, .scaleY = 1.25});
+            AddToScene(entity);
+        }
+        CHECK(lab.session->Save());
+        savedPreview = lab.Render();
+        CHECK(count(savedPreview, false, false) > 15 && count(savedPreview, true, false) > 15);
+    }
+    {
+        Lab lab({19, 19, 19});
+        CHECK(lab.session->OpenProject(folder));
+        CHECK(lab.Render() == savedPreview);
+        CHECK(lab.session->Play());
+        CHECK(lab.Render() == savedPreview);
+        CHECK(lab.session->StopPlaying());
+
+        std::string error;
+        CHECK(WriteFileBytes(staged, model_fixture::TestGlb(3)));
+        CHECK(!lab.session->ReimportStaticModel("prop.glb", staged, error));
+        CHECK(error.find("triangle index") != std::string::npos && fs::exists(staged));
+        CHECK(lab.Render() == savedPreview);
+        {
+            std::ifstream input(asset, std::ios::binary);
+            const std::vector<std::uint8_t> file{std::istreambuf_iterator<char>(input), {}};
+            CHECK(file == original);
+        }
+
+        CHECK(WriteFileBytes(staged, model_fixture::TestGlb(2, {10, 255, 12, 255})));
+        error.clear();
+        const auto before = WriteScene(lab.World(), lab.session->Types());
+        const bool replaced = lab.session->ReimportStaticModel("prop.glb", staged, error);
+        CHECK(replaced && error.empty() && !fs::exists(staged));
+        CHECK(WriteScene(lab.World(), lab.session->Types()) == before);
+        const auto updated = lab.Render();
+        CHECK(updated != savedPreview);
+        CHECK(count(updated, false, true) > 15 && count(updated, true, true) > 15);
+        CHECK(lab.session->Play());
+        CHECK(lab.Render() == updated);
+    }
+    fs::remove_all(folder);
+}
 
 TEST(ProjectSessionKeepsPublishedWorldWhenV2CandidateFails) {
     const auto folder = std::filesystem::temp_directory_path() /

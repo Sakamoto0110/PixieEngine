@@ -20,46 +20,6 @@ namespace {
 
 using Json = nlohmann::json;
 
-char LowerAscii(char ch) {
-    return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch;
-}
-
-bool IsDeviceName(std::string_view part) {
-    auto stem = part.substr(0, part.find('.'));
-    const auto last = stem.find_last_not_of(' ');
-    stem = last == std::string_view::npos ? std::string_view{} : stem.substr(0, last + 1);
-    for (const std::string_view name : {"con", "prn", "aux", "nul", "conin$", "conout$"}) {
-        if (std::ranges::equal(stem, name, {}, LowerAscii)) return true;
-    }
-    if (stem.size() <= 3) return false;
-    const auto prefix = stem.substr(0, 3);
-    const auto suffix = stem.substr(3);
-    return (std::ranges::equal(prefix, std::string_view{"com"}, {}, LowerAscii) ||
-            std::ranges::equal(prefix, std::string_view{"lpt"}, {}, LowerAscii)) &&
-           ((suffix.size() == 1 && suffix.front() >= '1' && suffix.front() <= '9') ||
-            suffix == "\xC2\xB9" || suffix == "\xC2\xB2" || suffix == "\xC2\xB3");
-}
-
-bool ValidAssetPath(std::string_view path, std::string_view suffix) {
-    if (path.size() <= suffix.size() || !IsProjectRelativePath(path) ||
-        !std::ranges::equal(path.substr(path.size() - suffix.size()), suffix, {}, LowerAscii) ||
-        path.find_first_of("<>\"|?*") != std::string_view::npos ||
-        std::ranges::any_of(path, [](unsigned char ch) { return ch < 32 || ch == 127; })) {
-        return false;
-    }
-
-    for (std::size_t start = 0; start < path.size();) {
-        const auto end = std::min(path.find('/', start), path.size());
-        const auto part = path.substr(start, end - start);
-        if (part.back() == '.' || part.back() == ' ' || IsDeviceName(part) ||
-            (end == path.size() && part.size() <= suffix.size())) {
-            return false;
-        }
-        start = end + 1;
-    }
-    return true;
-}
-
 bool ValidFrameId(std::string_view id) {
     return id.size() == 32 && id.find_first_not_of('0') != std::string_view::npos &&
            id.find_first_not_of("0123456789abcdef") == std::string_view::npos;
@@ -104,7 +64,7 @@ bool SpriteAtlasFrameRef::IsValid() const {
 }
 
 bool SpriteAtlas::IsDescriptorPath(std::string_view path) {
-    return ValidAssetPath(path, ".atlas.json");
+    return IsProjectAssetPath(path, ".atlas.json");
 }
 
 std::optional<SpriteAtlas> SpriteAtlas::Load(const std::filesystem::path& file, std::string& problem) {
@@ -158,7 +118,7 @@ std::optional<SpriteAtlas> SpriteAtlas::Parse(std::string_view json, std::string
     SpriteAtlas atlas;
     const auto image = document.find("image");
     if (image == document.end() || !image->is_string() ||
-        !ValidAssetPath(image->get_ref<const std::string&>(), ".png")) {
+        !IsProjectAssetPath(image->get_ref<const std::string&>(), ".png")) {
         return fail("image must be a project-relative PNG path");
     }
     atlas.image_ = image->get<std::string>();

@@ -22,6 +22,26 @@ struct MeshDraw3D {
     const VisualMaterial3D* sharedMaterial = nullptr;
 };
 
+struct MeshSurfaceMaps3D {
+    const Texture* normal = nullptr;
+    const Texture* metallicRoughness = nullptr;
+    const Texture* occlusion = nullptr;
+    float normalScale = 1.0f;
+    float occlusionStrength = 1.0f;
+};
+
+/// A mesh placed by an authored node matrix, with borrowed resources and per-draw appearance.
+struct MeshPlacement3D {
+    const MeshBuffer3D* mesh = nullptr;
+    pxMat4 matrix{1.0};
+    const VisualMaterial3D* material = nullptr;
+    MeshSurfaceMaps3D maps;
+    const Texture* label = nullptr;
+    pxVec3f tint{1.0f};
+    bool castsShadow = true;
+    bool receivesShadow = true;
+};
+
 /// Use an orthographic light view for a directional light, or perspective for a spot.
 struct ShadowView3D {
     View view;
@@ -47,12 +67,12 @@ public:
     /// Draws to the current framebuffer. Its depth attachment should be cleared before the first pass.
     PIXIE_RENDER_API bool Draw(const View& view, std::span<const MeshDraw3D> meshes,
                                const Lighting3D& lighting = {});
+    PIXIE_RENDER_API bool DrawPlacements(const View& view, std::span<const MeshPlacement3D> meshes,
+                                         const Lighting3D& lighting = {});
 
 private:
     struct PreparedDraw {
-        const MeshDraw3D* draw;
-        const VisualMaterial3D* material;
-        pxMat4 transform;
+        MeshPlacement3D placement;
         double viewDepth;
         bool mirrored;
     };
