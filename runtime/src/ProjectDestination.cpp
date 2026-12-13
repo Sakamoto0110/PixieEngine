@@ -3,6 +3,7 @@
 
 #include "pixie/core/Log.hpp"
 #include "pixie/runtime/Checkpoint.hpp"
+#include "pixie/runtime/Scene.hpp"
 
 #include <algorithm>
 #include <format>
@@ -165,11 +166,15 @@ void ProjectSession::PreloadAdjacentDestinations() {
 }
 
 bool ProjectSession::CreateDestination(std::string_view name, DestinationId& id) {
+    return CreateDestination(name, SceneDimension::Legacy, id);
+}
+
+bool ProjectSession::CreateDestination(std::string_view name, SceneDimension dimension, DestinationId& id) {
     if (!opened_ || mode_ != SessionMode::Edit || !SupportsIndependentDestinations()) {
         error_ = "creating an independent destination requires a factory-qualified project in Edit";
         return false;
     }
-    error_ = CreateProjectDestination(*opened_, name, id);
+    error_ = CreateProjectDestination(*opened_, name, dimension, id);
     return error_.empty();
 }
 

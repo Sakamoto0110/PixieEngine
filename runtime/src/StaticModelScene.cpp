@@ -5,10 +5,12 @@
 #include "pixie/render/3d/Camera3D.hpp"
 #include "pixie/runtime/ProjectFile.hpp"
 #include "pixie/runtime/Scene.hpp"
+#include "pixie/runtime/SceneProject.hpp"
 #include "pixie/runtime/World.hpp"
 
 #include <nlohmann/json.hpp>
 #include <stb_easy_font.h>
+#include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
 #include <array>
@@ -21,6 +23,11 @@ namespace {
 
 namespace fs = std::filesystem;
 using Json = nlohmann::json;
+
+const pxVec3 kCameraBackward = glm::normalize(pxVec3(1.0, 0.7, 1.4));
+const glm::dquat kCameraOrientation = glm::quatLookAtRH(-kCameraBackward, pxVec3(0, 1, 0));
+constexpr pxVec3 kScreenUp(0, 1, 0);
+constexpr pxVec3 kForward(0, 0, -1);
 
 std::string_view ShapeName(ButtonShape3D shape) {
     switch (shape) {
@@ -228,13 +235,15 @@ struct StaticModelScene::Model {
     }
 };
 
-StaticModelScene::StaticModelScene() = default;
+StaticModelScene::StaticModelScene() : editorOrientation_(kCameraOrientation) {}
 StaticModelScene::~StaticModelScene() { Reset(); }
 
 void StaticModelScene::SetFolder(const fs::path& folder) {
     references_.clear();
     models_.clear();
     ClearPresses();
+    FrameOnNextDraw(true);
+    FrameOnNextDraw(false);
     folder_ = folder;
 }
 
@@ -242,6 +251,8 @@ void StaticModelScene::Reset() {
     references_.clear();
     models_.clear();
     ClearPresses();
+    FrameOnNextDraw(true);
+    FrameOnNextDraw(false);
     for (auto& [key, label] : labels_) label.texture.Destroy();
     labels_.clear();
     renderer_.Destroy();
@@ -249,6 +260,52 @@ void StaticModelScene::Reset() {
 }
 
 void StaticModelScene::ClearPresses() { presses_.clear(); }
+
+void StaticModelScene::FrameOnNextDraw(bool editing) {
+    (editing ? editFrame_ : playFrame_).reset();
+    if (editing) {
+        editorNavigation_ = {};
+        editorTranslation_ = pxVec3(0);
+        editorOrientation_ = kCameraOrientation;
+    }
+}
+
+void StaticModelScene::Navigate(FramebufferSize size, const Input& input, double seconds) {
+    editorNavigation_.SetViewport(size);
+    PanAndZoom(editorNavigation_, input);
+
+    // Collect movement only while steering, including a complete drag between updates.
+    auto steering = input.IsDown(MouseButton::Right);
+    pxVec2 look(0.0);
+    const auto events = input.Events();
+    for (auto event = events.rbegin(); event != events.rend(); ++event) {
+        if (const auto* button = std::get_if<MouseButtonEvent>(&*event);
+            button && button->button == MouseButton::Right) {
+            steering = button->Released();
+        } else if (steering) {
+            if (const auto* move = std::get_if<MouseMoveEvent>(&*event)) look += move->delta;
+        }
+    }
+    if (look.x != 0 || look.y != 0) {
+        constexpr double radiansPerPixel = 0.005;
+        const auto yaw = glm::angleAxis(-look.x * radiansPerPixel, kScreenUp);
+        const auto pitch = glm::angleAxis(-look.y * radiansPerPixel, pxVec3(1, 0, 0));
+        editorOrientation_ = glm::normalize(editorOrientation_ * yaw * pitch);
+    }
+    if (!input.IsDown(MouseButton::Right) || !std::isfinite(seconds) || seconds <= 0.0) return;
+
+    const auto axis = [&](Key positive, Key negative) { return double(input.IsDown(positive)) - input.IsDown(negative); };
+    const double delta = std::min(seconds, 0.1);
+    const double roll = axis(Key::C, Key::Z);
+    if (roll != 0.0)
+        editorOrientation_ = glm::normalize(editorOrientation_ * glm::angleAxis(roll * delta, kForward));
+    const pxVec3 movement(axis(Key::D, Key::A), axis(Key::E, Key::Q), axis(Key::S, Key::W));
+    const double magnitude = glm::length(movement);
+    if (magnitude == 0.0) return;
+    const double reference = editFrame_ ? editFrame_->radius : 1.0;
+    const double speed = (input.IsDown(Key::LeftShift) || input.IsDown(Key::RightShift)) ? 4.0 : 1.0;
+    editorTranslation_ += (editorOrientation_ * movement) * (reference * speed * delta / magnitude);
+}
 
 fs::path StaticModelScene::Resolve(std::string_view reference, std::string& error) const {
     if (folder_.empty() || !IsProjectAssetPath(reference, ".glb")) {
@@ -562,7 +619,7 @@ bool StaticModelScene::HasVisibleModels(const World& world) {
     return false;
 }
 
-void StaticModelScene::Draw(const World& world, FramebufferSize size) {
+void StaticModelScene::Draw(const World& world, FramebufferSize size, bool editing) {
     if (size.width <= 0 || size.height <= 0) return;
     const auto now = std::chrono::steady_clock::now();
     std::erase_if(presses_, [&](const auto& item) { return now - item.second >= std::chrono::milliseconds(420); });
@@ -615,17 +672,43 @@ void StaticModelScene::Draw(const World& world, FramebufferSize size) {
     }
     if (!rendererReady_) return;
 
-    // Frame the whole assembly in either a landscape or portrait viewport.
     const auto center = (bounds.minimum + bounds.maximum) * 0.5;
     const auto radius = std::max(glm::length(bounds.maximum - center), 0.0001);
     constexpr double fov = 45.0;
-    const double aspect = static_cast<double>(size.width) / size.height;
-    const double halfAngle = std::atan(std::tan(glm::radians(fov * 0.5)) * std::min(aspect, 1.0));
-    const double distance = radius * 1.1 / std::sin(halfAngle);
+    auto& framing = editing ? editFrame_ : playFrame_;
+    if (!framing) {
+        const double aspect = static_cast<double>(size.width) / size.height;
+        const double halfAngle = std::atan(std::tan(glm::radians(fov * 0.5)) * std::min(aspect, 1.0));
+        framing = Framing{center, radius, radius * 1.1 / std::sin(halfAngle)};
+    }
+    const auto& frame = *framing;
+    // Track visible depth independently of the fixed camera pose. Moving a model
+    // farther into the view must not reframe the other placements or clip at the old bounds.
+    const auto& orientation = editing ? editorOrientation_ : kCameraOrientation;
+    const auto forward = orientation * kForward;
+    const auto position = frame.center + kCameraBackward * frame.distance +
+                          (editing ? editorTranslation_ : pxVec3(0.0));
+    const auto halfExtent = (bounds.maximum - bounds.minimum) * 0.5;
+    const double depthExtent = glm::dot(glm::abs(forward), halfExtent);
+    const double depth = glm::dot(center - position, forward);
+    const double clipPadding = frame.radius * 0.01;
+    const double nearClip = std::max(frame.radius / 1024.0, depth - depthExtent - clipPadding);
+    const double farClip = std::max(nearClip + clipPadding, depth + depthExtent + clipPadding);
     Camera3D camera;
     camera.SetViewport(size);
-    if (!camera.LookAt(center + glm::normalize(pxVec3(1.0, 0.7, 1.4)) * distance, center) ||
-        !camera.SetPerspective(fov, distance - radius, distance + radius)) return;
+    if (!camera.LookAt(position, position + forward, orientation * kScreenUp) ||
+        !camera.SetPerspective(fov, nearClip, farClip)) return;
+    const auto view3D = camera.MakeView();
+    pxMat4 navigation(1.0);
+    if (editing) {
+        // Apply pan and cursor-anchored zoom in the image plane.
+        // Using clip space keeps the same anchor for every depth in the 3D image.
+        const double zoom = editorNavigation_.Zoom();
+        const auto offset = editorNavigation_.Center();
+        navigation[0][0] = navigation[1][1] = zoom;
+        navigation[3][0] = -2.0 * offset.x * zoom / size.width;
+        navigation[3][1] = 2.0 * offset.y * zoom / size.height;
+    }
     static constexpr std::array lights{
         Light3D{.kind = LightKind3D::Directional, .direction = {-0.7, -1.0, -0.8}, .intensity = 2.0f}
     };
@@ -633,7 +716,7 @@ void StaticModelScene::Draw(const World& world, FramebufferSize size) {
     lighting.ambient = pxVec3f(0.65f);
     lighting.lights = lights;
     ClearDepth();
-    renderer_.DrawPlacements(camera.MakeView(), draws, lighting);
+    renderer_.DrawPlacements({view3D.ViewMatrix(), navigation * view3D.ProjectionMatrix(), size}, draws, lighting);
 }
 
 } // namespace pixie

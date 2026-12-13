@@ -39,6 +39,7 @@
 namespace pixie {
 
 class StaticModelScene;
+enum class SceneDimension;
 
 struct SessionSettings {
     // The World's seed; a scene's own seed replaces it.
@@ -49,6 +50,7 @@ struct SessionSettings {
 // What a session does with time. In Play the World steps; in Edit it stays as built while the scene
 // is edited. A session without a project always plays.
 enum class SessionMode { Play, Edit };
+enum class ViewportDimension { Automatic, TwoD, ThreeD };
 
 struct SceneBuildTimings {
     double preparationMilliseconds = 0;
@@ -117,6 +119,8 @@ public:
     PIXIE_RUNTIME_API DestinationId ActiveDestinationId() const;
     PIXIE_RUNTIME_API DestinationTransition DestinationOutcome() const;
     PIXIE_RUNTIME_API bool CreateDestination(std::string_view name, DestinationId& id);
+    PIXIE_RUNTIME_API bool CreateDestination(std::string_view name, SceneDimension dimension, DestinationId& id);
+    PIXIE_RUNTIME_API bool SetSceneDimension(SceneDimension dimension);
     PIXIE_RUNTIME_API bool RenameDestination(DestinationId id, std::string_view name);
     PIXIE_RUNTIME_API bool SelectDestination(DestinationId id);
 
@@ -207,6 +211,9 @@ public:
     void SetViewportCamera(CameraSelection2D value) { cameraSelection_ = value; }
     CameraSelection2D ViewportCameraSelection() const { return cameraSelection_; }
     ViewportCamera2D ResolvedCamera() const { return ResolveViewportCamera2D(*world_, camera_, cameraSelection_); }
+    ViewportDimension ViewportDimensionChoice() const { return viewportDimension_; }
+    void SetViewportDimension(ViewportDimension choice) { viewportDimension_ = choice; }
+    PIXIE_RUNTIME_API ViewportDimension ResolvedViewportDimension() const;
     PIXIE_RUNTIME_API unsigned RenderViewportToTarget(RenderTarget& target, FramebufferSize size,
         CameraSelection2D camera, EnvironmentSelection2D environment, double alpha,
         std::optional<ViewLighting2D> view = std::nullopt);
@@ -228,6 +235,9 @@ public:
     PIXIE_RUNTIME_API std::string InspectStaticModel(entt::entity entity, std::string_view socket, std::string& error);
     /// Applies one socket operation. Press is transient and also works in Play mode.
     PIXIE_RUNTIME_API bool EditModelButton(entt::entity entity, std::string_view request, std::string& error);
+    PIXIE_RUNTIME_API bool HasVisibleStaticModels() const;
+    /// Reframes visible models on the next Edit render. Does not change the 2D camera.
+    PIXIE_RUNTIME_API bool FrameStaticModels();
     // Session-owned World and screen fonts, with the same lifetime and context rules as images.
     Fonts& GetFonts() { return fonts_; }
 
@@ -236,6 +246,7 @@ public:
 
 private:
     void RefreshAuthoringPreview();
+    void DrawScreenLayer(const Camera2D& camera);
     struct RetainedEdit {
         std::unique_ptr<Project> project;
         ComponentTypes types;
@@ -324,6 +335,7 @@ private:
     std::string playedFrom_;
     std::unique_ptr<RetainedEdit> retainedEdit_;
     SessionMode mode_ = SessionMode::Play;
+    ViewportDimension viewportDimension_ = ViewportDimension::Automatic;
     bool unsaved_ = false;
     std::uint32_t physicsDebug_ = 0;
     bool physicsDebugExplicit_ = false;

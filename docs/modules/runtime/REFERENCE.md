@@ -1696,6 +1696,22 @@ continue in pixel space. See the [render contract](../render/REFERENCE.md#view-a
 
 ## Native 3D runtime
 
+### World dimension
+
+A loadable scene can declare `"worldDimension": "2d"` or
+`"worldDimension": "3d"`. The start World and each independent destination
+declare their own dimension. Logical scopes inside a World inherit it.
+Scenes without the field keep legacy authoring and rendering behavior.
+
+A typed scene admits built-in world components for its dimension and
+dimension-neutral components such as input triggers. Loading, importing a
+fragment, and changing a dimension reject incompatible authored content.
+No components are discarded during classification. A 3D World keeps the
+project's screen layer and HUD. World-space 2D sprites, shape components,
+camera and environmental settings remain part of the 2D World pipeline.
+
+### Static models
+
 `DecodeModelGlb` and `LoadModelGlb` read the default scene of a glTF 2.0
 binary model. They keep parent-first nodes, local matrices, names and node
 `extras`, including meshless nodes. Several nodes can reference the same
@@ -1710,15 +1726,29 @@ model API when a consumer needs to manipulate nodes or bind to metadata.
 
 A scene's `StaticModel3D` component stores a project-relative `model` path, a
 visibility flag, and its position, Euler rotation in degrees, and scale.
-The session draws visible instances in a right-handed, Y-up perspective view
-that frames their combined bounds. It uses shared uploaded meshes and materials
-for every reference to the same file. The pass draws over the 2D world and
-before the overlay and HUD. Scene export collects the model and the optional
+The session draws visible instances in a right-handed, Y-up perspective view.
+It frames their combined bounds on the first 3D draw. Moving or scaling a
+placement keeps the camera pose fixed. In Edit, a typed World selects its
+matching camera. Legacy scenes can switch between independently tracked
+2D and 3D views. The 3D view supports
+middle-button pan, pointer-centered wheel zoom and right-button free flight.
+`ProjectSession::FrameStaticModels` fits the current bounds again. The session uses
+shared uploaded meshes and materials
+for every reference to the same file. In a typed 3D World the models draw
+before the screen layer and HUD. In a legacy World the models can also
+draw over the 2D world pass. Scene export collects the model and the optional
 `buttonRound`, `buttonSquare` and `buttonRect` GLB references. Set those
 references in the Inspector to supply the project's button assets for the
 placement. When placing a bench, the Editor fills matching sibling
 `button_round.glb`, `button_square.glb` and `button_rect.glb` paths already
 present in the project.
+
+The static GLB placement uses the session's preview light. To light imported
+meshes with game-owned directional, point, or spot lights, submit placements
+and `Lighting3D` through `MeshRenderer3D`. Blender lamps do not become runtime
+lights on import. Use `CollisionWorld3D::AddStaticMesh` to register imported
+triangles for raycasts and capsule movement. Blender rigid bodies do not become
+runtime bodies through this import path.
 
 ### Assembly sockets
 

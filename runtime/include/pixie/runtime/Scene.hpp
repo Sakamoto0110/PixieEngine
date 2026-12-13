@@ -17,6 +17,18 @@ namespace pixie {
 
 class ComponentTypes;
 
+enum class SceneDimension { Legacy, TwoD, ThreeD };
+
+PIXIE_RUNTIME_API SceneDimension GetSceneDimension(const World& world);
+/// The required world dimension for a built-in component. Legacy means available in any world.
+PIXIE_RUNTIME_API SceneDimension ComponentSceneDimension(std::string_view component);
+/// Checks existing storage and world settings before publishing a typed scene.
+PIXIE_RUNTIME_API std::string ValidateSceneDimension(const World& world, const ComponentTypes& types,
+                                                    SceneDimension dimension);
+/// Returns a typed scene document after checking its contents, or an error and empty text.
+PIXIE_RUNTIME_API std::string SceneTextWithDimension(std::string_view text, SceneDimension dimension,
+                                                   std::string& error);
+
 // Makes an entity part of the scene, under an ID that stays the same through saving and loading.
 // Only entities with one are saved; what project code generates while building (boids from a
 // count) has none, and is built again instead. 0 is never an ID. The World finds its scene entities

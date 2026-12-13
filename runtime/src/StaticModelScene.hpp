@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pixie/core/FramebufferSize.hpp"
+#include "pixie/render/2d/Camera2D.hpp"
 #include "pixie/render/3d/MeshRenderer3D.hpp"
 #include "pixie/runtime/ModelAsset3D.hpp"
 
@@ -15,6 +16,7 @@
 namespace pixie {
 
 class World;
+class Input;
 
 // Model resources belong to the project session, independently of any one World.
 class StaticModelScene {
@@ -25,8 +27,10 @@ public:
     void SetFolder(const std::filesystem::path& folder);
     void Reset();
     void ClearPresses();
+    void FrameOnNextDraw(bool editing);
+    void Navigate(FramebufferSize size, const Input& input, double seconds);
     static bool HasVisibleModels(const World& world);
-    void Draw(const World& world, FramebufferSize size);
+    void Draw(const World& world, FramebufferSize size, bool editing);
     bool Reimport(const World& world, std::span<const StaticModelInstance3D> savedPlacements,
                   std::string_view reference, const std::filesystem::path& staged, std::string& error);
     std::string Inspect(const World& world, entt::entity entity, std::string_view socket, std::string& error);
@@ -34,6 +38,12 @@ public:
               bool editing, std::string& replacement, std::string& error);
 
 private:
+    struct Framing {
+        pxVec3 center;
+        double radius;
+        double distance;
+    };
+
     struct Model;
     Model* Get(std::string_view reference);
     const Model* Button(const StaticModelInstance3D& instance, ButtonShape3D shape, std::string& error);
@@ -47,6 +57,10 @@ private:
     struct LabelResource { Texture texture; bool used = true; };
     std::map<std::pair<ButtonShape3D, std::string>, LabelResource> labels_;
     std::map<std::pair<entt::entity, std::string>, std::chrono::steady_clock::time_point> presses_;
+    std::optional<Framing> editFrame_, playFrame_;
+    Camera2D editorNavigation_;
+    pxVec3 editorTranslation_{0.0};
+    glm::dquat editorOrientation_;
     MeshRenderer3D renderer_;
     bool rendererAttempted_ = false;
     bool rendererReady_ = false;

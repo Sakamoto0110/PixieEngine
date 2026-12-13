@@ -329,6 +329,11 @@ std::string WriteProjectFile(const std::filesystem::path& path, const ProjectFil
 }
 
 std::string CreateProjectDestination(OpenedProject& project, std::string_view name, DestinationId& id) {
+    return CreateProjectDestination(project, name, SceneDimension::Legacy, id);
+}
+
+std::string CreateProjectDestination(OpenedProject& project, std::string_view name,
+                                     SceneDimension dimension, DestinationId& id) {
     if (!IsProjectDestinationName(name)) return "invalid independent destination name";
     const std::scoped_lock lock(destinationCatalogMutex);
     auto updated = OpenProjectFolder(project.folder);
@@ -352,7 +357,12 @@ std::string CreateProjectDestination(OpenedProject& project, std::string_view na
     std::filesystem::create_directories(path.parent_path(), ec);
     if (ec) return std::format("could not create the independent scene directory: {}", ec.message());
     if (auto problem = ValidateDestinations(updated.file, updated.folder); !problem.empty()) return problem;
-    const auto saved = SaveTextFile(R"({"format":"pixie-scene","version":2,"sceneScopes":[],"entities":[]})" "\n", path);
+    std::string text = R"({"format":"pixie-scene","version":2,"sceneScopes":[],"entities":[]})" "\n";
+    if (dimension != SceneDimension::Legacy) {
+        text = SceneTextWithDimension(text, dimension, error);
+        if (text.empty()) return error;
+    }
+    const auto saved = SaveTextFile(text, path);
     if (!saved.ok) return saved.error;
     if (auto problem = WriteProjectFile(updated.path, updated.file); !problem.empty()) {
         std::filesystem::remove(path, ec);
@@ -381,6 +391,10 @@ std::string RenameProjectDestination(OpenedProject& project, DestinationId id, s
 }
 
 OpenedProject CreateProjectFolder(const std::filesystem::path& folder) {
+    return CreateProjectFolder(folder, SceneDimension::Legacy);
+}
+
+OpenedProject CreateProjectFolder(const std::filesystem::path& folder, SceneDimension dimension) {
     const std::string name = FolderName(folder);
     if (name.empty()) {
         return Failed(std::format("{} has no name to give the project", PathText(folder)));
@@ -406,11 +420,19 @@ OpenedProject CreateProjectFolder(const std::filesystem::path& folder) {
     ComponentTypes types;
     DescribeRuntimeComponents(types);
     World world(1);
-    Entity shape = world.Create("shape");
-    shape.Add<Transform2D>();
-    shape.Add<Shape>(Shape{ShapeKind::Circle, pxVec2(40.0, 40.0), pxColorRgba(110, 170, 255)});
-    AddToScene(shape);
-    if (const SceneReport saved = SaveSceneFile(world, types, folder / FromText(project.startScene)); !saved.ok) {
+    if (dimension != SceneDimension::ThreeD) {
+        Entity shape = world.Create("shape");
+        shape.Add<Transform2D>();
+        shape.Add<Shape>(Shape{ShapeKind::Circle, pxVec2(40.0, 40.0), pxColorRgba(110, 170, 255)});
+        AddToScene(shape);
+    }
+    auto scene = WriteScene(world, types);
+    if (dimension != SceneDimension::Legacy) {
+        std::string problem;
+        scene = SceneTextWithDimension(scene, dimension, problem);
+        if (scene.empty()) return Failed(std::move(problem));
+    }
+    if (const SceneReport saved = SaveTextFile(scene, folder / FromText(project.startScene)); !saved.ok) {
         return Failed(saved.error);
     }
     const std::filesystem::path path = folder / FromText(name + std::string(kProjectExtension));

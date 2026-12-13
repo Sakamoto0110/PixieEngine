@@ -35,6 +35,44 @@
 
 using namespace pixie;
 
+TEST(TypedWorldsKeepTheirDimensionAndRefuseIncompatibleSceneContent) {
+    ComponentTypes types;
+    DescribeRuntimeComponents(types);
+    constexpr std::string_view mixed = R"({"format":"pixie-scene","version":1,"seed":43,"entities":[
+        {"id":"a","name":"Desk","components":{"StaticModel3D":{"model":"models/desk.glb"},"InputTriggers":{"bindings":[]}}},
+        {"id":"b","name":"Marker","components":{"Transform2D":{}}}
+    ]})";
+    World compatible;
+    CHECK(ReadScene(compatible, types, mixed).ok);
+    CHECK(GetSceneDimension(compatible) == SceneDimension::Legacy);
+    CHECK(!nlohmann::json::parse(WriteScene(compatible, types)).contains("worldDimension"));
+
+    std::string error;
+    CHECK(SceneTextWithDimension(mixed, SceneDimension::TwoD, error).empty());
+    CHECK(error.find("StaticModel3D") != std::string::npos && error.find("Desk") != std::string::npos);
+    CHECK(SceneTextWithDimension(mixed, SceneDimension::ThreeD, error).empty());
+    CHECK(error.find("Transform2D") != std::string::npos && error.find("Marker") != std::string::npos);
+
+    auto document = nlohmann::json::parse(mixed);
+    document["entities"].erase(1);
+    const auto threeDimensional = SceneTextWithDimension(document.dump(), SceneDimension::ThreeD, error);
+    World world;
+    CHECK(ReadScene(world, types, threeDimensional).ok);
+    CHECK(GetSceneDimension(world) == SceneDimension::ThreeD);
+    const auto before = WriteScene(world, types);
+    CHECK(nlohmann::json::parse(before)["worldDimension"] == "3d");
+    const auto geometry2D = R"({"format":"pixie-entities","version":1,"entities":[
+        {"id":"b","components":{"Sprite":{},"Transform2D":{}}}
+    ]})";
+    CHECK(!ReadEntities(world, types, geometry2D, SceneIds::New).ok);
+    CHECK(!ReadScene(world, types, mixed).ok);
+    CHECK(WriteScene(world, types) == before);
+
+    document["worldDimension"] = "flat";
+    CHECK(!ReadScene(world, types, document.dump()).ok);
+    CHECK(WriteScene(world, types) == before);
+}
+
 TEST(ViewportPanUsesOnlyMotionBetweenMiddleButtonEdges) {
     Input input;
     Camera2D camera;

@@ -81,6 +81,7 @@ bool ProjectSession::OpenProject(const std::filesystem::path& folder) {
     playedFrom_.clear();
     retainedEdit_.reset();
     mode_ = SessionMode::Edit;
+    models_->FrameOnNextDraw(true);
     unsaved_ = false;
     if (!sameProject) { SetViewportEnvironment({}); SetViewportCamera({}); }
     error_.clear();
@@ -186,6 +187,45 @@ bool ProjectSession::EditModelButton(entt::entity entity, std::string_view reque
     return true;
 }
 
+bool ProjectSession::HasVisibleStaticModels() const {
+    return world_ && StaticModelScene::HasVisibleModels(*world_);
+}
+
+ViewportDimension ProjectSession::ResolvedViewportDimension() const {
+    if (world_) {
+        const auto dimension = GetSceneDimension(*world_);
+        if (dimension == SceneDimension::TwoD) return ViewportDimension::TwoD;
+        if (dimension == SceneDimension::ThreeD) return ViewportDimension::ThreeD;
+    }
+    if (viewportDimension_ != ViewportDimension::Automatic) return viewportDimension_;
+    return HasVisibleStaticModels() ? ViewportDimension::ThreeD : ViewportDimension::TwoD;
+}
+
+bool ProjectSession::FrameStaticModels() {
+    if (mode_ != SessionMode::Edit || ResolvedViewportDimension() != ViewportDimension::ThreeD || !HasVisibleStaticModels())
+        return false;
+    models_->FrameOnNextDraw(true);
+    return true;
+}
+
+bool ProjectSession::SetSceneDimension(SceneDimension dimension) {
+    error_.clear();
+    if (!opened_ || mode_ != SessionMode::Edit || !world_) {
+        error_ = "Open a project in Edit to set the world dimension.";
+        return false;
+    }
+    if (dimension != SceneDimension::TwoD && dimension != SceneDimension::ThreeD) {
+        error_ = "Choose a 2D or 3D world.";
+        return false;
+    }
+    if (dimension == GetSceneDimension(*world_)) return true;
+    RefreshAuthoringPreview();
+    const auto text = SceneTextWithDimension(WriteScene(*world_, types_), dimension, error_);
+    if (text.empty() || !RestoreAuthoredScene(text, nullptr, true, true)) return false;
+    BeginAuthoredMutation();
+    return true;
+}
+
 namespace {
 
 bool ResizeSceneTarget(RenderTarget& target, FramebufferSize size, const World& world) {
@@ -257,13 +297,21 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
             warnings = report.warnings;
         }
         const int authoredFormat = SceneFormatVersion(*candidate);
-        AddSpriteAnimationStep(*candidate, images_);
+        const auto dimension = GetSceneDimension(*candidate);
+        if (dimension != SceneDimension::ThreeD) AddSpriteAnimationStep(*candidate, images_);
         (candidateProject ? *candidateProject : *project_).Build(*candidate, candidateCamera);
         if (auto* state = candidate->Registry().ctx().find<detail::DestinationRuntime>()) state->payload.reset();
-        // After the project's Build, so a project that adds the step itself keeps its place.
-        AddParticleStep(*candidate);
-        InstallSceneMovement2D(*candidate);
-        SyncSceneMovement2D(*candidate);
+        if (auto problem = ValidateSceneDimension(*candidate, candidateProject ? candidateTypes : types_, dimension);
+            !problem.empty()) {
+            error_ = std::move(problem);
+            return false;
+        }
+        if (dimension != SceneDimension::ThreeD) {
+            // After Build so a project that adds the step itself keeps its place.
+            AddParticleStep(*candidate);
+            InstallSceneMovement2D(*candidate);
+            SyncSceneMovement2D(*candidate);
+        }
         if (candidateProject) {
             if (SceneFormatVersion(*candidate) != authoredFormat) throw std::runtime_error("candidate Build changed the authored scene format");
             if (!types_.SameSchema(candidateTypes)) throw std::runtime_error("candidate component schema changed during Build");
@@ -272,7 +320,7 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
                 return false;
             }
         }
-        if (validateMovement) {
+        if (validateMovement && dimension != SceneDimension::ThreeD) {
             const auto problems = SceneMovementErrors2D(*candidate);
             if (!problems.empty()) {
                 error_ = std::format("candidate movement is invalid: {}", problems.front());
@@ -303,8 +351,10 @@ bool ProjectSession::BuildDestination(bool resetCamera, std::string_view sceneTe
     // No handle into the old World remains valid after this point. A failed read never reaches it.
     // Publish only after the read, project Build and requested movement admission succeed.
     input_.EndUpdate();
+    const bool dimensionChanged = world_ && GetSceneDimension(*world_) != GetSceneDimension(*candidate);
     world_.swap(candidate);
     models_->ClearPresses();
+    if (resetCamera || dimensionChanged) models_->FrameOnNextDraw(mode_ == SessionMode::Edit && !retainEdit);
     images_.SetAnimationTime(world_->Elapsed());
     authoringPreviewDirty_ = false;
     if (candidateProject) {
@@ -396,6 +446,7 @@ bool ProjectSession::Play() {
     playedFrom_.swap(nextPlayedFrom);
     sceneText_.swap(nextSceneText);
     mode_ = SessionMode::Play;
+    models_->FrameOnNextDraw(false);
     paused_ = false;
     stepper_.Drop();
     return true;
@@ -523,7 +574,10 @@ void ProjectSession::Update(double delta, const Input& input) {
 
 void ProjectSession::Advance(double frameDelta) {
     if (mode_ == SessionMode::Edit) {
-        PanAndZoom(camera_, input_);
+        if (ResolvedViewportDimension() == ViewportDimension::ThreeD)
+            models_->Navigate(camera_.Viewport(), input_, frameDelta);
+        else
+            PanAndZoom(camera_, input_);
         input_.EndUpdate();
         return;
     }
@@ -569,6 +623,13 @@ void ProjectSession::Render(double alpha) {
     shapes_.SetPolygonAntialiasing(polygonAntialiasingOverride_.value_or(DefaultPolygonAntialiasing()));
     const Camera2D camera = ResolvedCamera().camera;
     const pxColorRgba background = project_->Background();
+    const auto dimension = GetSceneDimension(*world_);
+    if (dimension == SceneDimension::ThreeD) {
+        pixie::ClearColor(background.r / 255.0f, background.g / 255.0f, background.b / 255.0f, 1.0f);
+        if (HasVisibleStaticModels()) models_->Draw(*world_, camera.Viewport(), mode_ == SessionMode::Edit);
+        DrawScreenLayer(camera);
+        return;
+    }
     const ViewportEnvironment2D environment = ResolveViewportEnvironment2D(*world_, environmentSelection_);
     const bool fallback = environment.kind == EnvironmentResolutionKind2D::RemovedSceneFallback;
     if (fallback && !environmentFallbackReported_) LogWarning(environment.diagnostic);
@@ -667,9 +728,11 @@ void ProjectSession::Render(double alpha) {
             telemetry.RecordTiming(lightingMetrics_.gpuCombine, gpu.combine);
         }
     }
-    if (StaticModelScene::HasVisibleModels(*world_)) {
+    const bool editing = mode_ == SessionMode::Edit;
+    if (dimension == SceneDimension::Legacy && HasVisibleStaticModels() &&
+        (!editing || ResolvedViewportDimension() == ViewportDimension::ThreeD)) {
         shapes_.Flush(camera.MakeView());
-        models_->Draw(*world_, camera.Viewport());
+        models_->Draw(*world_, camera.Viewport(), editing);
     }
     if (mode_ == SessionMode::Edit) {
         SyncSceneMovement2D(*world_);
@@ -683,6 +746,10 @@ void ProjectSession::Render(double alpha) {
     project_->DrawOverlay(*world_, shapes_, camera);
     shapes_.Flush(camera.MakeView());
 
+    DrawScreenLayer(camera);
+}
+
+void ProjectSession::DrawScreenLayer(const Camera2D& camera) {
     ScreenCanvas screen(camera, shapes_, paths_, sprites_, text_, images_, fonts_);
     project_->DrawScreen(*world_, screen);
     screen.FlushLayer();

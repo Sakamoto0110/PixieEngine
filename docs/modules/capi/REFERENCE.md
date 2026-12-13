@@ -497,6 +497,17 @@ units, zoom in pixels per world unit, and source (0 free, 1 entity, 2 Scene defa
 disabled references retain intent and produce a diagnostic. Drawing, coordinates, picking
 and gizmos use the resolved camera. `pixie_viewport_free_camera_get/set` access the separate
 navigation state with finite coordinates and zoom in [0.0001, 10000].
+`pixie_viewport_has_static_models` reports whether a session contains visible
+static placements. `pixie_viewport_frame_static_models` fits them on the next
+Edit render and preserves the free camera's 2D state.
+`pixie_viewport_dimension_get/set` expose the Edit dimension independently of
+its resolved value. Automatic mode chooses 3D for visible model placements.
+The 2D and 3D navigation states remain independent when the mode changes.
+`pixie_scene_dimension_get/set` read and change the active scene's saved
+classification. A typed world fixes the effective Edit camera. Classification
+checks existing content before publishing the scene. `pixie_type_scene_dimension`
+reports a component's required dimension, or zero for a dimension-neutral type.
+The typed project and destination creation functions accept 1 for 2D and 2 for 3D.
 
 Presentation migration and settings edits are complete candidate documents. Canonical and
 legacy lighting representations cannot coexist. Environment, view and renderer values have
