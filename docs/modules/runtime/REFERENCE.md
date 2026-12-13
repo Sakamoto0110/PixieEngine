@@ -1745,10 +1745,12 @@ present in the project.
 
 The static GLB placement uses the session's preview light. To light imported
 meshes with game-owned directional, point, or spot lights, submit placements
-and `Lighting3D` through `MeshRenderer3D`. Blender lamps do not become runtime
-lights on import. Use `CollisionWorld3D::AddStaticMesh` to register imported
-triangles for raycasts and capsule movement. Blender rigid bodies do not become
-runtime bodies through this import path.
+and `Lighting3D` through `MeshRenderer3D`. Export with punctual lights and
+Draco compression disabled. The importer rejects GLBs that require
+`KHR_lights_punctual` or `KHR_draco_mesh_compression`. Optional punctual-light
+data has no effect on the preview. Use `CollisionWorld3D::AddStaticMesh` to
+register imported triangles for raycasts and capsule movement. Blender rigid
+bodies remain in the authored Blender scene.
 
 ### Assembly sockets
 
