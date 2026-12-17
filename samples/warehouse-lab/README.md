@@ -35,7 +35,7 @@ cmake -S samples/warehouse-lab -B build-warehouse -G 'Ninja Multi-Config' `
     "-DPIXIE_SDK_ROOT=$sdk" -DPIXIE_SDK_PROFILE=local-development `
     -DCMAKE_CONFIGURATION_TYPES=Release "-DPIXIE_OUTPUT_ROOT=$engine/build-warehouse/bin"
 cmake --build build-warehouse --config Release --target WarehouseLab
-./build-warehouse/bin/Release/WarehouseLab.exe --project "$engine/samples/warehouse-lab/Warehouse Lighting Lab.pixie"
+./build-warehouse/bin/Release/WarehouseLab.exe --project "$engine/samples/warehouse-lab"
 ```
 
 | Input | Action |
