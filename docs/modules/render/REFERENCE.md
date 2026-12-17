@@ -167,11 +167,20 @@ and a stylized grazing-angle reflection. `glassEdgeStrength` controls the
 reflection on blended surfaces.
 
 `Lighting3D` combines ambient light with up to 32 directional, point or spot
-lights. Supply `shadow` and optionally `secondaryShadow` for two distinct
-directional or spot lights. Each `ShadowView3D` controls its own coverage and
-bias.
+lights. Use `shadow`, `secondaryShadow`, and the borrowed `additionalShadows`
+span for up to 24 distinct directional or spot shadow views. Each
+`ShadowView3D` supplies the light index, coverage, and bias. The renderer
+grows its shadow texture array when a frame needs more layers.
 Opaque and masked meshes can cast into the shadow map. Draws can opt out of
 receiving shadows.
+
+`Lighting3D::indirect` accepts an optional diffuse irradiance volume from
+a caller-owned solver. The renderer samples an RGBA16F array with six
+directional lobes per grid slice and uses the stored directional distances
+to reduce interpolation through walls. It resolves the contribution over
+opaque and masked draws with an equal-depth additive pass. A timestamp
+query ring records the pass independently of shadow and direct lighting
+draws.
 
 `ParticleRenderer3D` draws depth-tested instanced discs and streaks in world
 space. Set a particle's `streak` vector to give it an oriented centerline;

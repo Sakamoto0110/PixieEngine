@@ -83,4 +83,3 @@ Open the native player console with F3+C. Use `help` to list commands and `cls` 
 clear the output. Page Up and Page Down move through the output. The project
 starts with analytic polygon antialiasing. `-aa off`, `-aa analytic`, and
 `-aa default` control the current run. Opening the console clears its log.
-

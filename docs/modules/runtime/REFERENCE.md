@@ -1717,10 +1717,11 @@ binary model. They keep parent-first nodes, local matrices, names and node
 `extras`, including meshless nodes. Several nodes can reference the same
 mesh in mesh space. Materials use `TEXCOORD_0`, sampler settings and embedded
 PNG, JPEG or WebP images. Base color uses sRGB, and normal and ORM maps use
-linear channels. Authored tangents orient the normal map.
+linear channels. Authored tangents orient the normal map. The glTF
+`emissiveFactor` supplies the material's linear self-emission color.
 
 The compatibility functions `DecodeStaticGlb` and `LoadStaticGlb` return
-transformed triangle parts and base-color appearance. They bake node
+transformed triangle parts and material factors. They bake node
 transforms into positions and normals and correct mirrored winding. Use the
 model API when a consumer needs to manipulate nodes or bind to metadata.
 
@@ -1732,6 +1733,10 @@ placement keeps the camera pose fixed. In Edit, a typed World selects its
 matching camera. Legacy scenes can switch between independently tracked
 2D and 3D views. The 3D view supports
 middle-button pan, pointer-centered wheel zoom and right-button free flight.
+`RenderToTarget` and `RenderViewportToTarget` use up to 4× MSAA by default
+when drawing static 3D models. The viewport falls back to single-sample
+rendering if the driver cannot provide a multisampled color and depth
+target. The existing analytic polygon antialiasing option applies to 2D.
 `ProjectSession::FrameStaticModels` fits the current bounds again. The session uses
 shared uploaded meshes and materials
 for every reference to the same file. In a typed 3D World the models draw
@@ -1751,6 +1756,31 @@ Draco compression disabled. The importer rejects GLBs that require
 data has no effect on the preview. Use `CollisionWorld3D::AddStaticMesh` to
 register imported triangles for raycasts and capsule movement. Blender rigid
 bodies remain in the authored Blender scene.
+
+A game using `StaticModel3D` can install `WorldView3D` in its World's
+registry context. Its frame callback supplies the gameplay view and lighting
+to the static model pass in Play. The Editor uses the free camera and preview
+light in Edit. The callback receives the current framebuffer size on each
+draw, and the light span must remain valid through that draw.
+The optional `ExteriorSky3D` lighting term adds hemispheric fill and
+polished-material sky reflections outside the provided interior bounds.
+
+Set `WorldView3D::indirect` to a persistent `GIRequest3D` to enable the
+bounded experimental GI solver in Play. Set the world-space grid bounds
+and advance `revision` when participating geometry or lights change.
+Optional `indirectGeometry` and `indirectLight` predicates select snapshot
+inputs. Settings and returned statistics are accessed on the main thread.
+A CPU worker receives immutable snapshots and processes a bounded work
+slice per render tick. Completed volumes are uploaded on the render
+thread. The warehouse sample exposes the three algorithms, settings,
+and clocks in its Play HUD.
+
+Set `WorldView3D::capturesPointer` to request relative pointer input in a
+typed 3D World. The player applies the request to its window. The Editor
+honors it while its focused viewport forwards game input. Hosts can query
+the optional `pixie_viewport_captures_pointer` C API export. A stopped or
+paused session releases the request. The warehouse sample uses these hooks
+for its first-person camera, authored props, sun, pendants, and moving beam.
 
 ### Assembly sockets
 
