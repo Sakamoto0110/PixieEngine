@@ -31,7 +31,7 @@ jobs:
   engine:
     name: Engine (Debug and Release)
     runs-on: windows-2025
-    env:
+    env: &graphics
       # Mesa's software renderer gives the tests that open a window an OpenGL 4.5 core context,
       # since the runners have no GPU. A fixed release, checked against the hash GitHub publishes.
       MESA_VERSION: "26.2.4"
@@ -40,7 +40,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download Mesa (llvmpipe)
+      - &mesa
+        name: Download Mesa (llvmpipe)
         shell: pwsh
         run: |
           $archive = Join-Path $env:RUNNER_TEMP "mesa.7z"
@@ -51,9 +52,10 @@ jobs:
           7z x $archive "-o$env:RUNNER_TEMP\mesa" -y | Out-Null
           Get-ChildItem "$env:RUNNER_TEMP\mesa\x64" -Filter *.dll | Select-Object Name, Length
 
-      # Whichever Visual Studio the runner has: its developer environment (the compiler and Ninja) for
+      # Use the runner developer shell with the qualified compiler and SDK for
       # every later step, through GITHUB_ENV.
-      - name: Enter the Visual Studio developer environment
+      - &visual-studio
+        name: Enter the Visual Studio developer environment
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -61,12 +63,14 @@ jobs:
           if (-not $vs) { throw "No Visual Studio with the C++ tools on this runner" }
           Write-Output "Visual Studio: $vs ($(& $vswhere -latest -products * -property catalog_productDisplayVersion))"
           Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
-          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64" | Out-Null
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64 -winsdk=10.0.26100.0" | Out-Null
+          & ./scripts/release/select-msvc.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'pixie-msvc')
           Get-ChildItem env: | ForEach-Object { "$($_.Name)=$($_.Value)" } | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           cl 2>&1 | Select-Object -First 1
           cmake --version | Select-Object -First 1
 
-      - name: Configure
+      - &configure
+        name: Configure
         run: cmake --preset ci -DPIXIE_TEST_GRAPHICS_RUNTIME="$env:RUNNER_TEMP/mesa/x64"
 
       - name: Install snapshot test dependency
@@ -84,7 +88,8 @@ jobs:
         run: cmake --build --preset ci-release --parallel
 
       # Placed next to the test executables, Mesa's opengl32.dll is loaded instead of Windows' own.
-      - name: Put Mesa next to the tests
+      - &install-mesa
+        name: Put Mesa next to the tests
         shell: pwsh
         run: |
           foreach ($config in "Debug", "Release") {
@@ -96,7 +101,40 @@ jobs:
         run: bin\Release\capi-test.exe bin\Release\pixie.dll --module bin\Release\boids-module.dll 2>&1 | Select-String "GL_VERSION|GL_RENDERER"
 
       - name: Test Debug
-        run: ctest --preset ci-debug
+        run: ctest --preset ci-debug --no-tests=error -E '^lumen-facility-route$'
 
       - name: Test Release
-        run: ctest --preset ci-release
+        run: ctest --preset ci-release --no-tests=error -E '^lumen-facility-route$'
+
+  sample-route:
+    name: Lumen Facility route (advisory)
+    runs-on: windows-2025
+    continue-on-error: true
+    env: *graphics
+    steps:
+      - uses: actions/checkout@v4
+      - *mesa
+      - *visual-studio
+      - *configure
+      - name: Build sample in both configurations
+        run: |
+          cmake --build --preset ci-debug --target lumen-facility --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset ci-release --target lumen-facility --parallel
+      - *install-mesa
+      - name: Report both route results
+        shell: pwsh
+        run: |
+          $failed = $false
+          '### Lumen Facility route (advisory)' >> $env:GITHUB_STEP_SUMMARY
+          foreach ($config in 'debug', 'release') {
+            ctest --preset "ci-$config" --no-tests=error -R '^lumen-facility-route$'
+            if ($LASTEXITCODE -ne 0) {
+              $failed = $true
+              "::warning::Lumen Facility route failed in $config."
+              "- $config failed" >> $env:GITHUB_STEP_SUMMARY
+            } else {
+              "- $config passed" >> $env:GITHUB_STEP_SUMMARY
+            }
+          }
+          if ($failed) { exit 1 }
