@@ -6,6 +6,7 @@
 
 #include <array>
 #include <bit>
+#include <optional>
 
 namespace model_fixture {
 
@@ -14,7 +15,8 @@ inline void AppendU32(std::vector<std::uint8_t>& bytes, std::uint32_t word) {
 }
 
 inline std::vector<std::uint8_t> TestGlb(std::uint8_t lastIndex,
-    std::array<std::uint8_t, 4> texel = {240, 80, 12, 255}, std::string_view secondSocket = {}) {
+    std::array<std::uint8_t, 4> texel = {240, 80, 12, 255}, std::string_view secondSocket = {},
+    std::optional<std::array<float, 3>> emission = {}) {
     using Json = nlohmann::json;
     auto json = Json::parse(R"json({
         "asset":{"version":"2.0"},
@@ -37,6 +39,7 @@ inline std::vector<std::uint8_t> TestGlb(std::uint8_t lastIndex,
                      {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"},
                      {"bufferView":3,"componentType":5123,"count":3,"type":"SCALAR"}]
     })json");
+    if (emission) json["materials"][0]["emissiveFactor"] = *emission;
     if (!secondSocket.empty()) {
         json["nodes"][0]["children"] = {1, 2, 3, 5};
         for (auto node : Json::parse(R"json([

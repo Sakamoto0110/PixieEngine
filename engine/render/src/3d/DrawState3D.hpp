@@ -77,9 +77,9 @@ private:
     GLint program_ = 0, array_ = 0, depthFunction_ = 0, frontFace_ = 0, cullFace_ = 0;
     GLint srcRgb_ = 0, dstRgb_ = 0, srcAlpha_ = 0, dstAlpha_ = 0, blendRgb_ = 0, blendAlpha_ = 0;
     GLint activeTexture_ = 0;
-    GLint textures_[6]{};
-    GLint textureArrays_[6]{};
-    GLint samplers_[6]{};
+    GLint textures_[7]{};
+    GLint textureArrays_[7]{};
+    GLint samplers_[7]{};
     GLboolean depthWrite_ = GL_TRUE;
     GLboolean depthTest_ = glIsEnabled(GL_DEPTH_TEST);
     GLboolean cull_ = glIsEnabled(GL_CULL_FACE);

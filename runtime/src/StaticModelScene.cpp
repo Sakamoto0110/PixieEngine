@@ -1,12 +1,15 @@
 #include "StaticModelScene.hpp"
+#include "IndirectLighting3D.hpp"
 
 #include "pixie/core/Log.hpp"
 #include "pixie/render/RenderTarget.hpp"
 #include "pixie/render/3d/Camera3D.hpp"
 #include "pixie/runtime/ProjectFile.hpp"
+#include "pixie/runtime/Name.hpp"
 #include "pixie/runtime/Scene.hpp"
 #include "pixie/runtime/SceneProject.hpp"
 #include "pixie/runtime/World.hpp"
+#include "pixie/runtime/WorldView3D.hpp"
 
 #include <nlohmann/json.hpp>
 #include <stb_easy_font.h>
@@ -116,11 +119,28 @@ Transform3D Pose(const StaticModelInstance3D& instance) {
             {instance.scaleX, instance.scaleY, instance.scaleZ}};
 }
 
+GLsizei ViewportSampleCount() {
+    bool supportsFour = true;
+    bool supportsTwo = true;
+    for (const GLenum format : {GL_RGBA8, GL_DEPTH_COMPONENT24}) {
+        GLint count = 0;
+        glGetInternalformativ(GL_RENDERBUFFER, format, GL_NUM_SAMPLE_COUNTS, 1, &count);
+        if (count <= 0) return 0;
+        std::vector<GLint> samples(static_cast<std::size_t>(count));
+        glGetInternalformativ(GL_RENDERBUFFER, format, GL_SAMPLES, count, samples.data());
+        supportsFour &= std::ranges::find(samples, 4) != samples.end();
+        supportsTwo &= std::ranges::find(samples, 2) != samples.end();
+    }
+    if (supportsFour) return 4;
+    return supportsTwo ? 2 : 0;
+}
+
 } // namespace
 
 struct StaticModelScene::Model {
     struct Part {
         MeshBuffer3D mesh;
+        std::shared_ptr<const Mesh3D> geometry;
         std::size_t material = 0;
     };
 
@@ -128,6 +148,7 @@ struct StaticModelScene::Model {
         std::string name;
         VisualMaterial3D surface;
         MeshSurfaceMaps3D maps;
+        pxVec3f diffuse;
     };
 
     std::vector<Texture> textures;
@@ -173,16 +194,37 @@ struct StaticModelScene::Model {
         for (const auto& material : decoded->materials) {
             auto surface = material.surface;
             surface.albedo = texture(material.baseColor);
+            pxVec3f diffuse(surface.baseColor);
+            if (material.baseColor) {
+                const auto& image = decoded->images[decoded->textures[*material.baseColor].image];
+                pxVec3f sum(0.0f);
+                std::size_t count = 0;
+                const auto stride = std::max<std::size_t>(1, image.pixels.size() / (4 * 1024));
+                for (std::size_t i = 0; i + 3 < image.pixels.size(); i += stride * 4) {
+                    pxVec3f color{image.pixels[i], image.pixels[i + 1], image.pixels[i + 2]};
+                    color /= 255.0f;
+                    if (surface.albedoSrgb) {
+                        for (int channel = 0; channel < 3; ++channel) {
+                            const auto value = color[channel];
+                            color[channel] = value <= 0.04045f ? value / 12.92f :
+                                std::pow((value + 0.055f) / 1.055f, 2.4f);
+                        }
+                    }
+                    sum += color;
+                    ++count;
+                }
+                if (count) diffuse *= sum / float(count);
+            }
             model->materials.push_back({material.name, surface,
                 {texture(material.normal), texture(material.metallicRoughness), texture(material.occlusion),
-                 material.normalScale, material.occlusionStrength}});
+                 material.normalScale, material.occlusionStrength}, diffuse * (1.0f - surface.metallic)});
         }
         std::vector<Bounds> meshBounds(decoded->meshes.size());
         model->meshes.resize(decoded->meshes.size());
         for (std::size_t mesh = 0; mesh < decoded->meshes.size(); ++mesh) {
             model->meshes[mesh] = std::vector<Part>(decoded->meshes[mesh].size());
             for (std::size_t primitive = 0; primitive < decoded->meshes[mesh].size(); ++primitive) {
-                const auto& source = decoded->meshes[mesh][primitive];
+                auto& source = decoded->meshes[mesh][primitive];
                 auto& part = model->meshes[mesh][primitive];
                 if (!part.mesh.Create(source.mesh, source.tangents) || glGetError() != GL_NO_ERROR) {
                     error = "Cannot upload the GLB mesh.";
@@ -190,6 +232,7 @@ struct StaticModelScene::Model {
                 }
                 part.material = source.material;
                 for (const auto& vertex : source.mesh.vertices) meshBounds[mesh].Include(pxVec3(vertex.position));
+                part.geometry = std::make_shared<Mesh3D>(std::move(source.mesh));
             }
         }
         model->nodes = std::move(decoded->nodes);
@@ -208,7 +251,8 @@ struct StaticModelScene::Model {
     }
 
     void DrawNode(std::vector<MeshPlacement3D>& draws, std::size_t index, const pxMat4& matrix,
-                  pxVec3f tint = pxVec3f(1.0f), const Texture* label = nullptr) const {
+                  pxVec3f tint = pxVec3f(1.0f), const Texture* label = nullptr,
+                  std::vector<GISurface3D>* geometry = nullptr) const {
         if (!nodes[index].mesh) return;
         for (const auto& part : meshes[*nodes[index].mesh]) {
             const auto& material = materials[part.material];
@@ -217,11 +261,13 @@ struct StaticModelScene::Model {
             if (material.name == "Button_CapTop" || material.name == "Button_CapSide") placement.tint = tint;
             if (material.name == "Button_CapTop") placement.label = label;
             draws.push_back(placement);
+            if (geometry && material.surface.alpha != MaterialAlpha3D::Blend)
+                geometry->push_back({part.geometry, pxMat4f(matrix), material.diffuse * placement.tint});
         }
     }
 
     void DrawButton(std::vector<MeshPlacement3D>& draws, const pxMat4& socket, const SocketState& state,
-                    double press, const Texture* label) const {
+                    double press, const Texture* label, std::vector<GISurface3D>* geometry = nullptr) const {
         std::vector<pxMat4> framesInWorld;
         framesInWorld.reserve(nodes.size());
         for (std::size_t index = 0; index < nodes.size(); ++index) {
@@ -230,7 +276,7 @@ struct StaticModelScene::Model {
             if (index == button->cap)
                 local[3] -= local[1] * (press * button->pressTravelMeters);
             framesInWorld.push_back((node.parent ? framesInWorld[*node.parent] : socket) * local);
-            DrawNode(draws, index, framesInWorld.back(), state.tint, label);
+            DrawNode(draws, index, framesInWorld.back(), state.tint, label, geometry);
         }
     }
 };
@@ -248,6 +294,7 @@ void StaticModelScene::SetFolder(const fs::path& folder) {
 }
 
 void StaticModelScene::Reset() {
+    indirect_.reset();
     references_.clear();
     models_.clear();
     ClearPresses();
@@ -256,12 +303,57 @@ void StaticModelScene::Reset() {
     for (auto& [key, label] : labels_) label.texture.Destroy();
     labels_.clear();
     renderer_.Destroy();
+    ReleaseMultisampledViewport();
+    multisampledSize_ = {};
+    viewportSamples_.reset();
     rendererAttempted_ = rendererReady_ = false;
+}
+
+bool StaticModelScene::BindMultisampledViewport(FramebufferSize size) {
+    if (!viewportSamples_) viewportSamples_ = ViewportSampleCount();
+    if (*viewportSamples_ == 0) return false;
+
+    if (size.width != multisampledSize_.width || size.height != multisampledSize_.height) {
+        ReleaseMultisampledViewport();
+        multisampledSize_ = size;
+        const auto makeAttachment = [&](GLenum format, GLenum attachment, GLuint& buffer) {
+            glCreateRenderbuffers(1, &buffer);
+            glNamedRenderbufferStorageMultisample(buffer, *viewportSamples_, format, size.width, size.height);
+            glNamedFramebufferRenderbuffer(multisampledFramebuffer_, attachment, GL_RENDERBUFFER, buffer);
+        };
+        glCreateFramebuffers(1, &multisampledFramebuffer_);
+        makeAttachment(GL_RGBA8, GL_COLOR_ATTACHMENT0, multisampledColor_);
+        makeAttachment(GL_DEPTH_COMPONENT24, GL_DEPTH_ATTACHMENT, multisampledDepth_);
+        if (glCheckNamedFramebufferStatus(multisampledFramebuffer_, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            ReleaseMultisampledViewport();
+            LogWarning("3D viewport: multisampled framebuffer unavailable for this size");
+        }
+    }
+    if (multisampledFramebuffer_ == 0) return false;
+    glBindFramebuffer(GL_FRAMEBUFFER, multisampledFramebuffer_);
+    SetViewport(size);
+    return true;
+}
+
+void StaticModelScene::ResolveMultisampledViewport(const RenderTarget& target) const {
+    // The editor reads a regular texture, and native viewport callers may read its depth.
+    const auto [width, height] = target.Size();
+    glBlitNamedFramebuffer(multisampledFramebuffer_, target.Framebuffer(), 0, 0, width, height,
+                           0, 0, width, height, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+}
+
+void StaticModelScene::ReleaseMultisampledViewport() {
+    if (multisampledFramebuffer_) glDeleteFramebuffers(1, &multisampledFramebuffer_);
+    const std::array attachments{multisampledColor_, multisampledDepth_};
+    if (multisampledColor_ || multisampledDepth_)
+        glDeleteRenderbuffers(static_cast<GLsizei>(attachments.size()), attachments.data());
+    multisampledFramebuffer_ = multisampledColor_ = multisampledDepth_ = 0;
 }
 
 void StaticModelScene::ClearPresses() { presses_.clear(); }
 
 void StaticModelScene::FrameOnNextDraw(bool editing) {
+    if (!editing) indirect_.reset();
     (editing ? editFrame_ : playFrame_).reset();
     if (editing) {
         editorNavigation_ = {};
@@ -619,12 +711,18 @@ bool StaticModelScene::HasVisibleModels(const World& world) {
     return false;
 }
 
-void StaticModelScene::Draw(const World& world, FramebufferSize size, bool editing) {
+void StaticModelScene::Draw(World& world, FramebufferSize size, bool editing) {
     if (size.width <= 0 || size.height <= 0) return;
     const auto now = std::chrono::steady_clock::now();
     std::erase_if(presses_, [&](const auto& item) { return now - item.second >= std::chrono::milliseconds(420); });
     for (auto& [key, label] : labels_) label.used = false;
     std::vector<MeshPlacement3D> draws;
+    const auto* gameplay = editing ? nullptr : world.Registry().ctx().find<WorldView3D>();
+    auto* request = gameplay ? gameplay->indirect : nullptr;
+    if (request && request->settings.IndirectLightingEnabled && !indirect_)
+        indirect_ = std::make_unique<IndirectLighting3D>();
+    const auto needsSnapshot = request && indirect_ && indirect_->NeedsSnapshot(*request, &world);
+    std::vector<GISurface3D> geometry;
     Bounds bounds;
     const auto view = world.Registry().view<const StaticModelInstance3D>();
     for (const auto [entity, instance] : view.each()) {
@@ -637,6 +735,10 @@ void StaticModelScene::Draw(const World& world, FramebufferSize size, bool editi
         bounds.Include(model->bounds, matrix);
         std::vector<bool> hidden(model->nodes.size());
         const auto overrides = Overrides(instance);
+        const auto* name = needsSnapshot ? world.Registry().try_get<const Name>(entity) : nullptr;
+        const bool contributes = needsSnapshot && (!gameplay->indirectGeometry ||
+            gameplay->indirectGeometry(name ? std::string_view(name->value) : std::string_view{}, instance.model));
+        auto* surfaces = contributes ? &geometry : nullptr;
         for (const auto& socket : model->sockets) {
             const auto state = State(overrides, socket.id);
             const bool occupied = state.Occupied(socket);
@@ -646,14 +748,16 @@ void StaticModelScene::Draw(const World& world, FramebufferSize size, bool editi
             if (socket.preview) hidden[*socket.preview] = !occupied || installed;
             if (installed) {
                 const auto frame = matrix * model->frames[socket.node];
-                installed->DrawButton(draws, frame, state, PressDepth(entity, socket.id), Label(socket.shape, state.label));
+                installed->DrawButton(draws, frame, state, PressDepth(entity, socket.id), Label(socket.shape, state.label),
+                                      surfaces);
                 bounds.Include(installed->bounds, frame);
             }
         }
         for (std::size_t index = 0; index < model->nodes.size(); ++index) {
             const auto& node = model->nodes[index];
             hidden[index] = hidden[index] || (node.parent && hidden[*node.parent]);
-            if (!hidden[index]) model->DrawNode(draws, index, matrix * model->frames[index]);
+            if (!hidden[index])
+                model->DrawNode(draws, index, matrix * model->frames[index], pxVec3f(1), nullptr, surfaces);
         }
     }
     for (auto label = labels_.begin(); label != labels_.end();) {
@@ -671,6 +775,37 @@ void StaticModelScene::Draw(const World& world, FramebufferSize size, bool editi
         if (!rendererReady_) LogWarning("Could not create the static model renderer.");
     }
     if (!rendererReady_) return;
+
+    if (gameplay && gameplay->frame) {
+        auto frame = gameplay->frame(size);
+        if (request && indirect_) {
+            std::vector<Light3D> lights;
+            if (needsSnapshot) {
+                for (const auto& light : frame.lighting.lights)
+                    if (!gameplay->indirectLight || gameplay->indirectLight(light)) lights.push_back(light);
+            }
+            frame.lighting.indirect = indirect_->Tick(*request, &world, std::move(geometry), std::move(lights));
+        }
+        ClearDepth();
+        renderer_.DrawPlacements(frame.view, draws, frame.lighting);
+        if (request) {
+            auto& metrics = world.GetTelemetry();
+            const auto& stats = request->statistics;
+            if (request->settings.IndirectLightingEnabled)
+                metrics.RecordTiming(metrics.RegisterTiming("GIUpdateTimeMs"), stats.GIUpdateTimeMs);
+            if (stats.resolvedThisFrame)
+                metrics.RecordTiming(metrics.RegisterTiming("GIResolveTimeMs"), stats.GIResolveTimeMs);
+            if (stats.uploadedThisFrame)
+                metrics.RecordTiming(metrics.RegisterTiming("GIVolumeUploadTimeMs"), stats.GIVolumeUploadTimeMs);
+            metrics.SetGauge(metrics.RegisterGauge("ProbesUpdatedPerFrame", "cells"), double(stats.ProbesUpdatedPerFrame));
+            metrics.SetGauge(metrics.RegisterGauge("GIMemoryUsage", "bytes"), double(stats.GIMemoryUsage));
+            metrics.SetGauge(metrics.RegisterGauge("GIConvergenceTimeMs", "ms"), stats.GIConvergenceTimeMs);
+            metrics.SetGauge(metrics.RegisterGauge("GIRaysTraced", "rays"), double(stats.GIRaysTraced));
+            metrics.SetGauge(metrics.RegisterGauge("GIVirtualPointLights", "lights"), double(stats.GIVirtualPointLights));
+            metrics.SetGauge(metrics.RegisterGauge("GIProgress", "%"), 100.0 * stats.progress);
+        }
+        return;
+    }
 
     const auto center = (bounds.minimum + bounds.maximum) * 0.5;
     const auto radius = std::max(glm::length(bounds.maximum - center), 0.0001);

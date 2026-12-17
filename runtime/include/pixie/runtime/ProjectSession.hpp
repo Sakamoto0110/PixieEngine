@@ -236,6 +236,7 @@ public:
     /// Applies one socket operation. Press is transient and also works in Play mode.
     PIXIE_RUNTIME_API bool EditModelButton(entt::entity entity, std::string_view request, std::string& error);
     PIXIE_RUNTIME_API bool HasVisibleStaticModels() const;
+    PIXIE_RUNTIME_API bool CapturesPointer() const;
     /// Reframes visible models on the next Edit render. Does not change the 2D camera.
     PIXIE_RUNTIME_API bool FrameStaticModels();
     // Session-owned World and screen fonts, with the same lifetime and context rules as images.
@@ -246,6 +247,8 @@ public:
 
 private:
     void RefreshAuthoringPreview();
+    bool DrawsStaticModels() const;
+    void RenderBoundTarget(RenderTarget& target, double alpha);
     void DrawScreenLayer(const Camera2D& camera);
     struct RetainedEdit {
         std::unique_ptr<Project> project;

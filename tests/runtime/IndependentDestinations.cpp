@@ -503,4 +503,3 @@ TEST(CatalogRejectsAmbiguousIdsAndPathsBeforeOpeningAnyPayload) {
     CHECK(valid.ok && valid.file.independentScenes.size() == 2);
     CHECK(valid.file.extras == R"({"kept":{"a":1}})");
 }
-

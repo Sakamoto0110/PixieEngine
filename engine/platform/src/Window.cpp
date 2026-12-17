@@ -70,6 +70,10 @@ bool Window::Create(int width, int height, const std::string& title, bool visibl
 void Window::MakeCurrent() const { glfwMakeContextCurrent(handle_); }
 void Window::Present() const { glfwSwapBuffers(handle_); }
 void Window::SetVsync(bool enabled) const { glfwSwapInterval(enabled ? 1 : 0); }
+void Window::SetCursorCaptured(bool captured) const {
+    const int mode = captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL;
+    if (glfwGetInputMode(handle_, GLFW_CURSOR) != mode) glfwSetInputMode(handle_, GLFW_CURSOR, mode);
+}
 bool Window::ShouldClose() const { return glfwWindowShouldClose(handle_) != GLFW_FALSE; }
 void Window::Close() const { glfwSetWindowShouldClose(handle_, GLFW_TRUE); }
 void Window::PollEvents() const { glfwPollEvents(); }

@@ -137,13 +137,20 @@ private:
         auto& surface = result.surface;
         const auto pbr = material.value("pbrMetallicRoughness", Json::object());
         const auto color = pbr.value("baseColorFactor", std::array<float, 4>{1, 1, 1, 1});
+        if (material.contains("emissiveFactor")) {
+            const auto& factor = material.at("emissiveFactor");
+            Require(factor.is_array() && factor.size() == 3, "GLB emissiveFactor requires three color channels");
+        }
+        const auto emission = material.value("emissiveFactor", std::array<float, 3>{0, 0, 0});
         surface.baseColor = {color[0], color[1], color[2], color[3]};
+        surface.emissive = {emission[0], emission[1], emission[2]};
         surface.metallic = pbr.value("metallicFactor", 1.0f);
         surface.roughness = pbr.value("roughnessFactor", 1.0f);
         surface.doubleSided = material.value("doubleSided", false);
         surface.alphaCutoff = material.value("alphaCutoff", 0.5f);
         const auto unitRange = [](float value) { return value >= 0.0f && value <= 1.0f; };
-        Require(std::ranges::all_of(color, unitRange) && unitRange(surface.metallic) &&
+        Require(std::ranges::all_of(color, unitRange) && std::ranges::all_of(emission, unitRange) &&
+                unitRange(surface.metallic) &&
                 unitRange(surface.roughness) && unitRange(surface.alphaCutoff),
                 "GLB material factors must be between zero and one");
         const auto alpha = material.value("alphaMode", std::string("OPAQUE"));

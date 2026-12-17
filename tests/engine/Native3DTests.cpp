@@ -307,6 +307,24 @@ TEST(Native3DRenderingUsesDepthMaterialsAndShadowCasting) {
             ClearDepth();
             CHECK(renderer.Draw(view, meshes, lighting));
             CHECK(ReadPixel3D(sample->pixel, size)[1] < 55);
+
+            std::array roomLights{sun, sun, sun, sun};
+            for (std::size_t i = 0; i + 1 < roomLights.size(); ++i) roomLights[i].intensity = 0;
+            auto additional = std::array{ShadowView3D{shadowCamera.MakeView(), 2},
+                                         ShadowView3D{shadowCamera.MakeView(), 3}};
+            lighting.lights = roomLights;
+            lighting.shadow = ShadowView3D{shadowCamera.MakeView(), 0};
+            lighting.secondaryShadow = ShadowView3D{shadowCamera.MakeView(), 1};
+            lighting.additionalShadows = additional;
+            ClearDepth();
+            CHECK(renderer.Draw(view, meshes, lighting));
+            CHECK(ReadPixel3D(sample->pixel, size)[1] < 55);
+            additional[1].lightIndex = 2;
+            CHECK(!renderer.Draw(view, meshes, lighting));
+            lighting.additionalShadows = {};
+            ClearDepth();
+            CHECK(renderer.Draw(view, meshes, lighting));
+            CHECK(ReadPixel3D(sample->pixel, size)[1] > 150);
         }
         CHECK(glGetError() == GL_NO_ERROR);
     }

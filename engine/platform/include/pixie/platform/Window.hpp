@@ -29,6 +29,7 @@ public:
     PIXIE_PLATFORM_API void Present() const;
     /// Changes the swap interval for the context current on this thread.
     PIXIE_PLATFORM_API void SetVsync(bool enabled) const;
+    PIXIE_PLATFORM_API void SetCursorCaptured(bool captured) const;
     PIXIE_PLATFORM_API bool ShouldClose() const;
     PIXIE_PLATFORM_API void Close() const;
     PIXIE_PLATFORM_API void PollEvents() const;

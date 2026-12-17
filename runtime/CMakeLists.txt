@@ -19,6 +19,7 @@ add_library(pixie_runtime OBJECT
     src/GameplayCamera.cpp
     src/Hud.cpp
     src/InteractionAffector.cpp
+    src/IndirectLighting3D.cpp
     src/ParticleSpawner.cpp
     src/Culling.cpp
     src/Picking.cpp
@@ -67,4 +68,3 @@ endif()
 
 include(${PROJECT_SOURCE_DIR}/cmake/PixieTargetDefaults.cmake)
 pixie_target_defaults(pixie_runtime)
-

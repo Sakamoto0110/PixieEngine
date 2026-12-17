@@ -268,6 +268,8 @@ PIXIE_API PixieResult pixie_viewport_frame_static_models(PixieSession* session);
 /* Edit navigation dimension. 0 is automatic, 1 is 2D, 2 is 3D. */
 PIXIE_API PixieResult pixie_viewport_dimension_get(PixieSession* session, int32_t* choice, int32_t* resolved);
 PIXIE_API PixieResult pixie_viewport_dimension_set(PixieSession* session, int32_t choice);
+/* Whether active 3D gameplay requests relative pointer input from its host. */
+PIXIE_API int32_t pixie_viewport_captures_pointer(PixieSession* session);
 
 /// Copies the session's PIXIE_PHYSICS_DEBUG_* presentation bits.
 PIXIE_API PixieResult pixie_physics_debug_get(PixieSession* session, uint32_t* flags);

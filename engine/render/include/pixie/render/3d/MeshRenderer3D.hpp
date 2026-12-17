@@ -1,11 +1,13 @@
 #pragma once
 
 #include "pixie/render/3d/Material3D.hpp"
+#include "pixie/render/3d/IndirectLighting3D.hpp"
 #include "pixie/render/3d/Mesh3D.hpp"
 #include "pixie/render/View.hpp"
 #include "pixie/render/gl/ShaderProgram.hpp"
 
 #include <cstddef>
+#include <array>
 #include <optional>
 #include <span>
 #include <vector>
@@ -49,16 +51,29 @@ struct ShadowView3D {
     float bias = 0.001f;
 };
 
+/// Hemispheric daylight and reflections outside one enclosed volume.
+/// The bounds are in world space; sky and ground are linear radiance colors.
+struct ExteriorSky3D {
+    pxVec3f interiorMin;
+    pxVec3f interiorMax;
+    pxVec3f sky;
+    pxVec3f ground;
+};
+
 struct Lighting3D {
     pxVec3f ambient{0.22f};
     std::span<const Light3D> lights;
     std::optional<ShadowView3D> shadow;
     std::optional<ShadowView3D> secondaryShadow;
+    std::optional<ExteriorSky3D> exteriorSky{};
+    std::span<const ShadowView3D> additionalShadows{};
+    GIVolume3D indirect{};
 };
 
 class MeshRenderer3D {
 public:
     static constexpr std::size_t kMaxLights = 32;
+    static constexpr std::size_t kMaxShadows = 24;
 
     PIXIE_RENDER_API ~MeshRenderer3D();
     PIXIE_RENDER_API bool Create(int shadowMapSize = 1024);
@@ -71,6 +86,10 @@ public:
                                          const Lighting3D& lighting = {});
 
 private:
+    bool AllocateShadowLayers(GLsizei count);
+    std::size_t BeginIndirectTimer(GIStatistics3D& statistics);
+    void EndIndirectTimer(std::size_t slot);
+
     struct PreparedDraw {
         MeshPlacement3D placement;
         double viewDepth;
@@ -82,7 +101,12 @@ private:
     GLuint shadowTexture_ = 0;
     GLuint shadowFramebuffer_ = 0;
     int shadowSize_ = 0;
+    GLsizei shadowLayers_ = 0;
     std::vector<PreparedDraw> draws_;
+    std::array<GLuint, 8> indirectQueries_{};
+    std::array<bool, 4> indirectPending_{};
+    std::size_t indirectRead_ = 0;
+    std::size_t indirectWrite_ = 0;
 };
 
 } // namespace pixie

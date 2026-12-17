@@ -17,12 +17,24 @@ TEST(StaticGlbImportsTexturedGeometryWithHierarchyAndMirroredWinding) {
     const auto& translated = model->parts[1];
     CHECK(mirrored.material == 1 && translated.material == 1);
     CHECK(model->materials[1].baseColorImage == 0 && model->materials[1].surface.albedoSrgb);
+    CHECK(model->materials[1].surface.emissive == pxVec3f(0));
     CHECK(model->images[0].pixels[0] == 240);
     CHECK(mirrored.mesh.vertices[1].position == pxVec3f(4, 2, 1));
     CHECK(mirrored.mesh.vertices[1].normal == pxVec3f(0, 0, 1));
     CHECK(mirrored.mesh.vertices[1].uv == pxVec2f(1, 0));
     CHECK(mirrored.mesh.triangles[0].b == 2 && mirrored.mesh.triangles[0].c == 1);
     CHECK(translated.mesh.vertices[1].position == pxVec3f(7, 2, 1));
+}
+
+TEST(StaticGlbPreservesAuthoredEmissiveColor) {
+    std::string error;
+    constexpr std::array emission{1.0f, 0.75f, 0.375f};
+    const auto model = DecodeStaticGlb(TestGlb(2, {240, 80, 12, 255}, {}, emission), error);
+    CHECK(model && error.empty() && model->materials.size() == 2);
+    if (model && model->materials.size() == 2)
+        CHECK(model->materials[1].surface.emissive == pxVec3f(1, 0.75f, 0.375f));
+    constexpr std::array invalid{1.0f, -0.1f, 0.9f};
+    CHECK(!DecodeModelGlb(TestGlb(2, {240, 80, 12, 255}, {}, invalid), error) && !error.empty());
 }
 
 TEST(StaticGlbRejectsTruncationAndInvalidMeshIndices) {

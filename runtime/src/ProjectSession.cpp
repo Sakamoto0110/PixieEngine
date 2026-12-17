@@ -20,6 +20,7 @@
 #include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/SceneMovement2D.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
+#include "pixie/runtime/WorldView3D.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -618,6 +619,21 @@ constexpr double kCullPadding = 32.0;
 
 } // namespace
 
+bool ProjectSession::DrawsStaticModels() const {
+    const auto dimension = GetSceneDimension(*world_);
+    const bool view3D = dimension == SceneDimension::ThreeD ||
+        (dimension == SceneDimension::Legacy &&
+         (mode_ != SessionMode::Edit || ResolvedViewportDimension() == ViewportDimension::ThreeD));
+    return view3D && HasVisibleStaticModels();
+}
+
+bool ProjectSession::CapturesPointer() const {
+    if (!world_ || mode_ != SessionMode::Play || paused_ || GetSceneDimension(*world_) != SceneDimension::ThreeD)
+        return false;
+    const auto* view = world_->Registry().ctx().find<WorldView3D>();
+    return view && view->capturesPointer;
+}
+
 void ProjectSession::Render(double alpha) {
     RefreshAuthoringPreview();
     shapes_.SetPolygonAntialiasing(polygonAntialiasingOverride_.value_or(DefaultPolygonAntialiasing()));
@@ -626,7 +642,7 @@ void ProjectSession::Render(double alpha) {
     const auto dimension = GetSceneDimension(*world_);
     if (dimension == SceneDimension::ThreeD) {
         pixie::ClearColor(background.r / 255.0f, background.g / 255.0f, background.b / 255.0f, 1.0f);
-        if (HasVisibleStaticModels()) models_->Draw(*world_, camera.Viewport(), mode_ == SessionMode::Edit);
+        if (DrawsStaticModels()) models_->Draw(*world_, camera.Viewport(), mode_ == SessionMode::Edit);
         DrawScreenLayer(camera);
         return;
     }
@@ -729,8 +745,7 @@ void ProjectSession::Render(double alpha) {
         }
     }
     const bool editing = mode_ == SessionMode::Edit;
-    if (dimension == SceneDimension::Legacy && HasVisibleStaticModels() &&
-        (!editing || ResolvedViewportDimension() == ViewportDimension::ThreeD)) {
+    if (DrawsStaticModels()) {
         shapes_.Flush(camera.MakeView());
         models_->Draw(*world_, camera.Viewport(), editing);
     }
@@ -747,6 +762,21 @@ void ProjectSession::Render(double alpha) {
     shapes_.Flush(camera.MakeView());
 
     DrawScreenLayer(camera);
+}
+
+void ProjectSession::RenderBoundTarget(RenderTarget& target, double alpha) {
+    if (!target.HasDepth() || !DrawsStaticModels() || !models_->BindMultisampledViewport(target.Size())) {
+        target.Bind();
+        Render(alpha);
+        return;
+    }
+    struct RestoreMultisampling {
+        GLboolean enabled = glIsEnabled(GL_MULTISAMPLE);
+        ~RestoreMultisampling() { if (!enabled) glDisable(GL_MULTISAMPLE); }
+    } restore;
+    glEnable(GL_MULTISAMPLE);
+    Render(alpha);
+    models_->ResolveMultisampledViewport(target);
 }
 
 void ProjectSession::DrawScreenLayer(const Camera2D& camera) {
@@ -824,9 +854,8 @@ unsigned ProjectSession::RenderViewportToTarget(RenderTarget& target, Framebuffe
     viewOverride_ = view;
     SetViewportCamera(camera); SetViewportEnvironment(environment); camera_.SetViewport(size);
     if (size.width <= 0 || size.height <= 0 || !ResizeSceneTarget(target, size, *world_)) return 0;
-    target.Bind();
-    try { Render(alpha); } catch (...) { RenderTarget::BindDefault(); throw; }
-    RenderTarget::BindDefault(); return target.ColorTexture();
+    RenderBoundTarget(target, alpha);
+    return target.ColorTexture();
 }
 
 unsigned ProjectSession::RenderToTarget() {
@@ -838,8 +867,7 @@ unsigned ProjectSession::RenderToTarget(double alpha) {
     if (size.width <= 0 || size.height <= 0 || !ResizeSceneTarget(target_, size, *world_)) {
         return 0;
     }
-    target_.Bind();
-    Render(alpha);
+    try { RenderBoundTarget(target_, alpha); } catch (...) { RenderTarget::BindDefault(); throw; }
     RenderTarget::BindDefault();
     return target_.ColorTexture();
 }

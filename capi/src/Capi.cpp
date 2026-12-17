@@ -935,6 +935,10 @@ PixieResult pixie_viewport_dimension_set(PixieSession* s, int32_t choice) {
     return PIXIE_OK;
 }
 
+int32_t pixie_viewport_captures_pointer(PixieSession* s) {
+    return s != nullptr && s->session.CapturesPointer();
+}
+
 PixieResult pixie_viewport_environment_set(PixieSession* s, int32_t kind, uint64_t scene_id) {
     PIXIE_REQUIRE_SESSION(s);
     if ((kind != PIXIE_ENVIRONMENT_LEGACY_WORLD && kind != PIXIE_ENVIRONMENT_SCENE) ||

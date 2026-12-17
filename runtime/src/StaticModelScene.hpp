@@ -17,6 +17,8 @@ namespace pixie {
 
 class World;
 class Input;
+class RenderTarget;
+class IndirectLighting3D;
 
 // Model resources belong to the project session, independently of any one World.
 class StaticModelScene {
@@ -30,7 +32,9 @@ public:
     void FrameOnNextDraw(bool editing);
     void Navigate(FramebufferSize size, const Input& input, double seconds);
     static bool HasVisibleModels(const World& world);
-    void Draw(const World& world, FramebufferSize size, bool editing);
+    bool BindMultisampledViewport(FramebufferSize size);
+    void ResolveMultisampledViewport(const RenderTarget& target) const;
+    void Draw(World& world, FramebufferSize size, bool editing);
     bool Reimport(const World& world, std::span<const StaticModelInstance3D> savedPlacements,
                   std::string_view reference, const std::filesystem::path& staged, std::string& error);
     std::string Inspect(const World& world, entt::entity entity, std::string_view socket, std::string& error);
@@ -50,6 +54,7 @@ private:
     const Texture* Label(ButtonShape3D shape, const std::string& text);
     double PressDepth(entt::entity entity, std::string_view socket);
     std::filesystem::path Resolve(std::string_view reference, std::string& error) const;
+    void ReleaseMultisampledViewport();
 
     std::filesystem::path folder_;
     std::map<std::filesystem::path, std::unique_ptr<Model>> models_;
@@ -62,6 +67,12 @@ private:
     pxVec3 editorTranslation_{0.0};
     glm::dquat editorOrientation_;
     MeshRenderer3D renderer_;
+    std::unique_ptr<IndirectLighting3D> indirect_;
+    std::optional<GLsizei> viewportSamples_;
+    FramebufferSize multisampledSize_{};
+    GLuint multisampledFramebuffer_ = 0;
+    GLuint multisampledColor_ = 0;
+    GLuint multisampledDepth_ = 0;
     bool rendererAttempted_ = false;
     bool rendererReady_ = false;
 };

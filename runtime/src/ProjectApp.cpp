@@ -36,6 +36,7 @@ void ProjectApp::Update(const FrameTime& time, const Input& input) {
     session_.Resize(window_->GetFramebufferSize());
     const auto revision = session_.WorldRevision();
     session_.Update(time.delta, input);
+    window_->SetCursorCaptured(session_.CapturesPointer());
     resetInput_ = session_.WorldRevision() != revision;
     if (PlayerExitRequested(session_.GetWorld())) window_->Close();
 
