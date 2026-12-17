@@ -2,6 +2,7 @@
 // editor draws them, and read back. Needs an OpenGL 4.5 context, which main opens hidden.
 
 #include "Check.hpp"
+#include "StaticModelGlbFixture.hpp"
 
 #include "pixie/core/Image.hpp"
 #include "pixie/render/2d/LightRenderer.hpp"
@@ -17,6 +18,7 @@
 #include "pixie/runtime/ScreenCanvas.hpp"
 #include "pixie/runtime/Shape.hpp"
 #include "pixie/runtime/Sprite.hpp"
+#include "pixie/runtime/StaticModel3D.hpp"
 #include "pixie/runtime/Transform2D.hpp"
 #include "pixie/runtime/World.hpp"
 
@@ -166,6 +168,177 @@ void AddSomeContent(Lab& lab) {
 }
 
 } // namespace
+
+TEST(ProjectSessionSharesSavedStaticModelsAndKeepsThemOnFailedReimport) {
+    namespace fs = std::filesystem;
+    using namespace pixie;
+    const auto folder = fs::temp_directory_path() /
+        ("pixie-static-model-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto created = CreateProjectFolder(folder);
+    CHECK(created.ok);
+    if (!created.ok) return;
+    CHECK(SaveTextFile(R"({"format":"pixie-scene","version":1,"seed":43,"entities":[]})",
+                       created.StartScenePath()).ok);
+    const auto asset = folder / "prop.glb";
+    const auto staged = folder / "prop.tmp";
+    const auto original = model_fixture::TestGlb(2);
+    CHECK(WriteFileBytes(asset, original));
+
+    auto count = [](const auto& pixels, bool right, bool green) {
+        int total = 0;
+        for (int y = 0; y < kSide; ++y) {
+            const int start = right ? kSide / 2 : 0;
+            for (int x = start; x < start + kSide / 2; ++x)
+                total += Channel(pixels, x, y, green ? 1 : 0) > Channel(pixels, x, y, green ? 0 : 1) + 20;
+        }
+        return total;
+    };
+
+    std::vector<std::uint8_t> savedPreview;
+    {
+        Lab lab({19, 19, 19});
+        CHECK(lab.session->OpenProject(folder));
+        Entity right;
+        for (double x : {-3.0, 3.0}) {
+            auto entity = lab.World().Create(x < 0.0 ? "left prop" : "right prop");
+            entity.Add<StaticModelInstance3D>(
+                StaticModelInstance3D{.model = "prop.glb", .x = x, .rotationZ = x, .scaleY = 1.25});
+            AddToScene(entity);
+            if (x > 0) right = entity;
+        }
+        CHECK(lab.session->Save());
+        savedPreview = lab.Render();
+        CHECK(count(savedPreview, false, false) > 15 && count(savedPreview, true, false) > 15);
+
+        right.Get<StaticModelInstance3D>().x += 2.0;
+        const auto moved = lab.Render();
+        CHECK(moved != savedPreview);
+        bool leftUnchanged = true;
+        for (int y = 0; y < kSide; ++y) {
+            const auto row = static_cast<std::size_t>(y) * kSide * 4;
+            leftUnchanged &= std::equal(savedPreview.data() + row, savedPreview.data() + row + kSide * 2,
+                                       moved.data() + row);
+        }
+        CHECK(leftUnchanged);
+        right.Get<StaticModelInstance3D>().x -= 2.0;
+        CHECK(lab.Render() == savedPreview);
+
+        auto& input = lab.session->GetInput();
+        input.SetCursor(pxPoint(kSide / 2, kSide / 2));
+        input.AddScroll(pxVec2(0.0, 2.0));
+        lab.session->Advance(0.0);
+        const auto zoomed = lab.Render();
+        CHECK(count(zoomed, false, false) > count(savedPreview, false, false));
+        CHECK(count(zoomed, true, false) > count(savedPreview, true, false));
+
+        input.SetMouseButton(static_cast<int>(MouseButton::Middle), true);
+        input.SetCursor(pxPoint(kSide / 2 + 9, kSide / 2));
+        input.SetMouseButton(static_cast<int>(MouseButton::Middle), false);
+        lab.session->Advance(0.0);
+        const auto panned = lab.Render();
+        bool translated = true;
+        for (int y = 0; y < kSide; ++y) {
+            const auto row = static_cast<std::size_t>(y) * kSide * 4;
+            translated &= std::equal(zoomed.data() + row, zoomed.data() + row + (kSide - 9) * 4,
+                                     panned.data() + row + 9 * 4);
+        }
+        CHECK(translated && panned != zoomed);
+        const auto freeCamera = lab.session->GetCamera();
+        CHECK(lab.session->FrameStaticModels());
+        CHECK(lab.Render() == savedPreview);
+        CHECK(lab.session->GetCamera().Center() == freeCamera.Center());
+        CHECK(lab.session->GetCamera().Zoom() == freeCamera.Zoom());
+
+        CHECK(lab.session->ResolvedViewportDimension() == ViewportDimension::ThreeD);
+        lab.session->SetViewportDimension(ViewportDimension::TwoD);
+        const auto flat = lab.Render();
+        CHECK(count(flat, false, false) == 0 && count(flat, true, false) == 0);
+        input.AddScroll(pxVec2(0, 2));
+        lab.session->Advance(0.0);
+        CHECK(lab.session->GetCamera().Zoom() > freeCamera.Zoom());
+        const auto flatZoom = lab.session->GetCamera().Zoom();
+        lab.session->SetViewportDimension(ViewportDimension::ThreeD);
+        CHECK(lab.Render() == savedPreview);
+
+        input.SetMouseButton(static_cast<int>(MouseButton::Right), true);
+        input.SetCursor(pxPoint(kSide / 2 + 34, kSide / 2 - 8));
+        input.SetMouseButton(static_cast<int>(MouseButton::Right), false);
+        lab.session->Advance(0.0);
+        CHECK(lab.Render() != savedPreview);
+        CHECK(lab.session->FrameStaticModels());
+        CHECK(lab.Render() == savedPreview);
+
+        input.SetMouseButton(static_cast<int>(MouseButton::Right), true);
+        input.SetKey(static_cast<int>(Key::W), true);
+        lab.session->Advance(0.1);
+        input.SetKey(static_cast<int>(Key::W), false);
+        input.SetMouseButton(static_cast<int>(MouseButton::Right), false);
+        lab.session->Advance(0.0);
+        const auto flown = lab.Render();
+        CHECK(flown != savedPreview);
+        CHECK(lab.session->GetCamera().Zoom() == flatZoom);
+        lab.session->SetViewportDimension(ViewportDimension::TwoD);
+        CHECK(lab.Render() == flat);
+        lab.session->SetViewportDimension(ViewportDimension::ThreeD);
+        CHECK(lab.Render() == flown);
+        CHECK(lab.session->FrameStaticModels());
+        CHECK(lab.Render() == savedPreview);
+    }
+    {
+        Lab lab({19, 19, 19});
+        CHECK(lab.session->OpenProject(folder));
+        CHECK(lab.Render() == savedPreview);
+        CHECK(lab.session->Play());
+        CHECK(lab.Render() == savedPreview);
+        CHECK(lab.session->StopPlaying());
+
+        std::string error;
+        CHECK(WriteFileBytes(staged, model_fixture::TestGlb(3)));
+        CHECK(!lab.session->ReimportStaticModel("prop.glb", staged, error));
+        CHECK(error.find("triangle index") != std::string::npos && fs::exists(staged));
+        CHECK(lab.Render() == savedPreview);
+        {
+            std::ifstream input(asset, std::ios::binary);
+            const std::vector<std::uint8_t> file{std::istreambuf_iterator<char>(input), {}};
+            CHECK(file == original);
+        }
+
+        CHECK(WriteFileBytes(staged, model_fixture::TestGlb(2, {10, 255, 12, 255})));
+        error.clear();
+        const auto before = WriteScene(lab.World(), lab.session->Types());
+        const bool replaced = lab.session->ReimportStaticModel("prop.glb", staged, error);
+        CHECK(replaced && error.empty() && !fs::exists(staged));
+        CHECK(WriteScene(lab.World(), lab.session->Types()) == before);
+        const auto updated = lab.Render();
+        CHECK(updated != savedPreview);
+        CHECK(count(updated, false, true) > 15 && count(updated, true, true) > 15);
+        CHECK(lab.session->Play());
+        CHECK(lab.Render() == updated);
+        CHECK(lab.session->StopPlaying());
+        const auto worldRevision = lab.session->WorldRevision();
+        CHECK(!lab.session->SetSceneDimension(SceneDimension::TwoD));
+        CHECK(lab.session->WorldRevision() == worldRevision);
+        CHECK(lab.session->Error().find("StaticModel3D") != std::string::npos);
+        CHECK(lab.session->SetSceneDimension(SceneDimension::ThreeD));
+        CHECK(GetSceneDimension(lab.World()) == SceneDimension::ThreeD);
+        CHECK(lab.session->ResolvedViewportDimension() == ViewportDimension::ThreeD);
+        CHECK(lab.Render() == updated);
+        lab.project->screenRect = true;
+        const auto withHud = lab.Render();
+        CHECK(Channel(withHud, 12, 12) == 255 && Channel(updated, 12, 12) == 19);
+        CHECK(lab.session->Save());
+    }
+    {
+        Lab lab({19, 19, 19});
+        CHECK(lab.session->OpenProject(folder));
+        CHECK(GetSceneDimension(lab.World()) == SceneDimension::ThreeD);
+        lab.session->SetViewportDimension(ViewportDimension::TwoD);
+        CHECK(lab.session->ResolvedViewportDimension() == ViewportDimension::ThreeD);
+        const auto reopened = lab.Render();
+        CHECK(count(reopened, false, true) > 15 && count(reopened, true, true) > 15);
+    }
+    fs::remove_all(folder);
+}
 
 TEST(ProjectSessionKeepsPublishedWorldWhenV2CandidateFails) {
     const auto folder = std::filesystem::temp_directory_path() /

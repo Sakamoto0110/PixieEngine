@@ -86,6 +86,7 @@ All under `runtime/include/pixie/runtime/`:
 | `Text.hpp` | `Text`, text in the scene |
 | `TextDrawing.hpp` | `TextBlock`, `TextCorners`, `TextContains`, and `SubmitText` |
 | `UserData.hpp` | `UserDataFolder`, the folder for a game's own files, and `UserDataFolderName` |
+| `Checkpoint.hpp` | Versioned checkpoint slots and restoring independent destinations with game data |
 | `SpriteDrawing.hpp` | `SubmitSprites`, `TextSources`, `SpritePixelSize`, `SpritePoint`, `SpriteLocal`, `SpriteCorners`, `SpriteContains`, `ForEachDrawnInOrder`, and `ForEachSpriteInDrawOrder` |
 | `Name.hpp` | `Name`, an optional label |
 | `ShapeDrawing.hpp` | `SubmitShapes`, the render system for shapes |
@@ -791,10 +792,37 @@ Reentering a destination reloads its saved data with fresh physics, clock and
 triggers. The host clears held game controls after successful publication.
 
 Independent destinations use a fresh Project factory with the cooperative
-candidate lifecycle described below. Code may explicitly share progress values
-through its factory or an owned module value. Keep registry pointers, entity
-handles and simulation resources bound to their World. Build and teardown avoid
-side effects on the live destination or shared progress.
+candidate lifecycle described below. A game can use
+`SetDestinationHandoff(world, payload)` during a live step to supply progress for
+a pending ordinary request. Each update replaces the previous value, and
+`DestinationHandoff(world)` in the candidate Build borrows the latest value.
+The handoff is limited to 4 MiB and remains in memory for that request.
+Keep registry pointers, entity handles and simulation resources bound to their
+World. Build and teardown avoid side effects on the live destination or shared
+progress.
+
+### Save slots and checkpoints
+
+Game code includes [Checkpoint.hpp](../../../runtime/include/pixie/runtime/Checkpoint.hpp).
+A `Checkpoint` pairs the stable destination ID with up to 4 MiB of game-owned
+UTF-8 data. The project chooses which values to record and owns its payload
+schema and version. For example, a game can save the player's position, inventory
+and puzzle flags.
+
+`WriteCheckpoint(path, checkpoint)` atomically replaces an absolute slot path
+in an existing directory, such as one created by `UserDataFolder`, and returns
+an empty string on success. `ReadCheckpoint(path)` returns the checkpoint, a
+diagnostic for unreadable or invalid data, or an empty result for a missing slot.
+Each path identifies a slot. These file functions can also be used in legacy
+projects, with restoration handled by the game.
+
+In an independent project, `RequestCheckpoint(world, checkpoint)` queues a
+restore from `BeforeStep` or a live step, including a rebuild of the current
+destination. During the candidate's `Project::Build`, `CheckpointPayload(world)`
+borrows the saved data. Copy or decode the data during that call and report
+invalid game data by throwing. The replacement is published only after the
+build and movement validation succeed. On failure, the current World remains
+active and `LatestDestinationTransition` carries the refusal diagnostic.
 
 ### Edit and play
 
@@ -989,6 +1017,12 @@ for a sprite with no area). `SpriteCorners` gives the rectangle's corners in wor
 `SpriteContains` tests a point against it. For an atlas-backed sprite, use
 `ResolveSpriteGeometry(sprite, images)` with the geometry overloads of these helpers. The overloads
 that take an authored `Sprite` and an explicit pixel size use its authored pivot.
+
+`Sprite::material` optionally refers to an entity with `RenderMaterial2D` in the same World.
+Its tint multiplies the sprite's RGB and its alpha scales opacity in the color and lighting passes.
+`glassHighlight` adds a stylized reflection across the sprite quad, clipped by the texture's alpha.
+The default material has a neutral tint and zero highlight. An empty or missing reference uses the
+sprite's own appearance. The material leaves sprite dimensions, picking and collision geometry independent.
 
 `SubmitSprites(world, renderer, images, alpha, texts)` submits each entity with a `Transform2D` and
 a `Sprite` to a `SpriteRenderer` (in the engine library), interpolated like shapes, and, with
@@ -1419,6 +1453,13 @@ Use `Transform2D` with one of the following compositions:
 The default authored category is bit 1 and the mask admits all 31 scene bits. Each side’s
 mask must include a bit in the other side’s category. `CollisionLayers2D` supplies names for
 stable slots 1 through 31. Renaming or removing a label leaves stored filter bits in place.
+Each collider, including each enabled shape in a compound, can reference an entity with
+`PhysicsMaterial2D` in the same World. Its friction and restitution take precedence over the
+shape's local coefficients. Local values apply when the reference is empty or its target no
+longer supplies that component. Edits to a shared material reach its colliders on the next
+scene movement sync. Density remains a property of the shape. Sprite appearance uses its own
+material reference.
+
 Without a `PhysicsSettings2D` authority, gravity is `(0, 1100)` world units/s², the scale is
 32 world units per meter, and the solver uses four substeps. Scoped gravity policies resolve
 per entity for supported consumers such as motors and dynamic particles. The shared rigid-body
@@ -1587,7 +1628,8 @@ operations retain their explicit seed/reconstruction semantics.
 `SceneId`, use the authored defaults for an optional Scene scope, or use the host's
 free camera. An unavailable explicit choice falls through to the Scene default,
 then the World default, then the free camera. The choice lasts for that World
-instance. Saving does not persist gameplay choices.
+instance. An independent destination starts with its own World default unless
+its game code selects another camera. Saving does not persist gameplay choices.
 
 The standalone player follows gameplay by default. An embedded host may select
 `CameraSelectionKind2D::Gameplay` for a viewport to show the same game camera.
@@ -1653,6 +1695,126 @@ use that same view. Sprites and shapes lie on the projected plane. HUD elements
 continue in pixel space. See the [render contract](../render/REFERENCE.md#view-and-coordinates).
 
 ## Native 3D runtime
+
+### World dimension
+
+A loadable scene can declare `"worldDimension": "2d"` or
+`"worldDimension": "3d"`. The start World and each independent destination
+declare their own dimension. Logical scopes inside a World inherit it.
+Scenes without the field keep legacy authoring and rendering behavior.
+
+A typed scene admits built-in world components for its dimension and
+dimension-neutral components such as input triggers. Loading, importing a
+fragment, and changing a dimension reject incompatible authored content.
+No components are discarded during classification. A 3D World keeps the
+project's screen layer and HUD. World-space 2D sprites, shape components,
+camera and environmental settings remain part of the 2D World pipeline.
+
+### Static models
+
+`DecodeModelGlb` and `LoadModelGlb` read the default scene of a glTF 2.0
+binary model. They keep parent-first nodes, local matrices, names and node
+`extras`, including meshless nodes. Several nodes can reference the same
+mesh in mesh space. Materials use `TEXCOORD_0`, sampler settings and embedded
+PNG, JPEG or WebP images. Base color uses sRGB, and normal and ORM maps use
+linear channels. Authored tangents orient the normal map. The glTF
+`emissiveFactor` supplies the material's linear self-emission color.
+
+The compatibility functions `DecodeStaticGlb` and `LoadStaticGlb` return
+transformed triangle parts and material factors. They bake node
+transforms into positions and normals and correct mirrored winding. Use the
+model API when a consumer needs to manipulate nodes or bind to metadata.
+
+A scene's `StaticModel3D` component stores a project-relative `model` path, a
+visibility flag, and its position, Euler rotation in degrees, and scale.
+The session draws visible instances in a right-handed, Y-up perspective view.
+It frames their combined bounds on the first 3D draw. Moving or scaling a
+placement keeps the camera pose fixed. In Edit, a typed World selects its
+matching camera. Legacy scenes can switch between independently tracked
+2D and 3D views. The 3D view supports
+middle-button pan, pointer-centered wheel zoom and right-button free flight.
+`RenderToTarget` and `RenderViewportToTarget` use up to 4× MSAA by default
+when drawing static 3D models. The viewport falls back to single-sample
+rendering if the driver cannot provide a multisampled color and depth
+target. The existing analytic polygon antialiasing option applies to 2D.
+`ProjectSession::FrameStaticModels` fits the current bounds again. The session uses
+shared uploaded meshes and materials
+for every reference to the same file. In a typed 3D World the models draw
+before the screen layer and HUD. In a legacy World the models can also
+draw over the 2D world pass. Scene export collects the model and the optional
+`buttonRound`, `buttonSquare` and `buttonRect` GLB references. Set those
+references in the Inspector to supply the project's button assets for the
+placement. When placing a bench, the Editor fills matching sibling
+`button_round.glb`, `button_square.glb` and `button_rect.glb` paths already
+present in the project.
+
+The static GLB placement uses the session's preview light. To light imported
+meshes with game-owned directional, point, or spot lights, submit placements
+and `Lighting3D` through `MeshRenderer3D`. Export with punctual lights and
+Draco compression disabled. The importer rejects GLBs that require
+`KHR_lights_punctual` or `KHR_draco_mesh_compression`. Optional punctual-light
+data has no effect on the preview. Use `CollisionWorld3D::AddStaticMesh` to
+register imported triangles for raycasts and capsule movement. Blender rigid
+bodies remain in the authored Blender scene.
+
+A game using `StaticModel3D` can install `WorldView3D` in its World's
+registry context. Its frame callback supplies the gameplay view and lighting
+to the static model pass in Play. The Editor uses the free camera and preview
+light in Edit. The callback receives the current framebuffer size on each
+draw, and the light span must remain valid through that draw.
+The optional `ExteriorSky3D` lighting term adds hemispheric fill and
+polished-material sky reflections outside the provided interior bounds.
+
+Set `WorldView3D::indirect` to a persistent `GIRequest3D` to enable the
+bounded experimental GI solver in Play. Set the world-space grid bounds
+and advance `revision` when participating geometry or lights change.
+Optional `indirectGeometry` and `indirectLight` predicates select snapshot
+inputs. Settings and returned statistics are accessed on the main thread.
+A CPU worker receives immutable snapshots and processes a bounded work
+slice per render tick. Completed volumes are uploaded on the render
+thread. The warehouse sample exposes the three algorithms, settings,
+and clocks in its Play HUD.
+
+Set `WorldView3D::capturesPointer` to request relative pointer input in a
+typed 3D World. The player applies the request to its window. The Editor
+honors it while its focused viewport forwards game input. Hosts can query
+the optional `pixie_viewport_captures_pointer` C API export. A stopped or
+paused session releases the request. The warehouse sample uses these hooks
+for its first-person camera, authored props, sun, pendants, and moving beam.
+
+### Assembly sockets
+
+In the GLB, a socket is a node with `extras.pixie_role = "socket"`, a unique
+`extras.pixie_id` within the model and `extras.button_shape` of `round`,
+`square` or `rect`. Place its origin at the center of the mounting surface,
+with local +Y pointing out of the panel and +X pointing right. Its direct
+`Outline` child marks the mounting location. A direct child with
+`pixie_role = "button_preview"` and the matching shape supplies default
+occupancy. Identical child names may occur under different sockets.
+
+A reusable button has a `Base` root with `button_shape` and a direct `Cap`
+child with a positive `press_travel_m`. The button mounts in the socket
+frame. Use `Button_CapSide` and `Button_CapTop` for the cap materials.
+Author the top UVs over the whole face. The rectangular label canvas uses a
+3:1 aspect ratio. Labels accept up to 48 printable ASCII characters. An
+action ID is a saved binding for game code. The press preview moves the
+cap along its local −Y and returns it to rest.
+
+Each placement saves independent occupancy, outline visibility, tint, label
+and action settings by socket ID. Occupancy can inherit the asset, be
+explicitly empty or be explicitly installed. Outlines start visible in every
+occupancy. The Inspector exposes these controls and the node hierarchy.
+`ProjectSession::InspectStaticModel` and the private MCP `world.assembly`
+command report the same assembly. Use the placement's scene ID and optionally
+a socket ID with MCP. The returned matrices use column-major order.
+
+`ProjectSession::ReimportStaticModel` takes a staged file beside the existing
+model. It decodes and uploads the replacement before committing the file and
+swapping its shared resources. Reimport preserves slot bindings through
+node name and order changes. It checks the open world and saved project scenes
+for settings that refer to removed or changed sockets and for incompatible
+replacement button assets. Clear the affected slot settings or repair the
+export before retrying a rejected reimport.
 
 Use `CameraFollow3D` with a resolved entity position and the existing
 `CameraFollowSmoothing` half-life. The default eye offset looks straight down.

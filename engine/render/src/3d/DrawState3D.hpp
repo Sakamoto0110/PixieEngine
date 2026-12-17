@@ -7,7 +7,7 @@ namespace pixie::detail {
 // The 3D and existing 2D passes can share the same framebuffer.
 class DrawState3D {
 public:
-    explicit DrawState3D(bool usesTextures = false) : usesTextures_(usesTextures) {
+    explicit DrawState3D(GLuint textureCount = 0) : textureCount_(textureCount) {
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
         glGetIntegerv(GL_VIEWPORT, viewport);
         glGetIntegerv(GL_CURRENT_PROGRAM, &program_);
@@ -22,9 +22,9 @@ public:
         glGetIntegeri_v(GL_BLEND_DST_ALPHA, 0, &dstAlpha_);
         glGetIntegeri_v(GL_BLEND_EQUATION_RGB, 0, &blendRgb_);
         glGetIntegeri_v(GL_BLEND_EQUATION_ALPHA, 0, &blendAlpha_);
-        if (!usesTextures_) return;
+        if (textureCount_ == 0) return;
         glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture_);
-        for (GLuint unit = 0; unit < 2; ++unit) {
+        for (GLuint unit = 0; unit < textureCount_; ++unit) {
             glActiveTexture(GL_TEXTURE0 + unit);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &textures_[unit]);
             glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &textureArrays_[unit]);
@@ -49,8 +49,8 @@ public:
         glBlendFuncSeparatei(0, static_cast<GLenum>(srcRgb_), static_cast<GLenum>(dstRgb_),
                             static_cast<GLenum>(srcAlpha_), static_cast<GLenum>(dstAlpha_));
         glBlendEquationSeparatei(0, static_cast<GLenum>(blendRgb_), static_cast<GLenum>(blendAlpha_));
-        if (usesTextures_) {
-            for (GLuint unit = 0; unit < 2; ++unit) {
+        if (textureCount_ != 0) {
+            for (GLuint unit = 0; unit < textureCount_; ++unit) {
                 glActiveTexture(GL_TEXTURE0 + unit);
                 glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(textures_[unit]));
                 glBindTexture(GL_TEXTURE_2D_ARRAY, static_cast<GLuint>(textureArrays_[unit]));
@@ -77,14 +77,14 @@ private:
     GLint program_ = 0, array_ = 0, depthFunction_ = 0, frontFace_ = 0, cullFace_ = 0;
     GLint srcRgb_ = 0, dstRgb_ = 0, srcAlpha_ = 0, dstAlpha_ = 0, blendRgb_ = 0, blendAlpha_ = 0;
     GLint activeTexture_ = 0;
-    GLint textures_[2]{};
-    GLint textureArrays_[2]{};
-    GLint samplers_[2]{};
+    GLint textures_[7]{};
+    GLint textureArrays_[7]{};
+    GLint samplers_[7]{};
     GLboolean depthWrite_ = GL_TRUE;
     GLboolean depthTest_ = glIsEnabled(GL_DEPTH_TEST);
     GLboolean cull_ = glIsEnabled(GL_CULL_FACE);
     GLboolean blend_ = glIsEnabledi(GL_BLEND, 0);
-    bool usesTextures_;
+    GLuint textureCount_;
     GLboolean scissor_ = glIsEnabled(GL_SCISSOR_TEST);
 };
 

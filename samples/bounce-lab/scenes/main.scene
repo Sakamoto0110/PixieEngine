@@ -1,0 +1,469 @@
+{
+  "format": "pixie-scene",
+  "version": 1,
+  "seed": 1,
+  "entities": [
+    {
+      "id": "0000000000000500",
+      "name": "floor",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            0,
+            210
+          ],
+          "rotation": 0,
+          "scale": [
+            1,
+            1
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Quad",
+          "size": [
+            360,
+            16
+          ],
+          "color": [
+            75,
+            95,
+            120,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Box",
+          "halfSize": [
+            360,
+            16
+          ],
+          "enabled": true,
+          "density": 2,
+          "friction": 0.6,
+          "restitution": 0.2
+        }
+      }
+    },
+    {
+      "id": "0000000000000501",
+      "name": "left wall",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            "-360",
+            0
+          ],
+          "rotation": 0,
+          "scale": [
+            1,
+            1
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Quad",
+          "size": [
+            16,
+            240
+          ],
+          "color": [
+            70,
+            78,
+            98,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Box",
+          "halfSize": [
+            16,
+            240
+          ],
+          "enabled": true,
+          "density": 2,
+          "friction": 0.6,
+          "restitution": 0.2
+        }
+      }
+    },
+    {
+      "id": "0000000000000502",
+      "name": "right wall",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            360,
+            0
+          ],
+          "rotation": 0,
+          "scale": [
+            1,
+            1
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Quad",
+          "size": [
+            16,
+            240
+          ],
+          "color": [
+            70,
+            78,
+            98,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Box",
+          "halfSize": [
+            16,
+            240
+          ],
+          "enabled": true,
+          "density": 2,
+          "friction": 0.6,
+          "restitution": 0.2
+        }
+      }
+    },
+    {
+      "id": "0000000000000510",
+      "name": "ball 1",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            -280.0,
+            -170
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            12,
+            12
+          ],
+          "color": [
+            255,
+            120,
+            110,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 12,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000511",
+      "name": "ball 2",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            -200.0,
+            -133
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            17,
+            17
+          ],
+          "color": [
+            255,
+            190,
+            90,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 17,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000512",
+      "name": "ball 3",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            -120.0,
+            -96
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            22,
+            22
+          ],
+          "color": [
+            240,
+            230,
+            110,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 22,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000513",
+      "name": "ball 4",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            -40.0,
+            -59
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            16,
+            16
+          ],
+          "color": [
+            120,
+            220,
+            140,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 16,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000514",
+      "name": "ball 5",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            40.0,
+            -142
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            21,
+            21
+          ],
+          "color": [
+            100,
+            200,
+            240,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 21,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000515",
+      "name": "ball 6",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            120.0,
+            -105
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            15,
+            15
+          ],
+          "color": [
+            150,
+            140,
+            250,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 15,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000516",
+      "name": "ball 7",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            200.0,
+            -68
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            20,
+            20
+          ],
+          "color": [
+            230,
+            130,
+            220,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 20,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000517",
+      "name": "ball 8",
+      "components": {
+        "Transform2D": {
+          "v": 1,
+          "position": [
+            280.0,
+            -151
+          ]
+        },
+        "Shape": {
+          "v": 1,
+          "kind": "Circle",
+          "size": [
+            14,
+            14
+          ],
+          "color": [
+            250,
+            250,
+            250,
+            255
+          ],
+          "visible": true
+        },
+        "Collider2D": {
+          "v": 1,
+          "kind": "Circle",
+          "radius": 14,
+          "friction": 0.3,
+          "restitution": 0.85
+        },
+        "RigidBody2D": {
+          "v": 1,
+          "type": "Dynamic"
+        }
+      }
+    },
+    {
+      "id": "0000000000000600",
+      "name": "world physics",
+      "components": {
+        "PhysicsSettings2D": {
+          "v": 1,
+          "gravity": [
+            0,
+            600
+          ],
+          "unitsPerMeter": 32,
+          "substeps": 4
+        }
+      }
+    }
+  ]
+}

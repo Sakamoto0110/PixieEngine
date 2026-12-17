@@ -55,7 +55,7 @@ function(pixie_sdk_prepare)
         external/glew/include/* external/glew/src/glew.c external/glfw/src/* external/glfw/include/*
         external/glfw/CMake/* external/stb/*.h external/nlohmann_json/single_include/*
         external/box2d/src/* external/box2d/include/*
-        external/miniaudio/miniaudio.c external/miniaudio/miniaudio.h)
+        external/miniaudio/miniaudio.c external/miniaudio/miniaudio.h external/libwebp/*)
     if(PIXIE_DEV_CHANNEL)
         list(APPEND sdk_patterns devchannel/src/* devchannel/include/* devchannel/CMakeLists.txt)
     endif()
@@ -260,6 +260,8 @@ function(pixie_sdk_install)
         endif()
         install(FILES "${sdk_root}/external/${dependency}/${license}" DESTINATION "notices/${dependency}" COMPONENT PixieSDK)
     endforeach()
+    install(FILES "${sdk_root}/external/libwebp/COPYING" "${sdk_root}/external/libwebp/PATENTS"
+        DESTINATION notices/libwebp COMPONENT PixieSDK)
     # Windows system API/UCRT remains an OS prerequisite. Release has actual app-local
     # compiler runtimes; Debug explicitly declares the matching developer CRT instead
     # of silently copying Debug_NonRedist into a public SDK payload.

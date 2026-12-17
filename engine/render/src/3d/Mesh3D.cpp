@@ -67,15 +67,34 @@ Mesh3D MakePlaneMesh3D(pxVec2f halfSize) {
 }
 
 bool MeshBuffer3D::Create(const Mesh3D& mesh) {
-    if (!mesh.IsValid()) return false;
+    return Create(mesh, {});
+}
+
+bool MeshBuffer3D::Create(const Mesh3D& mesh, std::span<const pxVec4f> tangents) {
+    if (!mesh.IsValid() || (!tangents.empty() && tangents.size() != mesh.vertices.size())) return false;
+    struct VertexWithTangent {
+        MeshVertex3D vertex;
+        pxVec4f tangent;
+    };
     Destroy();
     array_.Create();
     vertices_.Create();
     indices_.Create();
-    vertices_.Upload(std::span<const MeshVertex3D>(mesh.vertices));
     indices_.Upload(std::span<const Triangle3D>(mesh.triangles));
     const auto array = array_.Id();
-    glVertexArrayVertexBuffer(array, 0, vertices_.Id(), 0, sizeof(MeshVertex3D));
+    if (tangents.empty()) {
+        vertices_.Upload(std::span<const MeshVertex3D>(mesh.vertices));
+        glVertexArrayVertexBuffer(array, 0, vertices_.Id(), 0, sizeof(MeshVertex3D));
+    } else {
+        std::vector<VertexWithTangent> packed;
+        packed.reserve(mesh.vertices.size());
+        for (std::size_t i = 0; i < mesh.vertices.size(); ++i) packed.push_back({mesh.vertices[i], tangents[i]});
+        vertices_.Upload(std::span<const VertexWithTangent>(packed));
+        glVertexArrayVertexBuffer(array, 0, vertices_.Id(), 0, sizeof(VertexWithTangent));
+        glVertexArrayAttribFormat(array, 3, 4, GL_FLOAT, GL_FALSE, offsetof(VertexWithTangent, tangent));
+        glEnableVertexArrayAttrib(array, 3);
+        glVertexArrayAttribBinding(array, 3, 0);
+    }
     glVertexArrayElementBuffer(array, indices_.Id());
 
     glVertexArrayAttribFormat(array, 0, 3, GL_FLOAT, GL_FALSE, offsetof(MeshVertex3D, position));

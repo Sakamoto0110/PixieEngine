@@ -28,7 +28,7 @@ enum class SpriteFilter : std::uint8_t {
     Pixel,
 };
 
-// One sprite as the GPU reads it, 48 bytes: a rectangle of a texture, placed in the world.
+// One sprite as the GPU reads it: a rectangle of a texture, placed in the world.
 struct SpriteInstance {
     // Where the pivot lies, in world units.
     pxPointf position;
@@ -43,9 +43,13 @@ struct SpriteInstance {
     std::array<float, 4> uv{0.0f, 0.0f, 1.0f, 1.0f};
     // Multiplies the texture, straight alpha.
     pxColorRgba color{255, 255, 255};
+    // Coverage multiplier for every lighting pass, independent of the pass-specific color.
+    float materialOpacity = 1.0f;
+    // Strength of the stylized glass reflection in the color pass.
+    float glassHighlight = 0.0f;
 };
 
-static_assert(std::is_trivially_copyable_v<SpriteInstance> && sizeof(SpriteInstance) == 48);
+static_assert(std::is_trivially_copyable_v<SpriteInstance> && sizeof(SpriteInstance) == 56);
 
 // Draws textured rectangles as instances. Sprites are submitted during a frame and flushed
 // together: by layer, lower first, and in submission order within a layer; consecutive sprites

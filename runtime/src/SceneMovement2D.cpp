@@ -42,12 +42,14 @@ constexpr CharacterSettings2D MotorSettings(const CharacterMotor2D& motor, doubl
 static_assert(MotorSettings(CharacterMotor2D{}, 1100) == CharacterSettings2D{});
 struct StaticRecord {
     Collider2D authored;
+    PhysicsMaterial2D material;
     Transform2D transform;
     ColliderHandle2D handle;
 };
 struct RigidRecord {
     Collider2D collider;
     std::optional<CompoundCollider2D> compound;
+    std::vector<PhysicsMaterial2D> materials;
     RigidBody2D authored;
     Transform2D transform;
     BodyHandle2D handle;
@@ -92,6 +94,7 @@ struct MovementState {
     std::map<entt::entity, Proxy> proxies;
     std::vector<entt::entity> preparedCharacters;
     std::vector<entt::entity> activeColliders, activeCharacters, activeBodies;
+    std::vector<PhysicsMaterial2D> resolvedMaterials;
     std::vector<std::string> errors, lastLogged;
 };
 MovementState& State(World& world) {
@@ -170,7 +173,12 @@ void PublishErrors(MovementState& state) {
         state.lastLogged = state.errors;
     }
 }
-BodyShape2D RigidShape(const Collider2D& collider, const Transform2D& t) {
+PhysicsMaterial2D ResolvePhysicsMaterial(const entt::registry& registry, const Collider2D& collider) {
+    if (const auto* material = registry.try_get<const PhysicsMaterial2D>(collider.material))
+        return *material;
+    return {collider.friction, collider.restitution};
+}
+BodyShape2D RigidShape(const Collider2D& collider, const Transform2D& t, const PhysicsMaterial2D& material) {
     ValidateTransform(t);
     if (collider.category <= 0 || collider.mask < 0) throw std::invalid_argument("invalid collision category/mask");
     BodyShape2D shape;
@@ -205,12 +213,13 @@ BodyShape2D RigidShape(const Collider2D& collider, const Transform2D& t) {
     }
     shape.sensor = collider.sensor;
     shape.density = collider.density;
-    shape.friction = collider.friction;
-    shape.restitution = collider.restitution;
+    shape.friction = material.friction;
+    shape.restitution = material.restitution;
     return shape;
 }
-ColliderHandle2D CreateCollider(CollisionWorld2D& collision, const Collider2D& data, const Transform2D& transform) {
-    const auto shape = RigidShape(data, transform);
+ColliderHandle2D CreateCollider(CollisionWorld2D& collision, const Collider2D& data, const Transform2D& transform,
+                                const PhysicsMaterial2D& material) {
+    const auto shape = RigidShape(data, transform, material);
     RigidBody2D definition;
     definition.type = BodyType2D::Static;
     return collision.BodyColliders(collision.AddBody(transform.position, transform.rotation, definition, {&shape, 1})).front();
@@ -362,15 +371,16 @@ void SyncSceneMovement2D(World& world) {
             if (registry.all_of<CompoundCollider2D>(id)) throw std::invalid_argument("Collider2D and CompoundCollider2D cannot own the same geometry");
             const auto* transform = registry.try_get<Transform2D>(id);
             if (!transform) throw std::invalid_argument("Collider2D requires Transform2D");
+            const auto material = ResolvePhysicsMaterial(registry, authored);
             auto old = state.colliders.find(id);
-            if (old == state.colliders.end() || old->second.authored != authored
+            if (old == state.colliders.end() || old->second.authored != authored || old->second.material != material
                 || !SameTransform(old->second.transform, *transform)) {
                 // Copy authored data before allocating a backend body. Existing body remains valid until replacement.
                 const TelemetryScope rebuild(state.metrics.telemetry, state.metrics.rebuild);
-                StaticRecord next{authored, *transform, {}};
+                StaticRecord next{authored, material, *transform, {}};
                 auto [entry, inserted] = state.colliders.try_emplace(id);
                 (void)inserted;
-                next.handle = CreateCollider(*state.collision, authored, *transform);
+                next.handle = CreateCollider(*state.collision, authored, *transform, material);
                 state.owners[next.handle.value] = id;
                 if (entry->second.handle.value) {
                     state.retired.push_back(entry->second.handle.value);
@@ -410,16 +420,23 @@ void SyncSceneMovement2D(World& world) {
             const bool sameGeometry = old != state.bodies.end() && (compound
                 ? old->second.compound && *old->second.compound == *compound
                 : !old->second.compound && old->second.collider == *collider);
-            if (!sameGeometry || old->second.authored != authored || old->second.transform.scale != transform->scale) {
+            auto& materials = state.resolvedMaterials;
+            materials.clear();
+            if (compound) {
+                for (const auto& shape : compound->shapes)
+                    if (shape.value.enabled) materials.push_back(ResolvePhysicsMaterial(registry, shape.value));
+            } else materials.push_back(ResolvePhysicsMaterial(registry, *collider));
+            if (!sameGeometry || old->second.materials != materials ||
+                old->second.authored != authored || old->second.transform.scale != transform->scale) {
                 const TelemetryScope rebuild(state.metrics.telemetry, state.metrics.rebuild);
                 std::vector<BodyShape2D> shapes;
                 if (compound) {
                     for (std::size_t i = 0; i < compound->shapes.size(); ++i) {
                         if (!compound->shapes[i].value.enabled) continue;
-                        try { shapes.push_back(RigidShape(compound->shapes[i].value, *transform)); }
+                        try { shapes.push_back(RigidShape(compound->shapes[i].value, *transform, materials[shapes.size()])); }
                         catch (const std::exception& error) { throw std::invalid_argument(std::format("shape {}: {}", i + 1, error.what())); }
                     }
-                } else shapes.push_back(RigidShape(*collider, *transform));
+                } else shapes.push_back(RigidShape(*collider, *transform, materials.front()));
                 auto definition = authored;
                 if (old != state.bodies.end()) {
                     const auto motion = state.collision->BodyMotion(old->second.handle);
@@ -429,6 +446,7 @@ void SyncSceneMovement2D(World& world) {
                 RigidRecord next;
                 if (collider) next.collider = *collider;
                 if (compound) next.compound = *compound;
+                next.materials = materials;
                 next.authored = authored;
                 next.transform = *transform;
                 next.handle = state.collision->AddBody(transform->position, transform->rotation, definition, shapes);

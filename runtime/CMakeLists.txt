@@ -4,6 +4,7 @@ add_library(pixie_runtime OBJECT
     src/LibraryCheck.cpp
     src/AudioPlayer.cpp
     src/CameraFollow2D.cpp
+    src/Checkpoint.cpp
     src/CollisionWorld2D.cpp
     src/CollisionWorld3D.cpp
     src/CharacterController2D.cpp
@@ -18,6 +19,7 @@ add_library(pixie_runtime OBJECT
     src/GameplayCamera.cpp
     src/Hud.cpp
     src/InteractionAffector.cpp
+    src/IndirectLighting3D.cpp
     src/ParticleSpawner.cpp
     src/Culling.cpp
     src/Picking.cpp
@@ -42,6 +44,8 @@ add_library(pixie_runtime OBJECT
     src/SpriteAtlas.cpp
     src/SpriteDrawing.cpp
     src/SpriteImages.cpp
+    src/StaticModel3D.cpp
+    src/StaticModelScene.cpp
     src/TextDrawing.cpp
     src/TriggerDispatcher.cpp
     src/SpatialGrid.cpp
@@ -56,7 +60,7 @@ set_target_properties(pixie_runtime PROPERTIES FOLDER engine)
 target_include_directories(pixie_runtime PUBLIC include)
 target_link_libraries(pixie_runtime PUBLIC pixie_app EnTT::EnTT)
 # Scenes and project files are read and written through nlohmann/json; no public header includes it.
-target_link_libraries(pixie_runtime PRIVATE nlohmann_json::nlohmann_json box2d miniaudio pixie::events)
+target_link_libraries(pixie_runtime PRIVATE nlohmann_json::nlohmann_json box2d miniaudio pixie::events stb_easy_font)
 # The user data folder is found through the shell's known folders on Windows.
 if(WIN32)
     target_link_libraries(pixie_runtime PRIVATE shell32 ole32)

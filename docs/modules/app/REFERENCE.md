@@ -48,6 +48,13 @@ When supplied, `advanceFrame` replaces the built-in fixed-update branch and rece
 
 F3 toggles rate display. F3+C toggles the command bar while preserving the previous rate panel state. The bar consumes game input while open. Both transitions resynchronize the cursor and cancel held game input, as does focus loss for held controls. A repeat alone cannot start a game key press. Debug controls adjust vsync, frame cap and telemetry collection independently of simulation rate. See [player debug controls](../../player-debug.md).
 
+## Standalone scroll lists
+
+`ScrollList` consumes ordered pointer events in framebuffer coordinates.
+Set its viewport, row height and row count before passing the event batch.
+Use `VisibleRows` and `Offset` to draw the clipped list and `SelectedRow`
+to read the clicked row. Positive wheel input moves toward the first row.
+
 ## Packaging and evidence
 
 The internal object target is compiled with its lower-boundary dependencies only. The public consumer facade reaches the shared engine built by the root CMake target pixie_shared (output pixie.dll on Windows); this does not turn every included boundary into a permitted implementation dependency. Native C++ consumers must match toolchain/runtime settings. Core/Platform/Render/App ownership was established by the split; shared packaging is being qualified under [PIXIE-TODO-051](../../archive/todo-051-shared-engine-export-mcp-2026-11-01.md#pixie-todo-051--shared-engine-game-export-and-local-mcp-development-channel).

@@ -49,6 +49,26 @@ std::string FolderName(const std::filesystem::path& folder) {
     return PathText(normal.filename());
 }
 
+char LowerAscii(char ch) {
+    return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch;
+}
+
+bool IsDeviceName(std::string_view part) {
+    auto stem = part.substr(0, part.find('.'));
+    const auto last = stem.find_last_not_of(' ');
+    stem = last == std::string_view::npos ? std::string_view{} : stem.substr(0, last + 1);
+    for (const std::string_view name : {"con", "prn", "aux", "nul", "conin$", "conout$"}) {
+        if (std::ranges::equal(stem, name, {}, LowerAscii)) return true;
+    }
+    if (stem.size() <= 3) return false;
+    const auto prefix = stem.substr(0, 3);
+    const auto suffix = stem.substr(3);
+    return (std::ranges::equal(prefix, std::string_view{"com"}, {}, LowerAscii) ||
+            std::ranges::equal(prefix, std::string_view{"lpt"}, {}, LowerAscii)) &&
+           ((suffix.size() == 1 && suffix.front() >= '1' && suffix.front() <= '9') ||
+            suffix == "\xC2\xB9" || suffix == "\xC2\xB2" || suffix == "\xC2\xB3");
+}
+
 bool IsDestinationPath(std::string_view path) {
     if (!IsProjectRelativePath(path) || !path.ends_with(".scene") ||
         path.find_first_of("\"*<>?|") != std::string_view::npos ||
@@ -163,6 +183,26 @@ bool IsProjectRelativePath(std::string_view path) {
         const std::size_t end = std::min(path.find('/', start), path.size());
         const std::string_view part = path.substr(start, end - start);
         if (part.empty() || part == "." || part == "..") {
+            return false;
+        }
+        start = end + 1;
+    }
+    return true;
+}
+
+bool IsProjectAssetPath(std::string_view path, std::string_view suffix) {
+    if (path.size() <= suffix.size() || !IsProjectRelativePath(path) ||
+        !std::ranges::equal(path.substr(path.size() - suffix.size()), suffix, {}, LowerAscii) ||
+        path.find_first_of("<>\"|?*") != std::string_view::npos ||
+        std::ranges::any_of(path, [](unsigned char ch) { return ch < 32 || ch == 127; })) {
+        return false;
+    }
+
+    for (std::size_t start = 0; start < path.size();) {
+        const auto end = std::min(path.find('/', start), path.size());
+        const auto part = path.substr(start, end - start);
+        if (part.back() == '.' || part.back() == ' ' || IsDeviceName(part) ||
+            (end == path.size() && part.size() <= suffix.size())) {
             return false;
         }
         start = end + 1;
@@ -289,6 +329,11 @@ std::string WriteProjectFile(const std::filesystem::path& path, const ProjectFil
 }
 
 std::string CreateProjectDestination(OpenedProject& project, std::string_view name, DestinationId& id) {
+    return CreateProjectDestination(project, name, SceneDimension::Legacy, id);
+}
+
+std::string CreateProjectDestination(OpenedProject& project, std::string_view name,
+                                     SceneDimension dimension, DestinationId& id) {
     if (!IsProjectDestinationName(name)) return "invalid independent destination name";
     const std::scoped_lock lock(destinationCatalogMutex);
     auto updated = OpenProjectFolder(project.folder);
@@ -312,7 +357,12 @@ std::string CreateProjectDestination(OpenedProject& project, std::string_view na
     std::filesystem::create_directories(path.parent_path(), ec);
     if (ec) return std::format("could not create the independent scene directory: {}", ec.message());
     if (auto problem = ValidateDestinations(updated.file, updated.folder); !problem.empty()) return problem;
-    const auto saved = SaveTextFile(R"({"format":"pixie-scene","version":2,"sceneScopes":[],"entities":[]})" "\n", path);
+    std::string text = R"({"format":"pixie-scene","version":2,"sceneScopes":[],"entities":[]})" "\n";
+    if (dimension != SceneDimension::Legacy) {
+        text = SceneTextWithDimension(text, dimension, error);
+        if (text.empty()) return error;
+    }
+    const auto saved = SaveTextFile(text, path);
     if (!saved.ok) return saved.error;
     if (auto problem = WriteProjectFile(updated.path, updated.file); !problem.empty()) {
         std::filesystem::remove(path, ec);
@@ -341,6 +391,10 @@ std::string RenameProjectDestination(OpenedProject& project, DestinationId id, s
 }
 
 OpenedProject CreateProjectFolder(const std::filesystem::path& folder) {
+    return CreateProjectFolder(folder, SceneDimension::Legacy);
+}
+
+OpenedProject CreateProjectFolder(const std::filesystem::path& folder, SceneDimension dimension) {
     const std::string name = FolderName(folder);
     if (name.empty()) {
         return Failed(std::format("{} has no name to give the project", PathText(folder)));
@@ -366,11 +420,19 @@ OpenedProject CreateProjectFolder(const std::filesystem::path& folder) {
     ComponentTypes types;
     DescribeRuntimeComponents(types);
     World world(1);
-    Entity shape = world.Create("shape");
-    shape.Add<Transform2D>();
-    shape.Add<Shape>(Shape{ShapeKind::Circle, pxVec2(40.0, 40.0), pxColorRgba(110, 170, 255)});
-    AddToScene(shape);
-    if (const SceneReport saved = SaveSceneFile(world, types, folder / FromText(project.startScene)); !saved.ok) {
+    if (dimension != SceneDimension::ThreeD) {
+        Entity shape = world.Create("shape");
+        shape.Add<Transform2D>();
+        shape.Add<Shape>(Shape{ShapeKind::Circle, pxVec2(40.0, 40.0), pxColorRgba(110, 170, 255)});
+        AddToScene(shape);
+    }
+    auto scene = WriteScene(world, types);
+    if (dimension != SceneDimension::Legacy) {
+        std::string problem;
+        scene = SceneTextWithDimension(scene, dimension, problem);
+        if (scene.empty()) return Failed(std::move(problem));
+    }
+    if (const SceneReport saved = SaveTextFile(scene, folder / FromText(project.startScene)); !saved.ok) {
         return Failed(saved.error);
     }
     const std::filesystem::path path = folder / FromText(name + std::string(kProjectExtension));

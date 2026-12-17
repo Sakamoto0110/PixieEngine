@@ -1,0 +1,4544 @@
+{
+  "format": "pixie-scene",
+  "version": 1,
+  "seed": 1,
+  "worldDimension": "3d",
+  "entities": [
+    {
+      "id": "5eb17422c12fd949",
+      "name": "Earth terrain",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/dirt.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": -0.075,
+          "z": 0.0,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 46.0,
+          "scaleY": 0.32,
+          "scaleZ": 48.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4711119c50cb0a99",
+      "name": "Ground floor • steel plate",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/deck.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": -0.035,
+          "z": -1.505,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 16.03,
+          "scaleY": 0.14,
+          "scaleZ": 15.51,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f69f52e495901357",
+      "name": "Loft • steel plate",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/deck.glb",
+          "visible": true,
+          "x": 6.18,
+          "y": 2.945,
+          "z": -4.78,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 3.22,
+          "scaleY": 0.16,
+          "scaleZ": 8.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "6f10e36c13482864",
+      "name": "Roof • reinforced concrete",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": 7.24,
+          "z": -1.505,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 16.84,
+          "scaleY": 0.27,
+          "scaleZ": 15.51,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "0dede4a296850d8c",
+      "name": "Entrance concrete -8.12-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -4.609999999999999,
+          "y": 3.6,
+          "z": 6.22,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 7.02,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "eaf154353f3bf3f0",
+      "name": "Entrance concrete -1.1-2.79",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": 4.995,
+          "z": 6.22,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 2.2,
+          "scaleY": 4.41,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "0cbde9fcb7a41137",
+      "name": "Entrance concrete 1.1-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 4.609999999999999,
+          "y": 3.6,
+          "z": 6.22,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 7.02,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "da4830f90c1d37c9",
+      "name": "West concrete -9.23-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8.0,
+          "y": 3.6,
+          "z": -7.44,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 3.58,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "29acab1eb6a5b64a",
+      "name": "West concrete -5.65-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8.0,
+          "y": 0.75,
+          "z": -4.75,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 1.5,
+          "scaleZ": 1.8000000000000003,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "8344414abed38c81",
+      "name": "West concrete -5.65-2.7",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8.0,
+          "y": 4.95,
+          "z": -4.75,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.5,
+          "scaleZ": 1.8000000000000003,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a63cb331263f7125",
+      "name": "West concrete -3.85-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8.0,
+          "y": 3.6,
+          "z": 1.1849999999999998,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 10.07,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "48cb51e379fbb610",
+      "name": "East concrete -9.23-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 3.6,
+          "z": -8.04,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 2.380000000000001,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "60e7d63422df4ffb",
+      "name": "East concrete -6.85-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 0.75,
+          "z": -5.949999999999999,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 1.5,
+          "scaleZ": 1.7999999999999998,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "0d38a2a0761c5d56",
+      "name": "East concrete -6.85-2.7",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 4.95,
+          "z": -5.949999999999999,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.5,
+          "scaleZ": 1.7999999999999998,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "04eca4ce36522f09",
+      "name": "East concrete -5.05-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 3.6,
+          "z": -3.95,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 2.1999999999999997,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "647a6a2bdf0ccaf2",
+      "name": "East concrete -2.85-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 1.875,
+          "z": -1.9500000000000002,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 3.75,
+          "scaleZ": 1.8,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d30a85f67f3217da",
+      "name": "East concrete -2.85-4.95",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 6.075,
+          "z": -1.9500000000000002,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 2.25,
+          "scaleZ": 1.8,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3d7bb77e7bffdbf8",
+      "name": "East concrete -1.05-0",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 3.6,
+          "z": 2.585,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 7.27,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3908843ae6f951a4",
+      "name": "Entrance door",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/door.glb",
+          "visible": true,
+          "x": -1.1,
+          "y": 0.01,
+          "z": 6.23,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "92867dd008dc7b62",
+      "name": "Entrance jamb",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": -1.18,
+          "y": 1.39,
+          "z": 6.25,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.17,
+          "scaleY": 2.78,
+          "scaleZ": 0.49,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "859d4d4cbed42fb1",
+      "name": "Entrance jamb",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 1.18,
+          "y": 1.39,
+          "z": 6.25,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.17,
+          "scaleY": 2.78,
+          "scaleZ": 0.49,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "45fef38fd8838cab",
+      "name": "Entrance lintel",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": 2.84,
+          "z": 6.25,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 2.61,
+          "scaleY": 0.16,
+          "scaleZ": 0.51,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "95149c28e5cc6eb7",
+      "name": "Metal threshold",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/stripe.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": 0.012,
+          "z": 6.42,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 2.26,
+          "scaleY": 0.036,
+          "scaleZ": 0.48,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3e64fb85c1672765",
+      "name": "West window trim",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": -8.0,
+          "y": 1.49,
+          "z": -5.65,
+          "rotationX": 0.0,
+          "rotationY": -90.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "0a4e1d89d910e15c",
+      "name": "West shutter",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": -8.0,
+          "y": 1.49,
+          "z": -5.65,
+          "rotationX": 0.0,
+          "rotationY": -90.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "5ad7b73f6bc357e0",
+      "name": "East window trim",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 1.49,
+          "z": -5.05,
+          "rotationX": 0.0,
+          "rotationY": 90.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "59535d7ef5b411ae",
+      "name": "East shutter",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 1.49,
+          "z": -5.05,
+          "rotationX": 0.0,
+          "rotationY": 90.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "51b42d4f0f3e74f0",
+      "name": "Loft window trim",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 3.74,
+          "z": -1.05,
+          "rotationX": 0.0,
+          "rotationY": 90.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3196643aeec68b4e",
+      "name": "Loft shutter",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": 8.0,
+          "y": 3.74,
+          "z": -1.05,
+          "rotationX": 0.0,
+          "rotationY": 90.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "69369a05b3b2d0ea",
+      "name": "Switch support",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 0.54,
+          "y": 0.67,
+          "z": 5.36,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.13,
+          "scaleY": 1.34,
+          "scaleZ": 0.13,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "ac86c7f7f5e0f67b",
+      "name": "Pendant switch",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/switch.glb",
+          "visible": true,
+          "x": 0.54,
+          "y": 1.37,
+          "z": 5.49,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "35ceebc23edea987",
+      "name": "Workshop privacy wall",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -4.86,
+          "y": 1.48,
+          "z": 0.27,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 6.14,
+          "scaleY": 2.96,
+          "scaleZ": 0.21,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "6e8aca7c2b33155b",
+      "name": "Ash workbench",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/table.glb",
+          "visible": true,
+          "x": -5.55,
+          "y": 0.035,
+          "z": -3.16,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "eb2d353547c8dbd7",
+      "name": "Flashlight on workbench",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/flashlight.glb",
+          "visible": true,
+          "x": -5.1,
+          "y": 1.1,
+          "z": -2.96,
+          "rotationX": 0.0,
+          "rotationY": 24.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d68ecd80cef30bbc",
+      "name": "Loft staircase",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/stairs.glb",
+          "visible": true,
+          "x": 6.25,
+          "y": 0.035,
+          "z": 4.03,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "2cfb90048473c040",
+      "name": "Loft edge beam",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.56,
+          "y": 2.91,
+          "z": -4.79,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.18,
+          "scaleY": 0.41,
+          "scaleZ": 8.05,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "2849cc9f9d9375f1",
+      "name": "Loft support",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 1.43,
+          "z": -1.35,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.2,
+          "scaleY": 2.86,
+          "scaleZ": 0.2,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4a781ad0958cdfcf",
+      "name": "Loft rail upright",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 3.46,
+          "z": -1.35,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.07,
+          "scaleY": 0.91,
+          "scaleZ": 0.07,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3c8f86ae68f6d665",
+      "name": "Loft support",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 1.43,
+          "z": -4.7,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.2,
+          "scaleY": 2.86,
+          "scaleZ": 0.2,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "b855ae043798145a",
+      "name": "Loft rail upright",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 3.46,
+          "z": -4.7,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.07,
+          "scaleY": 0.91,
+          "scaleZ": 0.07,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "da6d69c2ebf53e05",
+      "name": "Loft support",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 1.43,
+          "z": -8.5,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.2,
+          "scaleY": 2.86,
+          "scaleZ": 0.2,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "131acf90aeb0cd30",
+      "name": "Loft rail upright",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 3.46,
+          "z": -8.5,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.07,
+          "scaleY": 0.91,
+          "scaleZ": 0.07,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a8eb59bb86947866",
+      "name": "Loft guard rail",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 3.39,
+          "z": -4.93,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.07,
+          "scaleY": 0.07,
+          "scaleZ": 7.36,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "daf321a8a072fbd6",
+      "name": "Loft guard rail",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 4.62,
+          "y": 3.91,
+          "z": -4.93,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.07,
+          "scaleY": 0.07,
+          "scaleZ": 7.36,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "524ef53a02e4d0d4",
+      "name": "Roof crossbeam",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": 6.94,
+          "z": -1.505,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 15.75,
+          "scaleY": 0.25,
+          "scaleZ": 15.51,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3f8438a585741c7c",
+      "name": "Hanging pendant",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -3.28,
+          "y": 6.82,
+          "z": 2.15,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7f0d492e47905fd5",
+      "name": "Hanging pendant",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 2.9,
+          "y": 6.82,
+          "z": 2.15,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "93dc24dc486acfa8",
+      "name": "Roof crossbeam",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": 6.94,
+          "z": -1.505,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 15.75,
+          "scaleY": 0.25,
+          "scaleZ": 15.51,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bf0f0f34e9da2a86",
+      "name": "Hanging pendant",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -3.28,
+          "y": 6.82,
+          "z": -5.1,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bc32b554e9f0f3fc",
+      "name": "Hanging pendant",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 2.9,
+          "y": 6.82,
+          "z": -5.1,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 1.0,
+          "scaleY": 1.0,
+          "scaleZ": 1.0,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "37f4b32083b68112",
+      "name": "Chrome sphere • inside -1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": -6.94,
+          "y": 0.625,
+          "z": -6.16,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.59,
+          "scaleY": 0.59,
+          "scaleZ": 0.59,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "c3a8422ea39a1654",
+      "name": "Glass sphere • inside -1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/glass.glb",
+          "visible": true,
+          "x": -6.94,
+          "y": 0.46499999999999997,
+          "z": -4.67,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.43,
+          "scaleY": 0.43,
+          "scaleZ": 0.43,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f2fd19a21d7b7f0d",
+      "name": "Frost sphere • inside -1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/frost.glb",
+          "visible": true,
+          "x": -6.94,
+          "y": 0.345,
+          "z": -3.1799999999999997,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.31,
+          "scaleY": 0.31,
+          "scaleZ": 0.31,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7a1d8d31afb489f7",
+      "name": "Chrome sphere • outside -1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": -9.76,
+          "y": 0.517,
+          "z": -6.16,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.59,
+          "scaleY": 0.59,
+          "scaleZ": 0.59,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "34bc02dec27ab5c8",
+      "name": "Glass sphere • outside -1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/glass.glb",
+          "visible": true,
+          "x": -9.76,
+          "y": 0.357,
+          "z": -4.67,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.43,
+          "scaleY": 0.43,
+          "scaleZ": 0.43,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "07b697239a0858cf",
+      "name": "Frost sphere • outside -1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/frost.glb",
+          "visible": true,
+          "x": -9.76,
+          "y": 0.237,
+          "z": -3.1799999999999997,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.31,
+          "scaleY": 0.31,
+          "scaleZ": 0.31,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "111d4152740eba0a",
+      "name": "Chrome sphere • inside +1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": 6.94,
+          "y": 0.625,
+          "z": -7.5,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.59,
+          "scaleY": 0.59,
+          "scaleZ": 0.59,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "279bbd706c8a0c40",
+      "name": "Glass sphere • inside +1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/glass.glb",
+          "visible": true,
+          "x": 6.94,
+          "y": 0.46499999999999997,
+          "z": -6.01,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.43,
+          "scaleY": 0.43,
+          "scaleZ": 0.43,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a3b4b9fd5e98a99b",
+      "name": "Frost sphere • inside +1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/frost.glb",
+          "visible": true,
+          "x": 6.94,
+          "y": 0.345,
+          "z": -4.52,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.31,
+          "scaleY": 0.31,
+          "scaleZ": 0.31,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bc249caa55aabe1c",
+      "name": "Chrome sphere • outside +1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": 9.76,
+          "y": 0.517,
+          "z": -7.5,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.59,
+          "scaleY": 0.59,
+          "scaleZ": 0.59,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "2442cee64879d880",
+      "name": "Glass sphere • outside +1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/glass.glb",
+          "visible": true,
+          "x": 9.76,
+          "y": 0.357,
+          "z": -6.01,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.43,
+          "scaleY": 0.43,
+          "scaleZ": 0.43,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7250354b15dc4f54",
+      "name": "Frost sphere • outside +1",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/frost.glb",
+          "visible": true,
+          "x": 9.76,
+          "y": 0.237,
+          "z": -4.52,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.31,
+          "scaleY": 0.31,
+          "scaleZ": 0.31,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f9bc012b5a00c7aa",
+      "name": "Approach marker",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/stripe.glb",
+          "visible": true,
+          "x": -1.4,
+          "y": -0.07,
+          "z": 7.0,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.12,
+          "scaleY": 0.015,
+          "scaleZ": 0.49,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "cee979ef20e2d7a4",
+      "name": "Approach marker",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/stripe.glb",
+          "visible": true,
+          "x": -1.4,
+          "y": -0.07,
+          "z": 8.0,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.12,
+          "scaleY": 0.015,
+          "scaleZ": 0.49,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "9ddf9d4cc5b78480",
+      "name": "Approach marker",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/stripe.glb",
+          "visible": true,
+          "x": 1.4,
+          "y": -0.07,
+          "z": 7.0,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.12,
+          "scaleY": 0.015,
+          "scaleZ": 0.49,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "5a1468ae0637cce2",
+      "name": "Approach marker",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/stripe.glb",
+          "visible": true,
+          "x": 1.4,
+          "y": -0.07,
+          "z": 8.0,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.12,
+          "scaleY": 0.015,
+          "scaleZ": 0.49,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "6d644f2263477f68",
+      "name": "Player start",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/stripe.glb",
+          "visible": true,
+          "x": 0.0,
+          "y": -0.07,
+          "z": 11.2,
+          "rotationX": 0.0,
+          "rotationY": 0.0,
+          "rotationZ": 0.0,
+          "scaleX": 0.36,
+          "scaleY": 0.025,
+          "scaleZ": 0.36,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "73e0eea2408586e3",
+      "name": "Light court steel floor",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/deck.glb",
+          "visible": true,
+          "x": 0,
+          "y": -0.035,
+          "z": -28.62,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 36.35,
+          "scaleY": 0.14,
+          "scaleZ": 38.8,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bd779d3e549ba6ad",
+      "name": "Light court concrete roof",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 0,
+          "y": 7.24,
+          "z": -28.62,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 36.65,
+          "scaleY": 0.27,
+          "scaleZ": 39.08,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "e956f70c18237f81",
+      "name": "West wing shoulder",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -13.0,
+          "y": 3.6,
+          "z": -9.23,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 10,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "6ba18e61d5f06bfe",
+      "name": "West wing room divider",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -13.0,
+          "y": 3.6,
+          "z": -22.5,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 10,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "0e75901980611aa6",
+      "name": "West north wing exterior",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 3.6,
+          "z": -42.5,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 11,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4b87434db385d9b4",
+      "name": "East wing shoulder",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 13.0,
+          "y": 3.6,
+          "z": -9.23,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 10,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7443c4fffab02615",
+      "name": "East wing room divider",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 13.0,
+          "y": 3.6,
+          "z": -24.5,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 10,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f22f835800adf003",
+      "name": "East north wing exterior",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 3.6,
+          "z": -42.5,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 11,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a00de99f13a68b4c",
+      "name": "North labs dividing wall",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 0,
+          "y": 3.6,
+          "z": -42.5,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 11,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "1a5f942b76d2d82b",
+      "name": "Room 1 door wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8,
+          "y": 3.6,
+          "z": -19.2,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 6.6,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "8393d5dbb94b43fb",
+      "name": "Room 1 door wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8,
+          "y": 3.6,
+          "z": -11.465,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 4.470000000000001,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4c89fde231f83d0b",
+      "name": "Room 1 door wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8,
+          "y": 4.995,
+          "z": -14.8,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.41,
+          "scaleZ": 2.1999999999999993,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d3eb151b43fb98ca",
+      "name": "Room 1 door",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/door.glb",
+          "visible": true,
+          "x": -8,
+          "y": 0.008,
+          "z": -13.700000000000001,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "9b1c533e5d88a526",
+      "name": "Room 1 switch",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/switch.glb",
+          "visible": true,
+          "x": -8.22,
+          "y": 1.37,
+          "z": -13.15,
+          "rotationX": 0.0,
+          "rotationY": 270,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "c49e8e8ef84300d6",
+      "name": "Room 1 door jamb left",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": -8,
+          "y": 1.39,
+          "z": -15.98,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d65b7d0777221c03",
+      "name": "Room 1 door jamb right",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": -8,
+          "y": 1.39,
+          "z": -13.620000000000001,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "c41075f13c39b8c4",
+      "name": "Room 1 window wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 3.6,
+          "z": -21.65,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 1.7000000000000028,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "da7e1affabc73dd6",
+      "name": "Room 1 window wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 3.6,
+          "z": -14.115,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 9.77,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f86c3576232ba1b8",
+      "name": "Room 1 window wall sill",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 0.745,
+          "z": -19.9,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 1.49,
+          "scaleZ": 1.7999999999999972,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "33a940b3cc76e7eb",
+      "name": "Room 1 window wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 4.95,
+          "z": -19.9,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.5,
+          "scaleZ": 1.7999999999999972,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "560396fc36656333",
+      "name": "Room 1 window",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": -18,
+          "y": 1.49,
+          "z": -20.799999999999997,
+          "rotationX": 0.0,
+          "rotationY": -90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3d3dd56284fdd407",
+      "name": "Room 1 window frame",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": -18,
+          "y": 1.49,
+          "z": -20.799999999999997,
+          "rotationX": 0.0,
+          "rotationY": -90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "193eba799c5de9d2",
+      "name": "Room 1 pendant red",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -11.1,
+          "y": 6.86,
+          "z": -18.065,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "9ea22f90f36aa103",
+      "name": "Room 1 pendant blue",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -14.9,
+          "y": 6.86,
+          "z": -14.265,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4d5924d4a6ad6bb2",
+      "name": "Room 1 shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-chalk.glb",
+          "visible": true,
+          "x": -12.7,
+          "y": 0.04,
+          "z": -15.950000000000001,
+          "rotationX": 0.0,
+          "rotationY": 68,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "1e1069dc31b13883",
+      "name": "Room 1 shadow baffle",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -10.2,
+          "y": 1.0,
+          "z": -19.9,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.29,
+          "scaleY": 2.0,
+          "scaleZ": 3.4,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f4f9539ac6c2acab",
+      "name": "Room 1 reflective specimen",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": -16.0,
+          "y": 0.62,
+          "z": -19.9,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.58,
+          "scaleY": 0.58,
+          "scaleZ": 0.58,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "060415ddf2389614",
+      "name": "Room 2 door wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8,
+          "y": 3.6,
+          "z": -21.450000000000003,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 6.099999999999998,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "87d4a57ea4af3041",
+      "name": "Room 2 door wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8,
+          "y": 3.6,
+          "z": -12.715,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 6.969999999999999,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "542abaa9fb266acc",
+      "name": "Room 2 door wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8,
+          "y": 4.995,
+          "z": -17.3,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.41,
+          "scaleZ": 2.200000000000003,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bcd0d1da99ad2062",
+      "name": "Room 2 door",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/door.glb",
+          "visible": true,
+          "x": 8,
+          "y": 0.008,
+          "z": -18.400000000000002,
+          "rotationX": 0.0,
+          "rotationY": -90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "566ff49d95834697",
+      "name": "Room 2 switch",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/switch.glb",
+          "visible": true,
+          "x": 8.22,
+          "y": 1.37,
+          "z": -15.649999999999999,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "e3dfe407bbbdf4f6",
+      "name": "Room 2 door jamb left",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 8,
+          "y": 1.39,
+          "z": -18.48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4cca99cf5f08a844",
+      "name": "Room 2 door jamb right",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 8,
+          "y": 1.39,
+          "z": -16.12,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "b19882938df2cac1",
+      "name": "Room 2 window wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 3.6,
+          "z": -18.6,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 11.799999999999999,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "8abc2085a9c22d85",
+      "name": "Room 2 window wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 3.6,
+          "z": -10.065000000000001,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 1.67,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "42a57ae4d7d51583",
+      "name": "Room 2 window wall sill",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 0.745,
+          "z": -11.8,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 1.49,
+          "scaleZ": 1.8000000000000007,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "87f23ff2f30fa0ca",
+      "name": "Room 2 window wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 4.95,
+          "z": -11.8,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.5,
+          "scaleZ": 1.8000000000000007,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "e3c5dbbd4ec3a543",
+      "name": "Room 2 window",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": 18,
+          "y": 1.49,
+          "z": -10.9,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "8e0c2df8f10b255d",
+      "name": "Room 2 window frame",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": 18,
+          "y": 1.49,
+          "z": -10.9,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7551a44fe5415b13",
+      "name": "Room 2 pendant green",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 11.1,
+          "y": 6.86,
+          "z": -19.065,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "2cbed439c3e552ed",
+      "name": "Room 2 pendant blue",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 14.9,
+          "y": 6.86,
+          "z": -15.265000000000002,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "ee8ccdf7299eb510",
+      "name": "Room 2 shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-slate.glb",
+          "visible": true,
+          "x": 12.7,
+          "y": 0.04,
+          "z": -18.45,
+          "rotationX": 0.0,
+          "rotationY": -68,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d198d25ce1408ed2",
+      "name": "Room 2 shadow baffle",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 10.2,
+          "y": 1.0,
+          "z": -21.9,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.29,
+          "scaleY": 2.0,
+          "scaleZ": 3.4,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "53d2d939011a942e",
+      "name": "Room 2 reflective specimen",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": 16.0,
+          "y": 0.62,
+          "z": -11.8,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.58,
+          "scaleY": 0.58,
+          "scaleZ": 0.58,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f1819d8bfbde1d67",
+      "name": "Room 3 door wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8,
+          "y": 3.6,
+          "z": -34.95,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 4.100000000000001,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "06b9dd37000e8c18",
+      "name": "Room 3 door wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8,
+          "y": 3.6,
+          "z": -26.6,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 8.2,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "87aeb4a3c8447e09",
+      "name": "Room 3 door wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -8,
+          "y": 4.995,
+          "z": -31.799999999999997,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.41,
+          "scaleZ": 2.1999999999999993,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "e670b4e8671c0678",
+      "name": "Room 3 door",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/door.glb",
+          "visible": true,
+          "x": -8,
+          "y": 0.008,
+          "z": -30.7,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "19462963bf0bb038",
+      "name": "Room 3 switch",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/switch.glb",
+          "visible": true,
+          "x": -8.22,
+          "y": 1.37,
+          "z": -30.15,
+          "rotationX": 0.0,
+          "rotationY": 270,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a9804c6b089924ed",
+      "name": "Room 3 door jamb left",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": -8,
+          "y": 1.39,
+          "z": -32.98,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "88ad885e19679e12",
+      "name": "Room 3 door jamb right",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": -8,
+          "y": 1.39,
+          "z": -30.62,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "32b7dffeb76c40b3",
+      "name": "Room 3 window wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 3.6,
+          "z": -31.45,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 11.100000000000001,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "32483a64a980bcec",
+      "name": "Room 3 window wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 3.6,
+          "z": -23.3,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 1.6000000000000014,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "b9f78c35b7c0273f",
+      "name": "Room 3 window wall sill",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 0.745,
+          "z": -25.0,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 1.49,
+          "scaleZ": 1.7999999999999972,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "671aecd887a2bf87",
+      "name": "Room 3 window wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -18,
+          "y": 4.95,
+          "z": -25.0,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.5,
+          "scaleZ": 1.7999999999999972,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "0531a180d4daf778",
+      "name": "Room 3 window",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": -18,
+          "y": 1.49,
+          "z": -25.9,
+          "rotationX": 0.0,
+          "rotationY": -90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4f8b308ed0d0a2fe",
+      "name": "Room 3 window frame",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": -18,
+          "y": 1.49,
+          "z": -25.9,
+          "rotationX": 0.0,
+          "rotationY": -90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7a44ba02fb158a49",
+      "name": "Room 3 pendant red",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -11.1,
+          "y": 6.86,
+          "z": -31.95,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "b8e783ed68df1c71",
+      "name": "Room 3 pendant green",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -14.9,
+          "y": 6.86,
+          "z": -28.15,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "993c05066f8385e0",
+      "name": "Room 3 shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-copper.glb",
+          "visible": true,
+          "x": -12.7,
+          "y": 0.04,
+          "z": -32.95,
+          "rotationX": 0.0,
+          "rotationY": 68,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "6522a31207664ac7",
+      "name": "Room 3 shadow baffle",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -10.2,
+          "y": 1.0,
+          "z": -34.4,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.29,
+          "scaleY": 2.0,
+          "scaleZ": 3.4,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "ea2be85cb86bb2ae",
+      "name": "Room 3 reflective specimen",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": -16.0,
+          "y": 0.62,
+          "z": -25.0,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.58,
+          "scaleY": 0.58,
+          "scaleZ": 0.58,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "729517a8192a72ea",
+      "name": "Room 4 door wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8,
+          "y": 3.6,
+          "z": -33.8,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 6.399999999999999,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "494d5b21608bfd72",
+      "name": "Room 4 door wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8,
+          "y": 3.6,
+          "z": -26.45,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 3.8999999999999986,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a2b2200a8c2be972",
+      "name": "Room 4 door wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 8,
+          "y": 4.995,
+          "z": -29.5,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.41,
+          "scaleZ": 2.200000000000003,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "ffedf73794799d33",
+      "name": "Room 4 door",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/door.glb",
+          "visible": true,
+          "x": 8,
+          "y": 0.008,
+          "z": -30.6,
+          "rotationX": 0.0,
+          "rotationY": -90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "2dc07878dd3353fb",
+      "name": "Room 4 switch",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/switch.glb",
+          "visible": true,
+          "x": 8.22,
+          "y": 1.37,
+          "z": -27.849999999999998,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "c10fef81d6c9ec8d",
+      "name": "Room 4 door jamb left",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 8,
+          "y": 1.39,
+          "z": -30.68,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "fddecc95c711f1ec",
+      "name": "Room 4 door jamb right",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 8,
+          "y": 1.39,
+          "z": -28.32,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.46,
+          "scaleY": 2.78,
+          "scaleZ": 0.16,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "48954d86fdc6dd50",
+      "name": "Room 4 window wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 3.6,
+          "z": -36.25,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 1.5,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "e424b1b248ded5a4",
+      "name": "Room 4 window wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 3.6,
+          "z": -29.1,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 7.2,
+          "scaleZ": 9.200000000000003,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "571dd2f9f40a8baf",
+      "name": "Room 4 window wall sill",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 0.745,
+          "z": -34.6,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 1.49,
+          "scaleZ": 1.7999999999999972,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "8e67ab71776262bf",
+      "name": "Room 4 window wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 18,
+          "y": 4.95,
+          "z": -34.6,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.34,
+          "scaleY": 4.5,
+          "scaleZ": 1.7999999999999972,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "c21d4200a78bc1a7",
+      "name": "Room 4 window",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": 18,
+          "y": 1.49,
+          "z": -33.7,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a25205db9703905e",
+      "name": "Room 4 window frame",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": 18,
+          "y": 1.49,
+          "z": -33.7,
+          "rotationX": 0.0,
+          "rotationY": 90,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "91f47510e859817a",
+      "name": "Room 4 pendant blue",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 11.1,
+          "y": 6.86,
+          "z": -32.95,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "84a3d56c6d8b5dbc",
+      "name": "Room 4 pendant",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 14.9,
+          "y": 6.86,
+          "z": -29.15,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "2a43d1318162df7c",
+      "name": "Room 4 shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-chalk.glb",
+          "visible": true,
+          "x": 12.7,
+          "y": 0.04,
+          "z": -30.65,
+          "rotationX": 0.0,
+          "rotationY": -68,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "864b9f5a79f1a23f",
+      "name": "Room 4 shadow baffle",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 10.2,
+          "y": 1.0,
+          "z": -34.4,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.29,
+          "scaleY": 2.0,
+          "scaleZ": 3.4,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f2e4ee785b6d302f",
+      "name": "Room 4 reflective specimen",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/chrome.glb",
+          "visible": true,
+          "x": 16.0,
+          "y": 0.62,
+          "z": -34.6,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.58,
+          "scaleY": 0.58,
+          "scaleZ": 0.58,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "39b27c49dbcde091",
+      "name": "Room 5 door wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -12.35,
+          "y": 3.6,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 11.3,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "5b9a0378dab4eeb9",
+      "name": "Room 5 door wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -2.25,
+          "y": 3.6,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 4.5,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "1e011d68cb112e56",
+      "name": "Room 5 door wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -5.6,
+          "y": 4.995,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 2.1999999999999993,
+          "scaleY": 4.41,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3086ec81ffc0811d",
+      "name": "Room 5 door",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/door.glb",
+          "visible": true,
+          "x": -6.699999999999999,
+          "y": 0.008,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "90f73cd889451010",
+      "name": "Room 5 switch",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/switch.glb",
+          "visible": true,
+          "x": -3.95,
+          "y": 1.37,
+          "z": -37.22,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f0dca597d7a63ce2",
+      "name": "Room 5 door jamb left",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": -6.779999999999999,
+          "y": 1.39,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.16,
+          "scaleY": 2.78,
+          "scaleZ": 0.46,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "b7f9d4a5b14523fc",
+      "name": "Room 5 door jamb right",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": -4.42,
+          "y": 1.39,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.16,
+          "scaleY": 2.78,
+          "scaleZ": 0.46,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bf1fe77f2934641d",
+      "name": "Room 5 window wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -15.7,
+          "y": 3.6,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 4.6,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "15e1173e7f5634da",
+      "name": "Room 5 window wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -5.8,
+          "y": 3.6,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 11.6,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "67252554afd4b167",
+      "name": "Room 5 window wall sill",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -12.5,
+          "y": 0.745,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1.8000000000000007,
+          "scaleY": 1.49,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7a9c16ef1c285326",
+      "name": "Room 5 window wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -12.5,
+          "y": 4.95,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1.8000000000000007,
+          "scaleY": 4.5,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f4aaa03a65daa480",
+      "name": "Room 5 window",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": -11.6,
+          "y": 1.49,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "abbc2f7ccbd18c42",
+      "name": "Room 5 window frame",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": -11.6,
+          "y": 1.49,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "80c8830401569a96",
+      "name": "Room 5 pendant",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -4.0,
+          "y": 6.86,
+          "z": -42,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d4342e6278d687ae",
+      "name": "Room 5 pendant blue",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": -8.5,
+          "y": 6.86,
+          "z": -40,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "21db70c564574df5",
+      "name": "Room 5 main shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-chalk.glb",
+          "visible": true,
+          "x": -8.8,
+          "y": 0.04,
+          "z": -42.1,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "339e598796c927d0",
+      "name": "Room 5 side shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-copper.glb",
+          "visible": true,
+          "x": -13.0,
+          "y": 0.04,
+          "z": -44.0,
+          "rotationX": 0.0,
+          "rotationY": 145,
+          "rotationZ": 0.0,
+          "scaleX": 0.74,
+          "scaleY": 0.74,
+          "scaleZ": 0.74,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bf0decbd00f5dd71",
+      "name": "Room 5 shadow baffle",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": -5.9,
+          "y": 0.96,
+          "z": -44.6,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 4.0,
+          "scaleY": 1.92,
+          "scaleZ": 0.32,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "9547a2cf22402ebd",
+      "name": "Room 5 frosted specimen",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/frost.glb",
+          "visible": true,
+          "x": -15.7,
+          "y": 0.73,
+          "z": -44.0,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.69,
+          "scaleY": 0.69,
+          "scaleZ": 0.69,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3b8097d5692bc70e",
+      "name": "Room 6 door wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 1.8499999999999999,
+          "y": 3.6,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 3.6999999999999997,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bc1df1c5b0b63e25",
+      "name": "Room 6 door wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 11.95,
+          "y": 3.6,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 12.1,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4fe458ed986d571a",
+      "name": "Room 6 door wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 4.8,
+          "y": 4.995,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 2.2000000000000006,
+          "scaleY": 4.41,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "aa418eff7e8cbe7d",
+      "name": "Room 6 door",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/door.glb",
+          "visible": true,
+          "x": 3.6999999999999997,
+          "y": 0.008,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "4b9a6708f0ea34dd",
+      "name": "Room 6 switch",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/switch.glb",
+          "visible": true,
+          "x": 6.45,
+          "y": 1.37,
+          "z": -37.22,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "3db309439db560cb",
+      "name": "Room 6 door jamb left",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 3.6199999999999997,
+          "y": 1.39,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.16,
+          "scaleY": 2.78,
+          "scaleZ": 0.46,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "ba26a444e0d0bedc",
+      "name": "Room 6 door jamb right",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/steel.glb",
+          "visible": true,
+          "x": 5.98,
+          "y": 1.39,
+          "z": -37,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.16,
+          "scaleY": 2.78,
+          "scaleZ": 0.46,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "7206b2845d17931c",
+      "name": "Room 6 window wall before",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 5.55,
+          "y": 3.6,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 11.1,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d4e27fee0872541b",
+      "name": "Room 6 window wall after",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 15.45,
+          "y": 3.6,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 5.1,
+          "scaleY": 7.2,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "cf9a6f08e3e97da3",
+      "name": "Room 6 window wall sill",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 12.0,
+          "y": 0.745,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1.8000000000000007,
+          "scaleY": 1.49,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a594332a8ce24eae",
+      "name": "Room 6 window wall header",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 12.0,
+          "y": 4.95,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1.8000000000000007,
+          "scaleY": 4.5,
+          "scaleZ": 0.34,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "a3c7a7da6f19ebb3",
+      "name": "Room 6 window",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window.glb",
+          "visible": true,
+          "x": 12.9,
+          "y": 1.49,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "cceb1238997cadd7",
+      "name": "Room 6 window frame",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/window-frame.glb",
+          "visible": true,
+          "x": 12.9,
+          "y": 1.49,
+          "z": -48,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "d70d56a090f7b6fa",
+      "name": "Room 6 pendant red",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 4.0,
+          "y": 6.86,
+          "z": -42,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "6b04aa2aa840f796",
+      "name": "Room 6 pendant green",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 8.5,
+          "y": 6.86,
+          "z": -40,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "bb44cd864ad6c967",
+      "name": "Room 6 pendant blue",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/pendant.glb",
+          "visible": true,
+          "x": 13.0,
+          "y": 6.86,
+          "z": -42,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "40740b5643d2f1ce",
+      "name": "Room 6 main shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-chalk.glb",
+          "visible": true,
+          "x": 8.8,
+          "y": 0.04,
+          "z": -42.1,
+          "rotationX": 0.0,
+          "rotationY": 180,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "9e0c4e05f40ca73c",
+      "name": "Room 6 side shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-copper.glb",
+          "visible": true,
+          "x": 13.0,
+          "y": 0.04,
+          "z": -44.0,
+          "rotationX": 0.0,
+          "rotationY": 145,
+          "rotationZ": 0.0,
+          "scaleX": 0.74,
+          "scaleY": 0.74,
+          "scaleZ": 0.74,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "c0b5e6199436c791",
+      "name": "Room 6 shadow baffle",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/concrete.glb",
+          "visible": true,
+          "x": 5.9,
+          "y": 0.96,
+          "z": -44.6,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 4.0,
+          "scaleY": 1.92,
+          "scaleZ": 0.32,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "f6030af354d51191",
+      "name": "Room 6 frosted specimen",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/frost.glb",
+          "visible": true,
+          "x": 15.7,
+          "y": 0.73,
+          "z": -44.0,
+          "rotationX": 0.0,
+          "rotationY": 0,
+          "rotationZ": 0.0,
+          "scaleX": 0.69,
+          "scaleY": 0.69,
+          "scaleZ": 0.69,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "83d41b1747e4b863",
+      "name": "Court chalk shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-chalk.glb",
+          "visible": true,
+          "x": -3.1,
+          "y": 0.04,
+          "z": -25.0,
+          "rotationX": 0.0,
+          "rotationY": 114,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    },
+    {
+      "id": "31ba53e20e36afe7",
+      "name": "Court slate shinigami",
+      "components": {
+        "StaticModel3D": {
+          "v": 1,
+          "model": "models/shinigami-slate.glb",
+          "visible": true,
+          "x": 2.6,
+          "y": 0.04,
+          "z": -30.6,
+          "rotationX": 0.0,
+          "rotationY": 163,
+          "rotationZ": 0.0,
+          "scaleX": 1,
+          "scaleY": 1,
+          "scaleZ": 1,
+          "buttonRound": "",
+          "buttonSquare": "",
+          "buttonRect": "",
+          "slotOverrides": ""
+        }
+      }
+    }
+  ]
+}

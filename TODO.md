@@ -20,7 +20,7 @@
 
 **Indexing:** include
 
-**Last promotion decision:** 2026-11-05
+**Last promotion decision:** 2026-12-03
 
 ## Purpose and admission rule
 
@@ -91,6 +91,69 @@ This compatibility location carries no mutable status or acceptance criteria.
 Current owner: [workspace TODO entry](../.governance/workplaces/void-workplace/TODO.md#pixie-todo-061--native-entity-parenting).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-todo-061--native-entity-parenting) is historical context only.
+
+### `PIXIE-TODO-062` — Standalone window input binding
+
+Owner decision for `PIXIE-TODO-062` through `PIXIE-TODO-064` on 2026-12-02,
+English translation — “Document these three items in the TODO list.” The
+entries follow observations from an independent native consumer of SDK `0.6.0.0`.
+
+**Status:** planned
+**Roadmap:** [PIXIE-ROADMAP-062](ROADMAP.md#pixie-roadmap-062)
+
+Provide a public way to connect a standalone `Window` event source to
+`pixie::Input`. The consumer currently bridges GLFW callbacks directly.
+Acceptance covers ordered keyboard, pointer and scroll events, framebuffer
+coordinate conversion, focus-loss cancellation, and callback lifetime in an
+installed-SDK consumer. Preserve the existing
+[GLFW distribution contract](ROADMAP.md#d09-glfw-distribution).
+
+### `PIXIE-TODO-063` — Dynamic 3D lines and markers
+
+**Status:** planned
+**Roadmap:** [PIXIE-ROADMAP-062](ROADMAP.md#pixie-roadmap-062)
+
+Evaluate a batched path for 3D line segments and instanced markers. The
+consumer groups markers and connections into static meshes and rebuilds
+geometry for changed outlines. Acceptance covers rendering frequently updated
+segments and markers through the public SDK, with draw counts, upload costs
+and frame timings recorded for a representative changing workload.
+
+### `PIXIE-TODO-064` — Standalone tool controls and Unicode text
+
+**Status:** planned
+**Roadmap:** [PIXIE-ROADMAP-062](ROADMAP.md#pixie-roadmap-062)
+
+Define a reusable public path for a small standalone panel with scrolling and
+pointer hit testing. The consumer implements those controls from drawing
+primitives. Extend glyph coverage beyond the current Latin-1 atlas. Acceptance
+covers an installed-SDK panel that scrolls and selects a row, text with glyphs
+from a supplied font beyond Latin-1, and predictable replacement for missing
+glyphs.
+
+### `PIXIE-TODO-065` — Import static 3D models for scene authoring
+
+Owner decision on 2026-12-03, English translation — “Formalize this idea and
+add it to the TODO list.”
+
+**Status:** planned
+**Roadmap:** [PIXIE-ROADMAP-065](ROADMAP.md#pixie-roadmap-065)
+
+Use a Blender-exported glTF 2.0 binary (`.glb`) as the initial source format for
+static props and environment pieces. Import indexed triangle geometry, normals,
+UVs, and base-color materials with textures into the
+[native 3D rendering path](docs/modules/render/REFERENCE.md#native-3d).
+Account for source transforms and Pixie's coordinate conventions during import.
+
+Persist a project-relative model reference in a scene component. Share mesh and
+material resources between instances while keeping each entity's transform and
+other components independent. Preserve the asset reference on reimport so a
+replacement updates every instance. Keep the last usable asset if reimport fails
+and report the cause in the Editor.
+
+Deliver the loading and scene contract through the Engine SDK and runtime.
+PixieEditor owns the import, selection, placement, and reimport UI and consumes
+that contract through the SDK.
 
 ## Completion records
 

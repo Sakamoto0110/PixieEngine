@@ -2,6 +2,7 @@
 #include "pixie/runtime/SceneMovement2D.hpp"
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/Scene.hpp"
+#include "pixie/runtime/Sprite.hpp"
 #include "pixie/runtime/World.hpp"
 #include "pixie/runtime/Velocity2D.hpp"
 #include "pixie/runtime/Acceleration2D.hpp"
@@ -78,6 +79,117 @@ TEST(SceneCapsuleMinimumIsDiagnosedInEditAndRecoversAfterCorrection) {
     SyncSceneMovement2D(world);
     CHECK(SceneMovementErrors2D(world).empty());
     CHECK(CharacterMotion2D(world, actor.Id()) != nullptr);
+}
+
+TEST(SharedPhysicsMaterialAppliesToStaticRigidAndCompoundColliders) {
+    World world;
+    auto material = world.Create("shared material");
+    material.Add<PhysicsMaterial2D>(PhysicsMaterial2D{0.25, 0.75});
+    auto visual = world.Create("visual material");
+    visual.Add<RenderMaterial2D>(RenderMaterial2D{{180, 225, 255, 96}, 0.7});
+
+    auto floor = Floor(world);
+    floor.Get<Collider2D>().material = material.Id();
+    auto& sprite = floor.Add<Sprite>();
+    sprite.material = visual.Id();
+
+    auto rigid = world.Create();
+    rigid.Add<Transform2D>().position = {100, 0};
+    rigid.Add<Collider2D>().material = material.Id();
+    rigid.Add<RigidBody2D>().initialVelocity = {21, -13};
+
+    auto compound = world.Create();
+    compound.Add<Transform2D>().position = {300, 0};
+    auto& shapes = compound.Add<CompoundCollider2D>().shapes;
+    shapes.front().value.enabled = false;
+    shapes.emplace_back().value.material = material.Id();
+    shapes.emplace_back().value.offset = {200, 0};
+    shapes.back().value.friction = 0.5;
+
+    auto checkMaterial = [](const CollisionWorld2D& collision, ColliderHandle2D shape,
+                            double friction, double restitution) {
+        const auto applied = collision.Material(shape);
+        CHECK(std::abs(applied.friction - friction) < 1e-6);
+        CHECK(std::abs(applied.restitution - restitution) < 1e-6);
+    };
+    auto checkUsers = [&](double friction, double restitution) {
+        SyncSceneMovement2D(world);
+        const auto* collision = SceneCollisionWorld2D(world);
+        CHECK(collision != nullptr);
+        if (!collision) return;
+        const auto floorHit = collision->RayCast({0, 70}, {0, 50});
+        CHECK(floorHit && SceneColliderEntity2D(world, floorHit->collider) == floor.Id());
+        if (floorHit) checkMaterial(*collision, floorHit->collider, friction, restitution);
+        const auto rigidBody = SceneBody2D(world, rigid.Id());
+        const auto rigidShapes = collision->BodyColliders(rigidBody);
+        CHECK(rigidShapes.size() == 1);
+        if (!rigidShapes.empty()) checkMaterial(*collision, rigidShapes.front(), friction, restitution);
+        const auto compoundShapes = collision->BodyColliders(SceneBody2D(world, compound.Id()));
+        CHECK(compoundShapes.size() == 2);
+        if (compoundShapes.size() == 2) {
+            checkMaterial(*collision, compoundShapes[0], friction, restitution);
+            checkMaterial(*collision, compoundShapes[1], 0.5, 0.0);
+        }
+        const auto velocity = collision->BodyMotion(rigidBody).velocity;
+        CHECK(std::abs(velocity.x - 21) < 1e-6 && std::abs(velocity.y + 13) < 1e-6);
+    };
+    checkUsers(0.25, 0.75);
+
+    visual.Get<RenderMaterial2D>().tint.a = 0;
+    const auto before = SceneBody2D(world, rigid.Id());
+    checkUsers(0.25, 0.75);
+    CHECK(SceneBody2D(world, rigid.Id()) == before);
+
+    material.Get<PhysicsMaterial2D>() = {0.125, 0.5};
+    checkUsers(0.125, 0.5);
+    material.Destroy();
+    checkUsers(0.6, 0.0);
+}
+
+TEST(MaterialReferencesRoundTripIndependentlyAndOldComponentsKeepLocalValues) {
+    ComponentTypes types;
+    DescribeRuntimeComponents(types);
+    World source;
+    const auto loaded = ReadScene(source, types, R"({
+        "format":"pixie-scene","version":2,"seed":8,"sceneScopes":[],
+        "entities":[
+            {"id":"1","components":{"PhysicsMaterial2D":{"friction":0.25,"restitution":0.75}}},
+            {"id":"2","components":{"RenderMaterial2D":{"tint":[180,225,255,96],"glassHighlight":0.7}}},
+            {"id":"3","components":{"Transform2D":{},"Sprite":{"material":"2"},
+                "CompoundCollider2D":{"shapes":[{"material":"1"},{"friction":0.44,"restitution":0.22}]}}},
+            {"id":"4","components":{"Sprite":{"color":[45,90,135,200]},"Collider2D":{"friction":0.2,"restitution":0.5}}}
+        ]})");
+    CHECK(loaded.ok);
+    if (!loaded.ok) return;
+    const auto serialized = WriteScene(source, types);
+    World copy;
+    CHECK(ReadScene(copy, types, serialized).ok);
+    const auto find = [&](std::uint64_t id) -> Entity {
+        for (const auto [entity, sceneId] : copy.Registry().view<const SceneId>().each())
+            if (sceneId.value == id) return copy.Wrap(entity);
+        return {};
+    };
+    const auto first = find(3);
+    const auto old = find(4);
+    const auto physics = find(1);
+    const auto render = find(2);
+    CHECK(first && old && physics && render);
+    if (!first || !old || !physics || !render) return;
+    const auto& sprite = first.Get<Sprite>();
+    const auto& shapes = first.Get<CompoundCollider2D>().shapes;
+    CHECK(sprite.material == render.Id());
+    CHECK(render.Get<RenderMaterial2D>().tint.a == 96);
+    CHECK(render.Get<RenderMaterial2D>().glassHighlight == 0.7);
+    CHECK(shapes.size() == 2);
+    if (shapes.size() == 2) {
+        CHECK(shapes[0].value.material == physics.Id());
+        CHECK(shapes[1].value.material == entt::null);
+        CHECK(shapes[1].value.friction == 0.44 && shapes[1].value.restitution == 0.22);
+    }
+    CHECK(old.Get<Sprite>().material == entt::null && old.Get<Sprite>().color.a == 200);
+    CHECK(old.Get<Collider2D>().material == entt::null);
+    CHECK(old.Get<Collider2D>().friction == 0.2 && old.Get<Collider2D>().restitution == 0.5);
+    CHECK(WriteScene(copy, types) == serialized);
 }
 
 TEST(SceneMovementComponentsRoundTripAuthoredSettingsOnly) {

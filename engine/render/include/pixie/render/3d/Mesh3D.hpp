@@ -7,6 +7,7 @@
 #include <pixie/math/pxVec.hpp>
 
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace pixie {
@@ -37,6 +38,8 @@ PIXIE_RENDER_API Mesh3D MakePlaneMesh3D(pxVec2f halfSize);
 class MeshBuffer3D {
 public:
     PIXIE_RENDER_API bool Create(const Mesh3D& mesh);
+    /// Optional glTF tangents, one per vertex. The original vertex format stays usable.
+    PIXIE_RENDER_API bool Create(const Mesh3D& mesh, std::span<const pxVec4f> tangents);
     PIXIE_RENDER_API void Destroy();
     bool IsValid() const { return indexCount_ != 0; }
 

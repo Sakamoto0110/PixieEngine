@@ -3,17 +3,21 @@
 #include <algorithm>
 #include <array>
 #include <climits>
+#include <format>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string_view>
 
-// PNG only: the one format sprites read. Decoding from memory keeps stb_image away from file names,
+// Decoding from memory keeps stb_image away from file names,
 // which it would open with fopen.
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #define STBI_NO_STDIO
 #define STBI_FAILURE_USERMSG
 #include <stb_image.h>
+#include <src/webp/decode.h>
 
 namespace pixie {
 
@@ -83,9 +87,8 @@ std::vector<std::uint8_t> StoredZlib(const std::vector<std::uint8_t>& raw) {
     return out;
 }
 
-} // namespace
-
-std::optional<Image> DecodePng(std::span<const std::uint8_t> bytes, std::string& error) {
+std::optional<Image> DecodeImage(std::span<const std::uint8_t> bytes, std::span<const std::uint8_t> signature,
+                                 std::string_view kind, std::string& error) {
     if (bytes.empty()) {
         error = "the file is empty";
         return std::nullopt;
@@ -94,30 +97,72 @@ std::optional<Image> DecodePng(std::span<const std::uint8_t> bytes, std::string&
         error = "the file is too large";
         return std::nullopt;
     }
+    if (bytes.size() < signature.size() || !std::equal(signature.begin(), signature.end(), bytes.begin())) {
+        error = std::format("not a {} that can be read (invalid signature)", kind);
+        return std::nullopt;
+    }
     int width = 0;
     int height = 0;
     int channels = 0;
-    stbi_uc* decoded = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &width, &height,
-                                             &channels, 4);
+    const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> decoded(
+        stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &width, &height, &channels, 4),
+        stbi_image_free);
     if (decoded == nullptr) {
         const char* reason = stbi_failure_reason();
-        error = std::string("not a PNG that can be read (") + (reason != nullptr ? reason : "unknown") + ")";
+        error = std::format("not a {} that can be read ({})", kind, reason != nullptr ? reason : "unknown");
         return std::nullopt;
     }
     Image image;
     image.width = width;
     image.height = height;
     const std::size_t size = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
-    image.pixels.assign(decoded, decoded + size);
-    stbi_image_free(decoded);
+    image.pixels.assign(decoded.get(), decoded.get() + size);
+    return image;
+}
 
-    for (std::size_t i = 0; i < size; i += 4) {
-        const unsigned alpha = image.pixels[i + 3];
+} // namespace
+
+std::optional<Image> DecodePng(std::span<const std::uint8_t> bytes, std::string& error) {
+    auto image = DecodePngStraight(bytes, error);
+    if (!image) return std::nullopt;
+    for (std::size_t i = 0; i < image->pixels.size(); i += 4) {
+        const unsigned alpha = image->pixels[i + 3];
         for (std::size_t c = 0; c < 3; ++c) {
-            image.pixels[i + c] = static_cast<std::uint8_t>((image.pixels[i + c] * alpha + 127) / 255);
+            image->pixels[i + c] = static_cast<std::uint8_t>((image->pixels[i + c] * alpha + 127) / 255);
         }
     }
     return image;
+}
+
+std::optional<Image> DecodePngStraight(std::span<const std::uint8_t> bytes, std::string& error) {
+    constexpr std::array<std::uint8_t, 8> signature{137, 80, 78, 71, 13, 10, 26, 10};
+    return DecodeImage(bytes, signature, "PNG", error);
+}
+
+std::optional<Image> DecodeWebp(std::span<const std::uint8_t> bytes, std::string& error) {
+    WebPBitstreamFeatures features{};
+    if (WebPGetFeatures(bytes.data(), bytes.size(), &features) != VP8_STATUS_OK ||
+        features.has_animation || features.width <= 0 || features.height <= 0) {
+        error = "Cannot read the embedded static WebP image.";
+        return std::nullopt;
+    }
+    const auto stride = static_cast<std::size_t>(features.width) * 4;
+    const auto size = stride * static_cast<std::size_t>(features.height);
+    if (size > 256 * 1024 * 1024) {
+        error = "Decoded WebP exceeds the image size limit.";
+        return std::nullopt;
+    }
+    Image image{features.width, features.height, std::vector<std::uint8_t>(size)};
+    if (!WebPDecodeRGBAInto(bytes.data(), bytes.size(), image.pixels.data(), size, static_cast<int>(stride))) {
+        error = "Cannot decode the embedded WebP image.";
+        return std::nullopt;
+    }
+    return image;
+}
+
+std::optional<Image> DecodeJpeg(std::span<const std::uint8_t> bytes, std::string& error) {
+    constexpr std::array<std::uint8_t, 3> signature{0xff, 0xd8, 0xff};
+    return DecodeImage(bytes, signature, "JPEG", error);
 }
 
 std::optional<Image> LoadPngFile(const std::filesystem::path& path, std::string& error) {

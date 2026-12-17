@@ -61,6 +61,12 @@ The [qualification matrix](../../shared-engine-export-validation.md) records bou
 
 ## Ordered device input
 
+For a standalone window, call `Window::EnableInput()` after `Create` on the
+event thread. The window owns the returned `Input`. Poll or wait for events,
+consume the ordered stream, then call `EndUpdate`. The binding reserves the
+native input callbacks and user pointer for the window's lifetime. Embedded
+hosts feed their own `Input` instead.
+
 `Input` stores held state, per-update transients and an ordered event stream. Feed it on the same owner thread that reads it. The `Key`, `MouseButton`, `InputAction` and `InputModifiers` values match GLFW; the scan code is host data. The bool overloads synthesize transitions and derive modifiers from held keys. The action overloads preserve supplied modifiers, reject duplicate edges and accept key repeat only for a held key. Mouse buttons have no repeat action.
 
 Feed cursor coordinates in physical framebuffer pixels from the top-left with Y down. A movement event carries its delta from the preceding cursor position. A button or scroll event snapshots the most recent cursor position. Scroll offsets are accumulated as supplied (positive Y is away from the user). Polling queries describe the final accumulated state, so a press and release can both be true for a control no longer down. `Events()` borrows an ordered span valid only until the host mutates `Input`. Do not mutate during dispatch.

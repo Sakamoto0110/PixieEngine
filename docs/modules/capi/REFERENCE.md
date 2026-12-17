@@ -364,6 +364,21 @@ A project is a folder with one `<Name>.pixie` file and its scenes
   scene was edited since it was opened or saved: in edit mode, creating an entity, adding or
   removing a component of a scene entity, writing one of its fields, and destroying it are edits;
   changes to entities the game generates, and anything done in play, are not.
+- `pixie_glb_validate` reads a static GLB and reports an import diagnostic
+  without opening a session or using OpenGL. `pixie_project_reimport_glb` takes
+  an existing project-relative model reference and a complete staged sibling
+  file. Call it in Edit mode with the session's context current. It consumes
+  the staged file on success. A failure preserves both project asset and
+  staged file.
+- `pixie_model_assembly` returns JSON using the usual size-query and buffer
+  calls. Pass the entity and an optional socket ID. It includes the
+  hierarchy, slot IDs, shape, occupancy, visuals, and column-major pose
+  matrices. An explicit socket ID scopes the response to that slot.
+- `pixie_model_button_edit` accepts a JSON object with `socket` and
+  `operation`. Operations include `install`, `remove`, `inherit`, `reset`,
+  `outline` with a boolean `visible`, and `appearance` with a three-channel
+  `tint`, `label`, and `action` string. `press` starts a transient test in
+  Edit or Play. The session context must be current.
 - `pixie_project_snapshot(session, buffer, capacity, &length)` returns the complete authored
   scene, including World defaults and empty Scene scopes, in Edit mode. A null buffer with zero
   capacity queries the UTF-8 byte length. `pixie_project_restore(session, snapshot)` builds a
@@ -482,6 +497,17 @@ units, zoom in pixels per world unit, and source (0 free, 1 entity, 2 Scene defa
 disabled references retain intent and produce a diagnostic. Drawing, coordinates, picking
 and gizmos use the resolved camera. `pixie_viewport_free_camera_get/set` access the separate
 navigation state with finite coordinates and zoom in [0.0001, 10000].
+`pixie_viewport_has_static_models` reports whether a session contains visible
+static placements. `pixie_viewport_frame_static_models` fits them on the next
+Edit render and preserves the free camera's 2D state.
+`pixie_viewport_dimension_get/set` expose the Edit dimension independently of
+its resolved value. Automatic mode chooses 3D for visible model placements.
+The 2D and 3D navigation states remain independent when the mode changes.
+`pixie_scene_dimension_get/set` read and change the active scene's saved
+classification. A typed world fixes the effective Edit camera. Classification
+checks existing content before publishing the scene. `pixie_type_scene_dimension`
+reports a component's required dimension, or zero for a dimension-neutral type.
+The typed project and destination creation functions accept 1 for 2D and 2 for 3D.
 
 Presentation migration and settings edits are complete candidate documents. Canonical and
 legacy lighting representations cannot coexist. Environment, view and renderer values have

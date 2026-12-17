@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -41,6 +42,7 @@ struct SceneDocumentExtras {
     std::string json;
     int version = 1;
     std::unordered_map<std::uint64_t, std::string> scopes;
+    SceneDimension dimension = SceneDimension::Legacy;
 };
 
 // The World's scene entities by scene ID, kept in the registry's context: built the first time a
@@ -57,11 +59,82 @@ struct SceneIndex {
 
 } // namespace detail
 
+SceneDimension GetSceneDimension(const World& world) {
+    const auto* extras = world.Registry().ctx().find<detail::SceneDocumentExtras>();
+    return extras ? extras->dimension : SceneDimension::Legacy;
+}
+
+SceneDimension ComponentSceneDimension(std::string_view component) {
+    constexpr auto world2D = std::to_array<std::string_view>({
+        "Transform2D", "Camera2D", "CameraTilt2D", "CameraBounds2D", "Velocity2D", "Acceleration2D",
+        "Shape", "Sprite", "Text", "Path", "Attractor", "ParticleSystem", "ParticleAttraction",
+        "ParticleInteraction", "ParticlePhysics2D", "ParticleSpawner", "Collider2D", "CompoundCollider2D",
+        "PhysicsSettings2D", "LightingSettings2D", "NormalMap2D", "Emission2D", "ParticleLight2D",
+        "Light2D", "Occluder2D", "LightReceiver2D", "LightLayer2D", "LightLayers2D", "CollisionLayer2D",
+        "CollisionLayers2D", "RigidBody2D", "CharacterMotor2D", "KeyboardControl", "MouseControl",
+        "KeyboardControl2D", "PhysicsMaterial2D", "RenderMaterial2D"
+    });
+    if (component == "StaticModel3D") return SceneDimension::ThreeD;
+    return std::ranges::find(world2D, component) != world2D.end() ? SceneDimension::TwoD : SceneDimension::Legacy;
+}
+
 namespace {
 
 // Ordered, so a component's fields are written in declaration order and a loaded file's keys keep
 // theirs.
 using Json = nlohmann::ordered_json;
+
+constexpr std::string_view DimensionName(SceneDimension dimension) {
+    return dimension == SceneDimension::TwoD ? "2D" : "3D";
+}
+
+std::string DimensionError(SceneDimension dimension, std::string_view component) {
+    if (dimension == SceneDimension::Legacy) return {};
+    const auto required = ComponentSceneDimension(component);
+    if (required == SceneDimension::Legacy || required == dimension) return {};
+    return std::format("{} requires a {} world.", component, DimensionName(required));
+}
+
+std::optional<SceneDimension> DimensionIn(const Json& document, SceneDimension fallback, std::string& error) {
+    const auto field = document.find("worldDimension");
+    if (field == document.end()) return fallback;
+    if (*field == "2d") return SceneDimension::TwoD;
+    if (*field == "3d") return SceneDimension::ThreeD;
+    error = "worldDimension must be \"2d\" or \"3d\".";
+    return std::nullopt;
+}
+
+std::string CheckDimension(const Json& document, SceneDimension dimension) {
+    if (dimension == SceneDimension::Legacy) return {};
+    if (dimension == SceneDimension::ThreeD) {
+        if (document.contains("presentation")) return "World presentation settings require a 2D world.";
+        if (const auto scopes = document.find("sceneScopes"); scopes != document.end() && scopes->is_array()) {
+            for (const auto& scope : *scopes)
+                if (scope.contains("environment") || scope.contains("camera") || scope.contains("gravity"))
+                    return "Scene environment, camera and gravity overrides require a 2D world.";
+        }
+    }
+    for (const auto& entity : document["entities"]) {
+        std::string problem;
+        if (dimension == SceneDimension::ThreeD && entity.contains("parent2D"))
+            problem = "Parent2D requires a 2D world.";
+        if (const auto components = entity.find("components"); components != entity.end() && components->is_object()) {
+            for (const auto& [name, component] : components->items()) {
+                if (auto issue = DimensionError(dimension, name); !issue.empty()) {
+                    problem = std::move(issue);
+                    break;
+                }
+            }
+        }
+        if (!problem.empty()) {
+            const auto name = entity.find("name");
+            if (name != entity.end() && name->is_string())
+                return std::format("{} Entity: '{}'.", problem, name->get<std::string>());
+            return problem;
+        }
+    }
+    return {};
+}
 
 constexpr std::uint32_t kNoEntity = 0xFFFFFFFFu;
 
@@ -1043,6 +1116,7 @@ std::string PrepareEntities(const World& world, const ComponentTypes& types, std
     if (!error.empty()) return error;
     const Json& document = prepared.document;
     const Json& list = document["entities"];
+    if (auto problem = CheckDimension(document, GetSceneDimension(world)); !problem.empty()) return problem;
     const int version = document["version"].get<int>();
     if (version == 2) {
         if (std::string problem = CheckV2ComponentAdmission(list, types); !problem.empty()) return problem;
@@ -1332,6 +1406,8 @@ static std::string WriteSceneVersion(World& world, const ComponentTypes& types,
         if (version == 2) extras.erase("sceneScopes");
         Merge(document, extras);
     }
+    const auto dimension = GetSceneDimension(world);
+    if (dimension != SceneDimension::Legacy) document["worldDimension"] = dimension == SceneDimension::TwoD ? "2d" : "3d";
 
     if (version == 2) {
         if (world.Presentation()) document["presentation"] = detail::WritePresentation(*world.Presentation(), document.value("presentation", Json::object()));
@@ -1362,6 +1438,7 @@ static std::string WriteSceneVersion(World& world, const ComponentTypes& types,
         entities.push_back(std::move(entry));
     }
     document["entities"] = std::move(entities);
+    if (auto problem = CheckDimension(document, dimension); !problem.empty()) throw std::runtime_error(problem);
     return Finish(document);
 }
 
@@ -1390,7 +1467,42 @@ std::string SceneImportAdmissionError(const ComponentTypes& types, std::string_v
     std::string error;
     const Json document = ParseDocument(text, kSceneFormat, "scene", error);
     if (!error.empty()) return error;
+    const auto dimension = DimensionIn(document, SceneDimension::Legacy, error);
+    if (!dimension) return error;
+    if (auto problem = CheckDimension(document, *dimension); !problem.empty()) return problem;
     return document["version"].get<int>() == 2 ? CheckV2ComponentAdmission(document["entities"], types) : std::string{};
+}
+
+std::string ValidateSceneDimension(const World& world, const ComponentTypes& types, SceneDimension dimension) {
+    if (dimension == SceneDimension::Legacy) return {};
+    if (dimension == SceneDimension::ThreeD) {
+        if (world.Presentation()) return "World presentation settings require a 2D world.";
+        for (const auto& scope : world.Scopes())
+            if (scope.environment || scope.camera || scope.gravity)
+                return "Scene environment, camera and gravity overrides require a 2D world.";
+    }
+    const auto& registry = world.Registry();
+    for (const auto& type : types.All()) {
+        const auto* storage = registry.storage(type.type);
+        if (storage && !storage->empty()) {
+            if (auto problem = DimensionError(dimension, type.name); !problem.empty()) return problem;
+        }
+    }
+    return {};
+}
+
+std::string SceneTextWithDimension(std::string_view text, SceneDimension dimension, std::string& error) {
+    error.clear();
+    if (dimension != SceneDimension::TwoD && dimension != SceneDimension::ThreeD) {
+        error = "Choose a 2D or 3D world.";
+        return {};
+    }
+    Json document = ParseDocument(text, kSceneFormat, "scene", error);
+    if (!error.empty()) return {};
+    error = CheckDimension(document, dimension);
+    if (!error.empty()) return {};
+    document["worldDimension"] = dimension == SceneDimension::TwoD ? "2d" : "3d";
+    return Finish(document);
 }
 
 SceneReport ReadScene(World& world, const ComponentTypes& types, std::string_view text) {
@@ -1402,6 +1514,13 @@ SceneReport ReadScene(World& world, const ComponentTypes& types, std::string_vie
     if (!error.empty()) {
         return Failed(std::move(error));
     }
+    const auto previousDimension = GetSceneDimension(world);
+    const auto dimension = DimensionIn(document, previousDimension, error);
+    if (!dimension) return Failed(std::move(error));
+    if (previousDimension != SceneDimension::Legacy && previousDimension != *dimension)
+        return Failed("Read a scene with a different dimension into a separate World.");
+    if (auto problem = CheckDimension(document, *dimension); !problem.empty()) return Failed(std::move(problem));
+    if (auto problem = ValidateSceneDimension(world, types, *dimension); !problem.empty()) return Failed(std::move(problem));
     const Json& list = document["entities"];
     const int version = document["version"].get<int>();
     if (version == 2) {
@@ -1484,12 +1603,12 @@ SceneReport ReadScene(World& world, const ComponentTypes& types, std::string_vie
         Json keptDocument = Json::object();
         for (auto it = document.begin(); it != document.end(); ++it) {
             const std::string& key = it.key();
-            if (key != "format" && key != "version" && key != "seed" && key != "entities" &&
+            if (key != "format" && key != "version" && key != "seed" && key != "entities" && key != "worldDimension" &&
                 (version != 2 || key != "sceneScopes")) {
                 keptDocument[key] = it.value();
             }
         }
-        registry.ctx().insert_or_assign(detail::SceneDocumentExtras{keptDocument.dump(), version, std::move(keptScopes)});
+        registry.ctx().insert_or_assign(detail::SceneDocumentExtras{keptDocument.dump(), version, std::move(keptScopes), *dimension});
     };
     if (version == 1) {
         apply();

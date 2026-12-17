@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "generatorFamily": "sdk-v1",
+  "projectId": "WarehouseLab",
+  "components": [],
+  "headerHash": "9e60d661803ef4fd38d5fed56ca4ca5ad34116f21d870a78c62c58ae59c3176a",
+  "sourceHash": "e14e07f1723d092b355573c842c84b9b60c9cdf0aced10ef2fba5dee8141aa53",
+  "cmakeHash": "d24e78f187a96658f9ea96c16ea10d5e94ed401d6d49aa97bc0b125ffa1aa70f"
+}

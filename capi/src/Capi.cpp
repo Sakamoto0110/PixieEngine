@@ -18,6 +18,7 @@
 #include "pixie/runtime/Shape.hpp"
 #include "pixie/runtime/Sprite.hpp"
 #include "pixie/runtime/SpriteDrawing.hpp"
+#include "pixie/runtime/ModelAsset3D.hpp"
 #include "pixie/runtime/SpriteAnimation.hpp"
 #include "pixie/runtime/Text.hpp"
 #include "pixie/runtime/TextDrawing.hpp"
@@ -165,6 +166,10 @@ bool InScene(PixieSession* s, uint32_t entity) {
 
 std::string ComponentAdditionError(PixieSession* s, uint32_t entity, int32_t type,
                                    const pixie::ComponentDescriptor& descriptor) {
+    const auto world = pixie::GetSceneDimension(s->session.GetWorld());
+    const auto required = pixie::ComponentSceneDimension(descriptor.name);
+    if (world != pixie::SceneDimension::Legacy && required != pixie::SceneDimension::Legacy && required != world)
+        return std::format("{} requires a {} world.", descriptor.name, required == pixie::SceneDimension::TwoD ? "2D" : "3D");
     if (s->session.Mode() == pixie::SessionMode::Edit && InScene(s, entity)
         && pixie::SceneFormatVersion(s->session.GetWorld()) == 2 && !s->session.Types().AllowsV2Import(type))
         return std::format("version 2 authored components require a declarative contract: {}", descriptor.name);
@@ -530,6 +535,36 @@ PixieResult pixie_project_create(const char* folder) {
     });
 }
 
+PixieResult pixie_project_create_with_dimension(const char* folder, int32_t dimension) {
+    if (!folder || *folder == '\0' || (dimension != 1 && dimension != 2))
+        return Fail(PIXIE_ERROR_ARGUMENT, "Expected a folder and a 2D or 3D world dimension.");
+    return Guard([&] {
+        const auto created = pixie::CreateProjectFolder(FromUtf8(folder), static_cast<pixie::SceneDimension>(dimension));
+        return created.ok ? PIXIE_OK : Fail(PIXIE_ERROR_IO, created.error);
+    });
+}
+
+PixieResult pixie_scene_dimension_get(PixieSession* s, int32_t* dimension) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (!dimension) return Fail(PIXIE_ERROR_ARGUMENT, "null scene dimension output");
+    *dimension = static_cast<int32_t>(pixie::GetSceneDimension(s->session.GetWorld()));
+    return PIXIE_OK;
+}
+
+PixieResult pixie_scene_dimension_set(PixieSession* s, int32_t dimension) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (dimension != 1 && dimension != 2) return Fail(PIXIE_ERROR_ARGUMENT, "Choose a 2D or 3D world.");
+    return Guard([&] {
+        return s->session.SetSceneDimension(static_cast<pixie::SceneDimension>(dimension))
+            ? PIXIE_OK : Fail(PIXIE_ERROR_ARGUMENT, s->session.Error());
+    });
+}
+
+int32_t pixie_type_scene_dimension(PixieSession* s, int32_t type) {
+    const auto* descriptor = s ? TypeAt(s, type) : nullptr;
+    return descriptor ? static_cast<int32_t>(pixie::ComponentSceneDimension(descriptor->name)) : 0;
+}
+
 PixieResult pixie_session_open_project(int32_t width, int32_t height, const char* folder, PixieSession** session) {
     if (folder == nullptr || folder[0] == '\0') {
         return Fail(PIXIE_ERROR_ARGUMENT, "null or empty folder");
@@ -544,6 +579,51 @@ PixieResult pixie_project_save(PixieSession* s) {
             return Fail(PIXIE_ERROR_ARGUMENT, "no project is open");
         }
         return s->session.Save() ? PIXIE_OK : Fail(PIXIE_ERROR_IO, s->session.Error());
+    });
+}
+
+PixieResult pixie_glb_validate(const char* path) {
+    if (path == nullptr || *path == '\0') return Fail(PIXIE_ERROR_ARGUMENT, "expected a GLB file path");
+    return Guard([&] {
+        std::string problem;
+        return pixie::LoadModelGlb(FromUtf8(path), problem) ? PIXIE_OK : Fail(PIXIE_ERROR_IO, std::move(problem));
+    });
+}
+
+PixieResult pixie_project_reimport_glb(PixieSession* s, const char* reference, const char* staged) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (reference == nullptr || staged == nullptr || *staged == '\0')
+        return Fail(PIXIE_ERROR_ARGUMENT, "expected a model reference and a staged file");
+    return Guard([&] {
+        std::string problem;
+        return s->session.ReimportStaticModel(reference, FromUtf8(staged), problem)
+            ? PIXIE_OK : Fail(PIXIE_ERROR_IO, std::move(problem));
+    });
+}
+
+PixieResult pixie_model_assembly(PixieSession* s, uint32_t entity, const char* socket, char* buffer,
+                                int32_t capacity, int32_t* length) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (length == nullptr || capacity < 0 || (buffer == nullptr && capacity > 0))
+        return Fail(PIXIE_ERROR_ARGUMENT, "null length or buffer, or negative capacity");
+    return Guard([&] {
+        std::string problem;
+        const auto description = s->session.InspectStaticModel(ToEntity(entity), socket ? socket : "", problem);
+        if (description.empty()) return Fail(PIXIE_ERROR_ARGUMENT, std::move(problem));
+        if (description.size() > kMaxProjectSnapshotBytes)
+            return Fail(PIXIE_ERROR_ARGUMENT, "assembly snapshot exceeds 128 MiB");
+        *length = static_cast<int32_t>(description.size());
+        return capacity == 0 ? PIXIE_OK : Copy(description, buffer, capacity);
+    });
+}
+
+PixieResult pixie_model_button_edit(PixieSession* s, uint32_t entity, const char* request) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (request == nullptr) return Fail(PIXIE_ERROR_ARGUMENT, "missing button operation");
+    return Guard([&] {
+        std::string problem;
+        return s->session.EditModelButton(ToEntity(entity), request, problem)
+            ? PIXIE_OK : Fail(PIXIE_ERROR_ARGUMENT, std::move(problem));
     });
 }
 
@@ -651,6 +731,18 @@ PixieResult pixie_project_destination_create(PixieSession* s, const char* name, 
     return Guard([&] {
         if (!pixie::IsProjectDestinationName(name)) return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination name");
         return s->session.CreateDestination(name, *id) ? PIXIE_OK : Fail(PIXIE_ERROR_IO, s->session.Error());
+    });
+}
+
+PixieResult pixie_project_destination_create_with_dimension(PixieSession* s, const char* name,
+                                                            int32_t dimension, uint64_t* id) {
+    if (const auto status = RequireDestinationSession(s, true); status != PIXIE_OK) return status;
+    if (!name || !id || !s->session.SupportsIndependentDestinations() || (dimension != 1 && dimension != 2))
+        return Fail(PIXIE_ERROR_ARGUMENT, "Expected a destination name, output and 2D or 3D world dimension.");
+    return Guard([&] {
+        if (!pixie::IsProjectDestinationName(name)) return Fail(PIXIE_ERROR_ARGUMENT, "invalid destination name");
+        return s->session.CreateDestination(name, static_cast<pixie::SceneDimension>(dimension), *id)
+            ? PIXIE_OK : Fail(PIXIE_ERROR_IO, s->session.Error());
     });
 }
 
@@ -811,6 +903,40 @@ PixieResult pixie_viewport_free_camera_set(PixieSession* s, double x, double y, 
     if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(zoom) || zoom < pixie::Camera2D::kMinZoom || zoom > pixie::Camera2D::kMaxZoom)
         return Fail(PIXIE_ERROR_ARGUMENT, "invalid free camera values");
     s->session.GetCamera().SetCenter({x, y}); s->session.GetCamera().SetZoom(zoom); return PIXIE_OK;
+}
+
+int32_t pixie_viewport_has_static_models(PixieSession* s) {
+    return s != nullptr && s->session.HasVisibleStaticModels() ? 1 : 0;
+}
+
+PixieResult pixie_viewport_frame_static_models(PixieSession* s) {
+    PIXIE_REQUIRE_SESSION(s);
+    return s->session.FrameStaticModels() ? PIXIE_OK :
+        Fail(PIXIE_ERROR_ARGUMENT, "Frame a visible static model in Edit mode.");
+}
+
+PixieResult pixie_viewport_dimension_get(PixieSession* s, int32_t* choice, int32_t* resolved) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (!choice || !resolved) return Fail(PIXIE_ERROR_ARGUMENT, "null viewport dimension output");
+    *choice = static_cast<int32_t>(s->session.ViewportDimensionChoice());
+    *resolved = static_cast<int32_t>(s->session.ResolvedViewportDimension());
+    return PIXIE_OK;
+}
+
+PixieResult pixie_viewport_dimension_set(PixieSession* s, int32_t choice) {
+    PIXIE_REQUIRE_SESSION(s);
+    if (choice < 0 || choice > 2) return Fail(PIXIE_ERROR_ARGUMENT, "invalid viewport dimension");
+    if (s->session.Mode() != pixie::SessionMode::Edit)
+        return Fail(PIXIE_ERROR_ARGUMENT, "Select the viewport dimension in Edit mode.");
+    const auto dimension = pixie::GetSceneDimension(s->session.GetWorld());
+    if (choice != 0 && dimension != pixie::SceneDimension::Legacy && choice != static_cast<int32_t>(dimension))
+        return Fail(PIXIE_ERROR_ARGUMENT, "The viewport dimension is set by the active world.");
+    s->session.SetViewportDimension(static_cast<pixie::ViewportDimension>(choice));
+    return PIXIE_OK;
+}
+
+int32_t pixie_viewport_captures_pointer(PixieSession* s) {
+    return s != nullptr && s->session.CapturesPointer();
 }
 
 PixieResult pixie_viewport_environment_set(PixieSession* s, int32_t kind, uint64_t scene_id) {
@@ -1398,6 +1524,8 @@ PixieResult pixie_entities_set_parent_2d(PixieSession* s, const uint32_t* entiti
         s->ownerThread != std::this_thread::get_id()) {
         return Fail(PIXIE_ERROR_ARGUMENT, "invalid hierarchy edit or session thread");
     }
+    if (pixie::GetSceneDimension(s->session.GetWorld()) == pixie::SceneDimension::ThreeD)
+        return Fail(PIXIE_ERROR_ARGUMENT, "Parent2D requires a 2D world.");
     return Guard([&] {
         *changed = 0;
         auto& world = s->session.GetWorld();

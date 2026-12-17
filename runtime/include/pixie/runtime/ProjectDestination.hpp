@@ -3,7 +3,9 @@
 #include "pixie/runtime/Export.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace pixie {
@@ -29,6 +31,11 @@ PIXIE_RUNTIME_API DestinationTransition LatestDestinationTransition(const World&
 // Call during a live opted-in simulation step, on the session owner thread.
 PIXIE_RUNTIME_API DestinationRequest RequestDestination(World& world, DestinationId id);
 PIXIE_RUNTIME_API DestinationRequest RequestDestination(World& world, DestinationId id, std::uint64_t arrival);
+
+/// Replaces the game data for a pending ordinary destination request during a live step.
+/// The destination can borrow the last supplied data during its Project::Build.
+PIXIE_RUNTIME_API bool SetDestinationHandoff(World& world, std::string payload);
+PIXIE_RUNTIME_API std::optional<std::string_view> DestinationHandoff(const World& world);
 
 // Declare outgoing scene connections from Project::Build. An explicit empty list
 // disables preloading for this World. Projects that omit it keep catalog neighbors.

@@ -2,11 +2,14 @@
 #include "DestinationRuntime.hpp"
 
 #include "pixie/core/Log.hpp"
+#include "pixie/runtime/Checkpoint.hpp"
+#include "pixie/runtime/Scene.hpp"
 
 #include <algorithm>
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <utility>
 
 namespace pixie {
 namespace {
@@ -38,17 +41,51 @@ DestinationRequest RequestDestination(World& world, DestinationId id) {
     return RequestDestination(world, id, 0);
 }
 
-DestinationRequest RequestDestination(World& world, DestinationId id, std::uint64_t arrival) {
+namespace {
+
+DestinationRequest QueueDestination(World& world, DestinationId id, std::uint64_t arrival,
+                                    std::optional<std::string> checkpoint) {
     auto* state = world.Registry().ctx().find<detail::DestinationRuntime>();
     if (!state || !state->acceptsRequests) return DestinationRequest::Unavailable;
     if (state->status == DestinationTransitionStatus::Pending) return DestinationRequest::Busy;
-    if (state->active == id) return DestinationRequest::AlreadyActive;
+    if (!checkpoint && state->active == id) return DestinationRequest::AlreadyActive;
+    state->restoringCheckpoint = checkpoint.has_value();
+    state->payload = std::move(checkpoint);
     state->requested = id;
     state->arrival = arrival;
     state->status = DestinationTransitionStatus::Pending;
     state->diagnostic.clear();
     return DestinationRequest::Queued;
 }
+
+std::optional<std::string_view> BuildPayload(const World& world, bool restoringCheckpoint) {
+    const auto* state = world.Registry().ctx().find<detail::DestinationRuntime>();
+    if (!state || state->status != DestinationTransitionStatus::Completed ||
+        state->restoringCheckpoint != restoringCheckpoint || !state->payload) return std::nullopt;
+    return *state->payload;
+}
+
+} // namespace
+
+DestinationRequest RequestDestination(World& world, DestinationId id, std::uint64_t arrival) {
+    return QueueDestination(world, id, arrival, std::nullopt);
+}
+
+DestinationRequest RequestCheckpoint(World& world, Checkpoint checkpoint) {
+    if (checkpoint.payload.size() > kMaxCheckpointPayloadBytes) return DestinationRequest::Unavailable;
+    return QueueDestination(world, checkpoint.destination, 0, std::move(checkpoint.payload));
+}
+
+bool SetDestinationHandoff(World& world, std::string payload) {
+    auto* state = world.Registry().ctx().find<detail::DestinationRuntime>();
+    if (!state || !state->acceptsRequests || state->status != DestinationTransitionStatus::Pending ||
+        state->restoringCheckpoint || payload.size() > kMaxCheckpointPayloadBytes) return false;
+    state->payload = std::move(payload);
+    return true;
+}
+
+std::optional<std::string_view> DestinationHandoff(const World& world) { return BuildPayload(world, false); }
+std::optional<std::string_view> CheckpointPayload(const World& world) { return BuildPayload(world, true); }
 
 void SetDestinationPreloadTargets(World& world, std::span<const DestinationId> targets) {
     auto* state = world.Registry().ctx().find<detail::DestinationRuntime>();
@@ -129,11 +166,15 @@ void ProjectSession::PreloadAdjacentDestinations() {
 }
 
 bool ProjectSession::CreateDestination(std::string_view name, DestinationId& id) {
+    return CreateDestination(name, SceneDimension::Legacy, id);
+}
+
+bool ProjectSession::CreateDestination(std::string_view name, SceneDimension dimension, DestinationId& id) {
     if (!opened_ || mode_ != SessionMode::Edit || !SupportsIndependentDestinations()) {
         error_ = "creating an independent destination requires a factory-qualified project in Edit";
         return false;
     }
-    error_ = CreateProjectDestination(*opened_, name, id);
+    error_ = CreateProjectDestination(*opened_, name, dimension, id);
     return error_.empty();
 }
 
@@ -144,6 +185,11 @@ bool ProjectSession::RenameDestination(DestinationId id, std::string_view name) 
     }
     error_ = RenameProjectDestination(*opened_, id, name);
     return error_.empty();
+}
+
+void ProjectSession::ResetDestinationViewport() {
+    if (ViewportCameraSelection().kind != CameraSelectionKind2D::Gameplay) SetViewportCamera({});
+    SetViewportEnvironment({});
 }
 
 bool ProjectSession::SelectDestination(DestinationId id) {
@@ -162,8 +208,7 @@ bool ProjectSession::SelectDestination(DestinationId id) {
     std::string text;
     if (!ReadDestination(*opened_, id, text) || !BuildDestination(true, text, id, {}, nullptr, true)) return false;
     sceneText_.swap(text);
-    SetViewportCamera({});
-    SetViewportEnvironment({});
+    ResetDestinationViewport();
     input_.ResetControls();
     stepper_.Drop();
     return true;
@@ -182,8 +227,7 @@ bool ProjectSession::PlayIndependentProject() {
     mode_ = SessionMode::Play;
     paused_ = false;
     PreloadAdjacentDestinations();
-    SetViewportCamera({});
-    SetViewportEnvironment({});
+    ResetDestinationViewport();
     input_.ResetControls();
     stepper_.Drop();
     return true;
@@ -229,17 +273,19 @@ void ProjectSession::FinishDestinationRequest() {
     const auto started = std::chrono::steady_clock::now();
     SceneBuildTimings timings;
     const DestinationTransition completed{DestinationTransitionStatus::Completed, id, {}, state->arrival};
-    if ((preloadedText || ReadDestination(*opened_, id, text)) && BuildDestination(true, text, id, completed, &timings, true)) {
+    const std::optional<std::string_view> payload = state->payload ? std::optional<std::string_view>(*state->payload) : std::nullopt;
+    if ((preloadedText || ReadDestination(*opened_, id, text)) &&
+        BuildDestination(true, text, id, completed, &timings, true, nullptr, payload, state->restoringCheckpoint)) {
         const auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
         LogInfo(std::format("Destination {:016x}: {} scene, {:.3f} ms ready, {:.3f} ms publication",
             id, preloadedText ? "preloaded" : "on-demand", elapsed, timings.publicationMilliseconds));
         PreloadAdjacentDestinations();
-        SetViewportCamera({});
-        SetViewportEnvironment({});
+        ResetDestinationViewport();
         input_.ResetControls();
         return;
     }
     state->status = DestinationTransitionStatus::Refused;
+    state->payload.reset();
     state->diagnostic = std::format("destination {:016x} refused: {}", id, error_);
     LogWarning(state->diagnostic);
 }

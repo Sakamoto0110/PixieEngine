@@ -635,6 +635,13 @@ struct WorldDispatcher::Impl {
             return {{"entities", entities}, {"unaddressable_count", unaddressable}};
         }
         if (method == "world.entity") return Describe(Entity(p), true);
+        if (method == "world.assembly") {
+            const auto socket = p.contains("socket") ? String(p, "socket") : std::string{};
+            std::string problem;
+            const auto description = view.session.InspectStaticModel(static_cast<entt::entity>(Entity(p)), socket, problem);
+            if (description.empty()) Reject(problem);
+            return Json::parse(description);
+        }
         if (method == "world.get") return {{"value", Read(Resolve(p))}};
         if (method == "world.set") {
             const auto a = Resolve(p);

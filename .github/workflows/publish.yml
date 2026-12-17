@@ -36,7 +36,8 @@ jobs:
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw 'No Visual Studio installation with the x64 C++ tools was found.' }
           Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
-          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Null
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64 -winsdk=10.0.26100.0' | Out-Null
+          & ./scripts/release/select-msvc.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'pixie-msvc')
           python -B scripts/release/prepare_release.py --out (Join-Path $env:RUNNER_TEMP 'pixie-release')
           if ($LASTEXITCODE -ne 0) { throw 'Engine release candidate preparation failed.' }
       - uses: actions/upload-artifact@v4

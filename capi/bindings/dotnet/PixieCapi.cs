@@ -230,6 +230,14 @@ internal static unsafe partial class PixieCapi
     /// <summary>Updates the free camera using finite coordinates and zoom in [0.0001, 10000].</summary>
     [LibraryImport(Library, EntryPoint = "pixie_viewport_free_camera_set")]
     public static partial PixieResult FreeCameraSet(nint session, double x, double y, double zoom);
+    [LibraryImport(Library, EntryPoint = "pixie_viewport_has_static_models")]
+    internal static partial int ViewportHasStaticModels(nint session);
+    [LibraryImport(Library, EntryPoint = "pixie_viewport_frame_static_models")]
+    internal static partial PixieResult ViewportFrameStaticModels(nint session);
+    [LibraryImport(Library, EntryPoint = "pixie_viewport_dimension_get")]
+    internal static partial PixieResult ViewportDimensionGet(nint session, out int choice, out int resolved);
+    [LibraryImport(Library, EntryPoint = "pixie_viewport_dimension_set")]
+    internal static partial PixieResult ViewportDimensionSet(nint session, int choice);
 
     [LibraryImport(Library, EntryPoint = "pixie_api_version")]
     internal static partial int ApiVersion();
@@ -385,12 +393,33 @@ internal static unsafe partial class PixieCapi
 
     [LibraryImport(Library, EntryPoint = "pixie_project_create", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial PixieResult ProjectCreate(string folder);
+    [LibraryImport(Library, EntryPoint = "pixie_project_create_with_dimension", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ProjectCreateWithDimension(string folder, int dimension);
+    [LibraryImport(Library, EntryPoint = "pixie_scene_dimension_get")]
+    internal static partial PixieResult SceneDimensionGet(nint session, out int dimension);
+    [LibraryImport(Library, EntryPoint = "pixie_scene_dimension_set")]
+    internal static partial PixieResult SceneDimensionSet(nint session, int dimension);
+    [LibraryImport(Library, EntryPoint = "pixie_type_scene_dimension")]
+    internal static partial int TypeSceneDimension(nint session, int type);
 
     [LibraryImport(Library, EntryPoint = "pixie_session_open_project", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial PixieResult SessionOpenProject(int width, int height, string folder, out nint session);
 
     [LibraryImport(Library, EntryPoint = "pixie_project_save")]
     internal static partial PixieResult ProjectSave(nint session);
+
+    [LibraryImport(Library, EntryPoint = "pixie_glb_validate", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ValidateGlb(string path);
+
+    [LibraryImport(Library, EntryPoint = "pixie_project_reimport_glb", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ProjectReimportGlb(nint session, string path, string staged);
+
+    [LibraryImport(Library, EntryPoint = "pixie_model_assembly", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ModelAssembly(nint session, uint entity, string? socket, byte* buffer,
+        int capacity, out int length);
+
+    [LibraryImport(Library, EntryPoint = "pixie_model_button_edit", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ModelButtonEdit(nint session, uint entity, string request);
 
     [LibraryImport(Library, EntryPoint = "pixie_project_unsaved")]
     internal static partial int ProjectUnsaved(nint session);
@@ -419,6 +448,8 @@ internal static unsafe partial class PixieCapi
 
     [LibraryImport(Library, EntryPoint = "pixie_project_destination_create", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial PixieResult ProjectDestinationCreate(nint session, string name, out ulong id);
+    [LibraryImport(Library, EntryPoint = "pixie_project_destination_create_with_dimension", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial PixieResult ProjectDestinationCreateWithDimension(nint session, string name, int dimension, out ulong id);
 
     [LibraryImport(Library, EntryPoint = "pixie_project_destination_rename", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial PixieResult ProjectDestinationRename(nint session, ulong id, string name);

@@ -14,6 +14,8 @@ lighting, sound feedback and returning to a room with its gameplay state intact.
 | 3 / 4 / 5 / 6 or click a slot | Select a hotbar slot |
 | R | Restore the active room to its initial configuration |
 | M | Mute or unmute the run |
+| F5 | Save or replace the local checkpoint |
+| F9 | Load the local checkpoint |
 
 The live run begins in Entry Corridor. Follow the corridor into Access Control.
 Use the wall button and check the indicator beneath it before crossing. The
@@ -46,6 +48,18 @@ are retained in memory for the run.
 The active room opens from its authored scene and applies those values before
 its first render. The Lab's authored entity data is stored under `scenes/`.
 
+Press F5 during play to save the room, operator position and facing, inventory,
+selected hotbar slot, flashlight and mute settings, and puzzle progress. F5
+replaces the previous checkpoint. Press F9 to return to it during play or after
+closing and reopening the player. Use F5 and F9 while the operator is in a room.
+Wait for a doorway transition or elevator ride to finish before using them.
+On Windows the slot is `%APPDATA%/Lumen Lab/checkpoint.json` by default.
+
+The player camera uses the active room's horizontal limits and vertical framing
+with the current viewport size and zoom. The Asset Manager lists a solid door
+and a sensor pressure plate under `prefabs/`. Drop them into a scene from the
+**Prefabs** filter. Their gameplay connection is defined by project code.
+
 The engine preloads the destinations declared by the room's outgoing routes.
 The session waits for a pending adjacent document while its current World keeps
 rendering, then validates and publishes the replacement between updates. The
@@ -62,6 +76,8 @@ For a local-development source build with DevChannel, run the registered
 `scene-lab-route` CTest or invoke `tests/qualify.py` with the game's executable
 and a fresh output directory. It records captures and transitions while using
 the same movement, interaction and physics controls as ordinary play.
+The `scene-lab-checkpoints` test, or `tests/qualify.py --checkpoints`, exercises
+saving, restoring in the same room and resuming from a second player process.
 
 Open the native player console with F3+C. Use `help` to list commands and `cls` to
 clear the output. Page Up and Page Down move through the output. The project

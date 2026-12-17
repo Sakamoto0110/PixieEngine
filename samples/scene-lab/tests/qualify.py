@@ -1,6 +1,7 @@
 import argparse
 import json
 import math
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -10,7 +11,7 @@ import uuid
 
 
 class Player:
-    def __init__(self, executable, project, output):
+    def __init__(self, executable, project, output, user_data=None):
         self.output = output
         self.channel = "lumen-lab-" + uuid.uuid4().hex[:12]
         self.pipe = None
@@ -24,6 +25,7 @@ class Player:
              "--fps", "60", "--vsync", "off",
              "--telemetry", "on", "--quit-after", "180"],
             cwd=output, stdout=self.log, stderr=subprocess.STDOUT,
+            env={**os.environ, "PIXIE_USER_DATA": str(user_data or output / "user-data")},
         )
         deadline = time.monotonic() + 12
         try:
@@ -561,16 +563,97 @@ def qualify(player):
           f"All {len(powered)} ceiling lights and the pendulum return verified.", flush=True)
 
 
+def qualify_checkpoints(executable, project, output):
+    save_run = output / "save"
+    reload_run = output / "reload"
+    save_run.mkdir()
+    reload_run.mkdir()
+    user_data = output / "user-data"
+    slot = user_data / "Lumen Lab" / "checkpoint.json"
+    save_key, load_key = 294, 298  # F5 and F9
+
+    def check_restore(player, position, cell):
+        require(player.room() == 3, "The checkpoint opened the wrong room.")
+        require(math.dist(player.pose(), position) < 1, "The checkpoint lost the operator's position.")
+        require(player.entities().get("Carried power cell") == cell, "The checkpoint lost the carried cell.")
+        require(not flashlight_enabled(player), "The flashlight must stay hidden while carrying the saved cell.")
+        require(player.entity("Previous access indicator")["Shape"]["color"][1] > 200,
+                "The checkpoint lost the completed access puzzle.")
+
+    with Player(executable, project, save_run, user_data) as player:
+        player.tap(load_key)
+        require(player.room() == 1 and not slot.exists(), "Loading an empty slot changed the game.")
+        start_route(player)
+        player.move_to(260)
+        player.step(20)
+        cell = player.entities()["Carried power cell"]
+        player.tap(save_key)
+        require(slot.is_file(), "F5 did not create a checkpoint file.")
+        position = player.pose()
+        player.tap("R")
+        player.tap("Q")
+        require(math.dist(player.pose(), position) > 20 and "Carried power cell" not in player.entities(),
+                "The setup failed to change the in-memory position and inventory.")
+        player.tap(load_key)
+        player.step(2)
+        check_restore(player, position, cell)
+
+    with Player(executable, project, reload_run, user_data) as player:
+        require(player.room() == 1 and "Access card" in player.entities(), "The second process did not start fresh.")
+        player.tap(load_key)
+        for _ in range(30):
+            if player.room() == 3:
+                break
+            player.step()
+        check_restore(player, position, cell)
+        player.capture("checkpoint-restored")
+        travel(player, "A", 2)
+        require(not barrier_closed(player) and "Spare fuse" not in player.entities(),
+                "Restoring the checkpoint lost the latch or the collected fuse.")
+        # Jump over the loose power cell while backtracking to Entry Corridor.
+        for _ in range(5):
+            player.key("A", True)
+            player.tap(32)
+            player.step(54)
+            if player.room() == 1:
+                break
+        player.key("A", False)
+        require(player.room() == 1, f"Could not return to Entry Corridor from {player.pose()}.")
+        require("Access card" not in player.entities(), "Restoring the checkpoint lost the collected card.")
+        player.tap("Q")
+        require(flashlight_enabled(player), "The restored flashlight setting did not return after dropping the cell.")
+
+        document = json.loads(slot.read_text(encoding="utf-8"))
+        document["payload"] = "invalid Lumen Lab progress"
+        slot.write_text(json.dumps(document), encoding="utf-8")
+        player.tap(load_key)
+        player.step(3)
+        require(player.room() == 1 and "Access card" not in player.entities(),
+                "An invalid checkpoint changed the live game.")
+
+    save_log = (save_run / "player.log").read_text(encoding="utf-8", errors="replace")
+    reload_log = (reload_run / "player.log").read_text(encoding="utf-8", errors="replace")
+    require(all(message in save_log for message in ("No checkpoint saved", "Checkpoint saved", "Checkpoint loaded")),
+            "The player did not report missing, saved and restored checkpoints.")
+    require("Checkpoint loaded" in reload_log and "Invalid Lumen Lab checkpoint" in reload_log,
+            "The restarted player did not report both a valid and an invalid load.")
+    print(f"Same-room and process-restart checkpoint restores verified at {position}. {output}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--player", type=Path, required=True)
     parser.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--checkpoints", action="store_true")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
         output = output / ("run-" + uuid.uuid4().hex[:12])
     output.mkdir(parents=True)
+    if args.checkpoints:
+        qualify_checkpoints(args.player.resolve(), args.project.resolve(), output)
+        return
     log_path = output / "player.log"
     try:
         with Player(args.player.resolve(), args.project.resolve(), output) as player:

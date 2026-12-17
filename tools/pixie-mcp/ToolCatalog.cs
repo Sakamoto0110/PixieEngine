@@ -12,9 +12,13 @@ internal static class ToolCatalog
         "time_scale", "reset", "types", "type", "entities", "entity", "create", "destroy", "rename", "add_component",
         "remove_component", "get", "set", "record_insert", "record_remove", "snapshot", "restore", "release_snapshot",
         "key", "mouse_button", "cursor", "scroll", "pick", "pick_box", "view_to_world", "world_to_view", "capture", "lighting_debug",
-        "triggers", "trigger_post"];
+        "triggers", "trigger_post", "assembly"];
     public static readonly IReadOnlyList<Tool> Tools = WorldCommands.Select(command => command switch
     {
+        "assembly" => TriggerTool(command,
+            "Read a placed GLB assembly by scene ID. Omit socket to read the hierarchy and all slots. Set socket to a pixie_id for scoped occupancy, appearance and local/world poses.",
+            new { id = new { type = "string", pattern = "^[0-9a-fA-F]{16}$" }, socket = new { type = "string" } },
+            ["id"], readOnly: true),
         "triggers" => TriggerTool(command,
             "List input trigger bindings and whether each action is registered. Set action_catalog to discover selectable action IDs and labels. Use the ID in world.set for InputTriggers.bindings[index].action.",
             new { id = new { type = "string", pattern = "^[0-9a-fA-F]{16}$" }, action_catalog = new { type = "boolean" },

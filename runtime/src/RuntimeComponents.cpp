@@ -18,6 +18,7 @@
 #include "pixie/runtime/Transform2D.hpp"
 #include "pixie/runtime/Velocity2D.hpp"
 #include "pixie/runtime/SceneMovement2D.hpp"
+#include "pixie/runtime/StaticModel3D.hpp"
 
 namespace pixie {
 struct RuntimeComponentRegistration {
@@ -135,7 +136,9 @@ void DescribeRuntimeComponents(ComponentTypes& types) {
         .Tooltip("Optional animation name in the atlas. It plays in a loop in Play mode.")
         .Field<&Sprite::animationFps>("animationFps")
         .Tooltip("Playback FPS for this sprite. Zero uses the atlas clip's FPS.")
-        .Range(0, SpriteAtlasAnimation::kMaxFps);
+        .Range(0, SpriteAtlasAnimation::kMaxFps)
+        .Field<&Sprite::material>("material").Label("render material").References("RenderMaterial2D")
+        .Tooltip("Optional shared tint, opacity and glass highlight.");
     types.Add<Text>("Text")
         .Field<&Text::text>("text")
         .Tooltip("What it says; a line break starts a new line.")
@@ -358,9 +361,11 @@ void DescribeRuntimeComponents(ComponentTypes& types) {
         .Field<&Collider2D::enabled>("enabled").Tooltip("Whether this collider participates in queries and simulation.")
         .Field<&Collider2D::sensor>("sensor").Tooltip("Detects overlap without blocking motion. Sensors contribute no mass; dynamic bodies need a solid shape.")
         .Field<&Collider2D::density>("density").Tooltip("Mass per square meter; positive density is required for dynamic geometry.").Unit("kg/m^2").Range(0, 1000000).Scrub(0.1)
-        .Field<&Collider2D::friction>("friction").Tooltip("Nonnegative surface friction; pairs use the geometric mean.").Range(0, 1000000).Scrub(0.01)
-        .Field<&Collider2D::restitution>("restitution").Tooltip("Bounciness from zero to one; pairs use the greater value.").Range(0, 1).Scrub(0.01)
-        .Field<&Collider2D::rotation>("rotation").Tooltip("Local shape angle, applied before the entity's scale and placement.").Degrees().Scrub(1);
+        .Field<&Collider2D::friction>("friction").Tooltip("Local fallback when no physics material is available. Pairs use the geometric mean.").Range(0, 1000000).Scrub(0.01)
+        .Field<&Collider2D::restitution>("restitution").Tooltip("Local fallback when no physics material is available. Pairs use the greater value.").Range(0, 1).Scrub(0.01)
+        .Field<&Collider2D::rotation>("rotation").Tooltip("Local shape angle, applied before the entity's scale and placement.").Degrees().Scrub(1)
+        .Field<&Collider2D::material>("material").Label("physics material").References("PhysicsMaterial2D")
+        .Tooltip("Optional shared friction and restitution. Density belongs to this shape.");
     types.Add<CompoundCollider2D>("CompoundCollider2D")
         .CanAdd([](const World& world, entt::entity entity) -> std::string {
             if (world.Registry().all_of<CharacterMotor2D>(entity)) return "CharacterMotor2D supplies its own capsule. Remove the motor first.";
@@ -516,6 +521,48 @@ void DescribeRuntimeComponents(ComponentTypes& types) {
     types.Add<InputTriggers>("InputTriggers")
         .Field<&InputTriggers::bindings>("bindings").Label("Triggers")
         .Tooltip("Evaluate these bindings in order for each input event during play.");
+    types.Add<PhysicsMaterial2D>("PhysicsMaterial2D")
+        .Field<&PhysicsMaterial2D::friction>("friction").Range(0, 1000000).Scrub(0.01)
+        .Tooltip("Nonnegative contact friction. Pairs use the geometric mean.")
+        .Field<&PhysicsMaterial2D::restitution>("restitution").Range(0, 1).Scrub(0.01)
+        .Tooltip("Bounce from zero to one. Pairs use the greater value.");
+    types.Add<RenderMaterial2D>("RenderMaterial2D")
+        .Field<&RenderMaterial2D::tint>("tint").Label("tint and opacity")
+        .Tooltip("Multiplies the sprite's red, green, blue and alpha. White at full alpha is neutral.")
+        .Field<&RenderMaterial2D::glassHighlight>("glassHighlight").Label("glass highlight").Range(0, 1).Scrub(0.01)
+        .Tooltip("Strength of the stylized reflection across the sprite. Zero disables it.");
+
+    types.Add<StaticModelInstance3D>("StaticModel3D")
+        .Field<&StaticModelInstance3D::model>("model").Asset("glb")
+        .Tooltip("The static model, relative to the project folder.")
+        .Field<&StaticModelInstance3D::visible>("visible")
+        .Tooltip("Whether this placement is drawn.")
+        .Field<&StaticModelInstance3D::x>("x").Label("Position X").Scrub(0.1)
+        .Tooltip("Position along the world X axis.")
+        .Field<&StaticModelInstance3D::y>("y").Label("Position Y").Scrub(0.1)
+        .Tooltip("Height along the world Y axis.")
+        .Field<&StaticModelInstance3D::z>("z").Label("Position Z").Scrub(0.1)
+        .Tooltip("Position along the world Z axis.")
+        .Field<&StaticModelInstance3D::rotationX>("rotationX").Label("Rotation X").Degrees().Scrub(1.0)
+        .Tooltip("First rotation, around X.")
+        .Field<&StaticModelInstance3D::rotationY>("rotationY").Label("Rotation Y").Degrees().Scrub(1.0)
+        .Tooltip("Second rotation, around Y.")
+        .Field<&StaticModelInstance3D::rotationZ>("rotationZ").Label("Rotation Z").Degrees().Scrub(1.0)
+        .Tooltip("Third rotation, around Z.")
+        .Field<&StaticModelInstance3D::scaleX>("scaleX").Label("Scale X").Scrub(0.01)
+        .Tooltip("Scale along the model X axis.")
+        .Field<&StaticModelInstance3D::scaleY>("scaleY").Label("Scale Y").Scrub(0.01)
+        .Tooltip("Scale along the model Y axis.")
+        .Field<&StaticModelInstance3D::scaleZ>("scaleZ").Label("Scale Z").Scrub(0.01)
+        .Tooltip("Scale along the model Z axis.")
+        .Field<&StaticModelInstance3D::buttonRound>("buttonRound").Label("Round button").Asset("glb")
+        .Tooltip("Reusable button model for round sockets.")
+        .Field<&StaticModelInstance3D::buttonSquare>("buttonSquare").Label("Square button").Asset("glb")
+        .Tooltip("Reusable button model for square sockets.")
+        .Field<&StaticModelInstance3D::buttonRect>("buttonRect").Label("Rectangular button").Asset("glb")
+        .Tooltip("Reusable button model for rectangular sockets.")
+        .Field<&StaticModelInstance3D::slotOverrides>("slotOverrides").ReadOnly()
+        .Tooltip("Saved socket settings. Edit these through the assembly controls.");
     RuntimeComponentRegistration::Admit(types, firstRuntimeType);
 }
 

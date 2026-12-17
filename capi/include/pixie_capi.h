@@ -262,6 +262,14 @@ PIXIE_API PixieResult pixie_viewport_camera_resolve(PixieSession* session, doubl
 PIXIE_API PixieResult pixie_viewport_free_camera_get(PixieSession* session, double* x, double* y, double* zoom);
 /// Sets the free camera using finite world coordinates and zoom in [0.0001, 10000].
 PIXIE_API PixieResult pixie_viewport_free_camera_set(PixieSession* session, double x, double y, double zoom);
+/* Visible static model placements in the active world can be framed separately in Edit. */
+PIXIE_API int32_t pixie_viewport_has_static_models(PixieSession* session);
+PIXIE_API PixieResult pixie_viewport_frame_static_models(PixieSession* session);
+/* Edit navigation dimension. 0 is automatic, 1 is 2D, 2 is 3D. */
+PIXIE_API PixieResult pixie_viewport_dimension_get(PixieSession* session, int32_t* choice, int32_t* resolved);
+PIXIE_API PixieResult pixie_viewport_dimension_set(PixieSession* session, int32_t choice);
+/* Whether active 3D gameplay requests relative pointer input from its host. */
+PIXIE_API int32_t pixie_viewport_captures_pointer(PixieSession* session);
 
 /// Copies the session's PIXIE_PHYSICS_DEBUG_* presentation bits.
 PIXIE_API PixieResult pixie_physics_debug_get(PixieSession* session, uint32_t* flags);
@@ -319,12 +327,32 @@ PIXIE_API PixieResult pixie_session_stats(PixieSession* session, PixieStats* sta
  * built from the start scene (its entities, then the game's code), with the scene's seed, and the
  * session starts in PIXIE_MODE_EDIT. */
 PIXIE_API PixieResult pixie_project_create(const char* folder);
+/* 1 creates a 2D world. 2 creates an empty 3D world. Existing untyped scenes report 0. */
+PIXIE_API PixieResult pixie_project_create_with_dimension(const char* folder, int32_t dimension);
+PIXIE_API PixieResult pixie_scene_dimension_get(PixieSession* session, int32_t* dimension);
+/* Changes the active authored scene in Edit. Refuses incompatible content without discarding it. */
+PIXIE_API PixieResult pixie_scene_dimension_set(PixieSession* session, int32_t dimension);
+/* The required world dimension for this component, or 0 when it is not restricted. */
+PIXIE_API int32_t pixie_type_scene_dimension(PixieSession* session, int32_t type);
 PIXIE_API PixieResult pixie_session_open_project(int32_t width, int32_t height, const char* folder,
                                                  PixieSession** session);
 /* Writes the scene's entities to the start scene's file; while playing, the ones kept by play. */
 /* A recovered v2 snapshot cannot overwrite an existing v1 scene without explicit backed-up
  * conversion. Refusal is PIXIE_ERROR_IO and preserves the file and unsaved state. */
 PIXIE_API PixieResult pixie_project_save(PixieSession* session);
+
+/* Validates the GLB scene, geometry, embedded material images and assembly metadata. No session is required. */
+PIXIE_API PixieResult pixie_glb_validate(const char* path);
+
+/* Replaces a project-relative GLB with a staged regular file in the same directory. In Edit mode
+ * only, with the session context current. On success the staged file is moved to the model path.
+ * On failure the staged file and the last usable model are kept. */
+PIXIE_API PixieResult pixie_project_reimport_glb(PixieSession* session, const char* reference, const char* staged);
+/* Read assembly JSON. Supply an empty or null socket for the hierarchy and all sockets. */
+PIXIE_API PixieResult pixie_model_assembly(PixieSession* session, uint32_t entity, const char* socket,
+                                          char* buffer, int32_t capacity, int32_t* length);
+/* Apply a JSON socket operation. Press is transient and may run in Edit or Play. */
+PIXIE_API PixieResult pixie_model_button_edit(PixieSession* session, uint32_t entity, const char* request);
 /* 1 when the scene was edited since it was opened or saved, else 0. Creating an entity, adding or
  * removing a component, writing a field of a scene entity, and destroying one, in edit mode, edit
  * it. */
@@ -377,6 +405,8 @@ PIXIE_API PixieResult pixie_project_destination_at(PixieSession* session, int32_
     uint64_t* id, char* name, int32_t capacity, int32_t* length);
 PIXIE_API PixieResult pixie_project_destination_active(PixieSession* session, uint64_t* id);
 PIXIE_API PixieResult pixie_project_destination_create(PixieSession* session, const char* name, uint64_t* id);
+PIXIE_API PixieResult pixie_project_destination_create_with_dimension(PixieSession* session, const char* name,
+                                                                     int32_t dimension, uint64_t* id);
 PIXIE_API PixieResult pixie_project_destination_rename(PixieSession* session, uint64_t id, const char* name);
 PIXIE_API PixieResult pixie_project_destination_select(PixieSession* session, uint64_t id);
 /* Query outcome separately from the result of this query. Refused retains the old revision. */

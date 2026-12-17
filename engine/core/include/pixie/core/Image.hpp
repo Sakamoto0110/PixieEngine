@@ -23,6 +23,13 @@ struct Image {
 // Returns nothing, and sets `error`, when the bytes are not a PNG it can read.
 PIXIE_CORE_API std::optional<Image> DecodePng(std::span<const std::uint8_t> bytes, std::string& error);
 
+/// Decodes an in-memory JPEG to opaque RGBA8 pixels, top row first.
+PIXIE_CORE_API std::optional<Image> DecodeJpeg(std::span<const std::uint8_t> bytes, std::string& error);
+
+/// Decodes PNG or WebP with straight alpha for glTF material channels.
+PIXIE_CORE_API std::optional<Image> DecodePngStraight(std::span<const std::uint8_t> bytes, std::string& error);
+PIXIE_CORE_API std::optional<Image> DecodeWebp(std::span<const std::uint8_t> bytes, std::string& error);
+
 // Reads and decodes the PNG file at `path`, as DecodePng does.
 PIXIE_CORE_API std::optional<Image> LoadPngFile(const std::filesystem::path& path, std::string& error);
 
