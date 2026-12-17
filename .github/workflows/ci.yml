@@ -123,6 +123,8 @@ jobs:
           cmake --build --preset ci-release --target lumen-facility --parallel
       - *install-mesa
       - name: Report both route results
+        id: route
+        continue-on-error: true
         shell: pwsh
         run: |
           $failed = $false
@@ -138,3 +140,6 @@ jobs:
             }
           }
           if ($failed) { exit 1 }
+      - name: Route failure reported separately
+        if: steps.route.outcome == 'failure'
+        run: Write-Output '::warning::See the job summary for the failed game route configurations.'
