@@ -120,7 +120,10 @@ def finalize(root: Path, identity_file: Path) -> None:
         for imported in imports - supplied - SYSTEM_DLLS:
             if imported.startswith(("api-ms-win-", "ext-ms-win-")):
                 continue
-            if configuration == "Debug" and re.fullmatch(r"(?:msvcp[0-9_]+d|vcruntime[0-9_]+d|concrt[0-9_]+d|ucrtbased)\.dll", imported):
+            if configuration == "Debug" and re.fullmatch(
+                r"(?:msvcp[0-9_]+d(?:_atomic_wait|_codecvt_ids)?|vcruntime[0-9_]+d|concrt[0-9_]+d|ucrtbased)\.dll",
+                imported,
+            ):
                 external.add(imported)
             else:
                 raise ValueError(f"SDK install omitted native dependency {imported} needed by {image.name}")
