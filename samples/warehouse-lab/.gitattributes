@@ -1,0 +1,4 @@
+# The component manifest verifies these generated files byte for byte.
+/.pixie-code/Components.cmake text eol=lf
+/src/PixieComponents.generated.cpp text eol=lf
+/src/PixieComponents.generated.hpp text eol=lf
