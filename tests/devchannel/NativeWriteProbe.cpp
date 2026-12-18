@@ -28,5 +28,5 @@ public:
 #define PROBE_EXPORT __attribute__((visibility("default")))
 #endif
 extern "C" PROBE_EXPORT int pixie_game_api_version() { return PIXIE_CAPI_VERSION; }
-extern "C" PROBE_EXPORT const char* pixie_game_sdk_identity() { return PIXIE_SDK_NATIVE_IDENTITY_JSON; }
+extern "C" PROBE_EXPORT const char* pixie_game_sdk_identity() { return PIXIE_SDK_MODULE_IDENTITY_JSON; }
 extern "C" PROBE_EXPORT pixie::Project* pixie_game_create() { return new ProbeProject(); }

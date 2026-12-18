@@ -176,10 +176,24 @@ if(PIXIE_DEVELOPMENT)
     endforeach()
     add_test(NAME sdk-identity COMMAND sdk-identity-test ${pixie_identity_modules}
         $<TARGET_FILE:null-game-module>)
+    add_library(compatible-cpp-module MODULE capi/CppModule.cpp ${PROJECT_SOURCE_DIR}/capi/src/GameModuleEntry.cpp)
+    target_link_libraries(compatible-cpp-module PRIVATE Pixie::Runtime)
+    pixie_target_defaults(compatible-cpp-module)
+    set_target_properties(compatible-cpp-module PROPERTIES FOLDER tests)
+    add_test(NAME sdk-identity-cpp-module COMMAND sdk-identity-test ${pixie_identity_modules}
+        $<TARGET_FILE:compatible-cpp-module>)
+    set_tests_properties(sdk-identity-cpp-module PROPERTIES TIMEOUT 30 LABELS sdk)
 else()
     add_test(NAME sdk-identity COMMAND sdk-identity-test)
 endif()
 set_tests_properties(sdk-identity PROPERTIES TIMEOUT 30 LABELS sdk)
+
+add_executable(msvc-compatibility-test capi/MsvcCompatibility.cpp)
+target_link_libraries(msvc-compatibility-test PRIVATE version)
+pixie_target_defaults(msvc-compatibility-test)
+set_target_properties(msvc-compatibility-test PROPERTIES FOLDER tests)
+add_test(NAME msvc-compatibility COMMAND msvc-compatibility-test)
+set_tests_properties(msvc-compatibility PROPERTIES TIMEOUT 30 LABELS sdk)
 
 
 

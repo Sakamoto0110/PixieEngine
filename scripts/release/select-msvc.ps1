@@ -17,6 +17,38 @@ if ($env:WindowsSDKVersion -notmatch '^10\.0\.26100\.0[\\/]?$') {
 if (![IO.Path]::IsPathFullyQualified($Destination) -or $Destination -match '[;"]') {
     throw 'The toolchain destination must be an absolute directory without path-list separators or quotes.'
 }
+# Prefer the activated installed toolset when it meets the qualified minimum.
+# The pinned download below remains a fallback for older runners.
+if ($env:VCToolsInstallDir -and $env:VCToolsRedistDir) {
+    $installedBin = Join-Path $env:VCToolsInstallDir 'bin/Hostx64/x64'
+    $installedCrt = Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC145.CRT'
+    $selected = $true
+    foreach ($name in 'cl.exe', 'link.exe', 'lib.exe', 'dumpbin.exe') {
+        $command = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (!$command -or $command.Source -ine (Join-Path $installedBin $name)) { $selected = $false }
+    }
+    if ($selected) {
+        $compiler = [version](Get-Item -LiteralPath (Join-Path $installedBin 'cl.exe')).VersionInfo.FileVersion
+        $minimumCrt = [version]::new(14, $compiler.Minor, $compiler.Build, $compiler.Revision)
+        $selected = $compiler -ge [version]'19.52.37029.0' -and $compiler.Major -eq 19 -and $compiler.Minor -lt 60
+        foreach ($name in 'link.exe', 'lib.exe') {
+            $version = [version](Get-Item -LiteralPath (Join-Path $installedBin $name)).VersionInfo.FileVersion
+            if ($version.Major -ne 14 -or $version -lt $minimumCrt) { $selected = $false }
+        }
+        foreach ($name in 'msvcp140', 'msvcp140_1', 'msvcp140_2', 'msvcp140_atomic_wait', 'msvcp140_codecvt_ids',
+                          'vcruntime140', 'vcruntime140_1', 'concrt140') {
+            $file = Get-Item -LiteralPath (Join-Path $installedCrt "$name.dll") -ErrorAction SilentlyContinue
+            if (!$file -or [version]$file.VersionInfo.FileVersion -lt $minimumCrt) { $selected = $false }
+        }
+        if ($selected) {
+            $env:CC = Join-Path $installedBin 'cl.exe'
+            $env:CXX = $env:CC
+            $env:CMAKE_INCLUDE_PATH = "$($env:VCToolsRedistDir);$($env:CMAKE_INCLUDE_PATH)"
+            Write-Host "Selected installed MSVC $compiler, Release CRT at $installedCrt."
+            return
+        }
+    }
+}
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 $root = (New-Item -ItemType Directory -Path $destinationPath).FullName
 $toolsVersion = '14.52.37025'

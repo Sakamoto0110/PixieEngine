@@ -9,10 +9,10 @@
 #endif
 
 #if !defined(_WIN32) || !defined(_M_X64) || !defined(_MSC_VER) || defined(__clang__)
-#error This SDK requires its exact Windows x64 MSVC toolchain.
+#error This SDK requires Windows x64 MSVC.
 #endif
-#if _MSC_FULL_VER != @sdk_msvcFullVersion@
-#error The compiler does not match the selected SDK; select its exact toolchain.
+#if _MSC_FULL_VER < @sdk_msvcFullVersion@
+#error The consumer compiler is older than the selected SDK.
 #endif
 #if !defined(_DLL)
 #error The selected SDK requires the dynamic MSVC runtime.
@@ -28,12 +28,14 @@
 #endif
 
 #ifdef __cplusplus
+#include <array>
 #include <string>
+#include <string_view>
 #if _MSVC_LANG != 202002L
 #error The selected SDK requires C++20.
 #endif
-#if _MSVC_STL_VERSION != @sdk_stlVersion@ || _MSVC_STL_UPDATE != @sdk_stlUpdate@
-#error The standard library does not match the selected SDK.
+#if _MSVC_STL_VERSION != @sdk_stlVersion@ || _MSVC_STL_UPDATE < @sdk_stlUpdate@
+#error The consumer requires a compatible MSVC STL toolset at least as recent as the selected SDK.
 #endif
 #if _ITERATOR_DEBUG_LEVEL != @sdk_iteratorDebugLevel@
 #error The iterator debug ABI does not match the selected SDK.
@@ -54,6 +56,12 @@
 #if defined(GLM_FORCE_DEFAULT_ALIGNED_GENTYPES) || defined(GLM_FORCE_ALIGNED_GENTYPES)
 #error The selected SDK uses unaligned public GLM types.
 #endif
+#define PIXIE_SDK_CONSUMER_STL_VERSION _MSVC_STL_VERSION
+#define PIXIE_SDK_CONSUMER_STL_UPDATE _MSVC_STL_UPDATE
+#else
+/* C-only ABI probes do not instantiate an STL. */
+#define PIXIE_SDK_CONSUMER_STL_VERSION @sdk_stlVersion@
+#define PIXIE_SDK_CONSUMER_STL_UPDATE @sdk_stlUpdate@
 #endif
 
 #define PIXIE_SDK_ID "@sdk_id@"
@@ -62,19 +70,64 @@
 #define PIXIE_SDK_PROFILE_NAME "@PIXIE_SDK_PROFILE@"
 #define PIXIE_SDK_EXPECTED_CAPABILITIES @sdk_capabilities@
 
+#define PIXIE_SDK_STRING_DETAIL(value) #value
+#define PIXIE_SDK_STRING(value) PIXIE_SDK_STRING_DETAIL(value)
+
 /* Arguments permit identity-negative fixtures without mutating the selected SDK. */
-#define PIXIE_SDK_IDENTITY_FOR(SDK_ID, CONFIGURATION, PROFILE) \
+#define PIXIE_SDK_IDENTITY_FIELDS_FOR(SDK_ID, CONFIGURATION, PROFILE) \
     "{\"schemaVersion\":1,\"sdkId\":\"" SDK_ID "\",\"sdkBuildId\":\"@sdk_build_id@\"," \
-    "\"cApiVersion\":@sdk_capi_version@,\"moduleIdentityContract\":1," \
+    "\"cApiVersion\":@sdk_capi_version@,\"moduleIdentityContract\":@sdk_module_contract@," \
     "\"platform\":\"windows\",\"architecture\":\"x64\",\"compilerId\":\"MSVC\"," \
     "\"compilerVersion\":\"@CMAKE_CXX_COMPILER_VERSION@\",\"msvcFullVersion\":@sdk_msvcFullVersion@," \
     "\"stlVersion\":@sdk_stlVersion@,\"stlUpdate\":@sdk_stlUpdate@,\"iteratorDebugLevel\":@sdk_iteratorDebugLevel@," \
     "\"cppStandard\":20,\"configuration\":\"" CONFIGURATION "\",\"crt\":\"@sdk_crt@\"," \
     "\"cpuFeatures\":[\"avx2\",\"fma\",\"f16c\"],\"profile\":\"" PROFILE "\"," \
     "\"distributionClass\":\"@sdk_distribution@\",\"exceptions\":@sdk_exceptions_json@,\"rtti\":@sdk_rtti_json@," \
-    "\"windowsSdkVersion\":\"@sdk_windows_version@\",\"dependencyInventorySha256\":\"@sdk_dependency_hash@\"}"
+    "\"windowsSdkVersion\":\"@sdk_windows_version@\",\"dependencyInventorySha256\":\"@sdk_dependency_hash@\""
+#define PIXIE_SDK_IDENTITY_FOR(SDK_ID, CONFIGURATION, PROFILE) \
+    PIXIE_SDK_IDENTITY_FIELDS_FOR(SDK_ID, CONFIGURATION, PROFILE) "}"
 #define PIXIE_SDK_NATIVE_IDENTITY_JSON \
     PIXIE_SDK_IDENTITY_FOR(PIXIE_SDK_ID, PIXIE_SDK_CONFIGURATION, PIXIE_SDK_PROFILE_NAME)
 #define PIXIE_SDK_RUNTIME_IDENTITY_JSON "@sdk_runtime_json_escaped@"
+
+#ifdef __cplusplus
+namespace pixie::sdk::detail {
+// Format numeric macro values, not their tokens (the MSVC STL update may have an L suffix).
+template<std::size_t N>
+consteval auto ModuleIdentity(const char (&producer)[N]) {
+    std::array<char, N + 128> result{};
+    std::size_t size = 0;
+    const auto append = [&](std::string_view text) {
+        for (char character : text) result[size++] = character;
+    };
+    const auto number = [&](unsigned int value) {
+        char digits[10]{};
+        std::size_t count = 0;
+        do {
+            digits[count++] = static_cast<char>('0' + value % 10);
+            value /= 10;
+        } while (value);
+        while (count) result[size++] = digits[--count];
+    };
+    append(std::string_view(producer, N - 1));
+    append(",\"consumerMsvcFullVersion\":"); number(_MSC_FULL_VER);
+    append(",\"consumerStlVersion\":"); number(PIXIE_SDK_CONSUMER_STL_VERSION);
+    append(",\"consumerStlUpdate\":"); number(PIXIE_SDK_CONSUMER_STL_UPDATE);
+    append("}");
+    return result;
+}
+inline constexpr auto kModuleIdentityJson = ModuleIdentity(
+    PIXIE_SDK_IDENTITY_FIELDS_FOR(PIXIE_SDK_ID, PIXIE_SDK_CONFIGURATION, PIXIE_SDK_PROFILE_NAME));
+}
+#define PIXIE_SDK_MODULE_IDENTITY_JSON (::pixie::sdk::detail::kModuleIdentityJson.data())
+#else
+#define PIXIE_SDK_MODULE_IDENTITY_FOR(SDK_ID, CONFIGURATION, PROFILE) \
+    PIXIE_SDK_IDENTITY_FIELDS_FOR(SDK_ID, CONFIGURATION, PROFILE) "," \
+    "\"consumerMsvcFullVersion\":" PIXIE_SDK_STRING(_MSC_FULL_VER) "," \
+    "\"consumerStlVersion\":" PIXIE_SDK_STRING(PIXIE_SDK_CONSUMER_STL_VERSION) "," \
+    "\"consumerStlUpdate\":" PIXIE_SDK_STRING(PIXIE_SDK_CONSUMER_STL_UPDATE) "}"
+#define PIXIE_SDK_MODULE_IDENTITY_JSON \
+    PIXIE_SDK_MODULE_IDENTITY_FOR(PIXIE_SDK_ID, PIXIE_SDK_CONFIGURATION, PIXIE_SDK_PROFILE_NAME)
+#endif
 
 #endif

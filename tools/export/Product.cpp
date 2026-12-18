@@ -1,5 +1,7 @@
 #include "Product.hpp"
+#include "PeImage.hpp"
 #include "Process.hpp"
+#include "../../capi/src/MsvcRuntime.hpp"
 #include <algorithm>
 #include <cctype>
 #include <set>
@@ -23,6 +25,27 @@ void Selected(const ExportSdk& sdk, const Json& value) {
         throw std::runtime_error("mixed selected SDK/product identity");
     MatchNativeIdentity(sdk.Identity(), value.at("runtimeIdentity"));
 }
+std::int64_t ConsumerCompiler(const ExportSdk& sdk, const Json& value) {
+    const auto producer = sdk.Identity().at("msvcFullVersion").get<std::int64_t>();
+    if (!value.contains("consumerToolchain")) return producer;
+    const auto& consumer = value.at("consumerToolchain");
+    if (!consumer.is_object() || !consumer.contains("msvcFullVersion") ||
+        !consumer.at("msvcFullVersion").is_number_integer() ||
+        !consumer.contains("stlVersion") || consumer.at("stlVersion") != sdk.Identity().at("stlVersion"))
+        throw std::runtime_error("invalid shipping consumer MSVC toolset identity");
+    const auto compiler = consumer.at("msvcFullVersion").get<std::int64_t>();
+    if (!pixie::sdk::ValidMsvcFullVersion(compiler) || compiler < producer)
+        throw std::runtime_error("shipping consumer compiler is older than or incompatible with the selected SDK");
+    return compiler;
+}
+bool NewerConsumer(const ExportSdk& sdk, const Json& value) {
+    return ConsumerCompiler(sdk, value) > sdk.Identity().at("msvcFullVersion").get<std::int64_t>();
+}
+bool CrtName(const std::string& name) {
+    const auto lower = Lower(name);
+    return lower.ends_with(".dll") &&
+        (lower.starts_with("msvcp140") || lower.starts_with("vcruntime140") || lower == "concrt140.dll");
+}
 }
 
 void CheckProductIdentity(const ExportSdk& sdk, const Json& product) {
@@ -30,6 +53,7 @@ void CheckProductIdentity(const ExportSdk& sdk, const Json& product) {
     if (product.contains("sourceDevelopment") || product.at("configuration") != "Release")
         throw std::runtime_error("shipping export requires an explicit installed shipping/Release product");
     Selected(sdk, product);
+    (void)ConsumerCompiler(sdk, product);
     const auto& runtime = product.at("runtime");
     if (runtime.at("sdkPath") != sdk.Identity().at("runtime").at("path") || runtime.at("sha256") != sdk.Identity().at("runtime").at("sha256"))
         throw std::runtime_error("product runtime is not the selected SDK shipping runtime");
@@ -48,6 +72,7 @@ std::vector<ProductBinary> ProductBinaries(const ExportSdk& sdk, const Json& pro
         throw std::runtime_error("product player requires an explicit source and portable exe basename");
     std::vector<ProductBinary> result{{playerPath, destination, "player"}, {runtimePath, "pixie.dll", "library"}};
     std::set<std::string> destinations{Lower(destination), "pixie.dll"};
+    const bool newerConsumer = NewerConsumer(sdk, product);
     for (const auto& dependency : product.at("dependencies")) {
         if (dependency.contains("sdkPath") == dependency.contains("source"))
             throw std::runtime_error("product dependency requires exactly one SDK or local source reference");
@@ -60,12 +85,21 @@ std::vector<ProductBinary> ProductBinaries(const ExportSdk& sdk, const Json& pro
         } else {
             source = FromUtf8(dependency.at("source").get<std::string>());
             name = dependency.at("destination").get<std::string>();
-            if (!source.is_absolute() || role == "runtime") throw std::runtime_error("CRT inputs must come from the selected SDK inventory");
+            if (!source.is_absolute() || (role == "runtime" && !newerConsumer))
+                throw std::runtime_error("CRT inputs must come from the selected SDK or the newer consumer redistributable");
         }
         if (PortablePath(name).has_parent_path() || Lower(Utf8(FromUtf8(name).extension())) != ".dll" || !destinations.insert(Lower(name)).second)
             throw std::runtime_error("duplicate/invalid native dependency destination");
         NoLinks(source);
         if (!fs::is_regular_file(source)) throw std::runtime_error("missing explicitly declared native dependency: " + Utf8(source));
+        if (role == "runtime") {
+            if (!CrtName(name)) throw std::runtime_error("invalid MSVC redistributable dependency: " + name);
+            if (newerConsumer && (!dependency.contains("sha256") || Digest(source) != dependency.at("sha256").get<std::string>() ||
+                !pixie::sdk::MsvcRuntimeAtLeast(source, ConsumerCompiler(sdk, product))))
+                throw std::runtime_error("shipping CRT is changed or older than the consumer compiler: " + name);
+        } else if (CrtName(name)) {
+            throw std::runtime_error("MSVC redistributable dependencies require the runtime role: " + name);
+        }
         result.push_back({source, name, role});
     }
     for (const auto& asset : product.at("assets")) (void)PortablePath(asset.get<std::string>());
@@ -83,6 +117,7 @@ Json ExportProvenance(const ExportSdk& sdk) {
 
 void CheckExportIdentity(const ExportSdk& sdk, const Json& manifest) {
     Version(manifest, "pixie-export"); Selected(sdk, manifest);
+    const bool newerConsumer = NewerConsumer(sdk, manifest);
     if (!manifest.at("files").is_array()) throw std::runtime_error("export files must be an array");
     if (manifest.at("engine_version") != sdk.Identity().at("productVersion") || manifest.at("descriptor").at("schemaVersion") != 1 ||
         manifest.at("descriptor").at("sdkBuildId") != sdk.Identity().at("sdkBuildId") ||
@@ -98,11 +133,24 @@ void CheckExportIdentity(const ExportSdk& sdk, const Json& manifest) {
             throw std::runtime_error("duplicate selected shipping dependency");
     }
     std::set<std::string> seen;
-    for (const auto& file : manifest.at("files"))
-        if (const auto found = required.find(Lower(file.at("destination").get<std::string>())); found != required.end()) {
-            if (!seen.insert(found->first).second || file.at("sha256") != found->second.first || file.at("role") != found->second.second)
+    for (const auto& file : manifest.at("files")) {
+        const auto name = Lower(file.at("destination").get<std::string>());
+        if (file.at("role") == "runtime" && !CrtName(name))
+            throw std::runtime_error("invalid exported MSVC redistributable dependency: " + name);
+        if (const auto found = required.find(name); found != required.end()) {
+            const bool replacedCrt = newerConsumer && found->second.second == "runtime";
+            if (!seen.insert(found->first).second || (!replacedCrt && file.at("sha256") != found->second.first) ||
+                file.at("role") != found->second.second)
                 throw std::runtime_error("game manifest differs from the mandatory selected shipping native/CRT closure");
         }
+    }
     if (seen.size() != required.size()) throw std::runtime_error("game manifest omits mandatory selected shipping native/CRT dependencies");
+}
+
+void CheckExportRuntimeFile(const ExportSdk& sdk, const Json& manifest, const Json& file,
+                            const std::filesystem::path& path) {
+    if (file.at("role") == "runtime" && NewerConsumer(sdk, manifest) &&
+        !pixie::sdk::MsvcRuntimeAtLeast(path, ConsumerCompiler(sdk, manifest)))
+        throw std::runtime_error("exported MSVC redistributable is older than the consumer compiler: " + Utf8(path));
 }
 }

@@ -24,7 +24,7 @@ endif()
 add_executable(pixie-export main.cpp Export.cpp PeImage.cpp Process.cpp Sdk.cpp Product.cpp)
 target_link_libraries(pixie-export PRIVATE Pixie::Runtime nlohmann_json::nlohmann_json)
 if(WIN32)
-    target_link_libraries(pixie-export PRIVATE bcrypt)
+    target_link_libraries(pixie-export PRIVATE bcrypt version)
 endif()
 target_compile_definitions(pixie-export PRIVATE
     "PIXIE_EXPORT_TOOL_VERSION=\"${PixieEngine_VERSION}\"")

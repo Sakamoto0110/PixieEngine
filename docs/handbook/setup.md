@@ -62,11 +62,19 @@ immutable and store different SDKs in different directories.
 | Activity | Inputs |
 |---|---|
 | Run the Editor and edit a project without C++ | Complete Editor application, compatible public SDK, Windows x64, graphics driver exposing OpenGL 4.5 core; .NET Runtime 10 x64 for the current framework-dependent application |
-| Add/build game C++ code | Above, plus the matching MSVC x64 compiler and Windows SDK, and CMake available through PATH or Visual Studio |
+| Add/build game C++ code | Above, plus MSVC x64 at least as recent as the selected SDK and in its compatible STL toolset family, the SDK's Windows SDK version, and CMake available through PATH or Visual Studio |
 | Export a project without code | Public SDK with `features.pairedExport` and its paired exporter/shipping payload; no game compilation is needed |
-| Export a project with code | Same paired SDK plus the matching C++ build toolchain |
+| Export a project with code | Same paired SDK plus the compatible C++ build toolchain and its x64 Release redistributable |
 | Build the Editor itself | Separate maintainer workflow using .NET SDK and verified binding inputs; unnecessary when you already have the application |
 | Run the exported game | Complete export directory and its declared OS/graphics requirements; no Editor or C++ compiler required |
+
+SDKs with `moduleIdentityContract` 2 accept a consumer MSVC version at least as
+recent as the producer in the same supported STL toolset family. A module reports
+its actual consumer compiler and STL separately from the selected SDK identity.
+Its host must have the corresponding debug or release CRT loaded at a sufficient
+version. Release builds using a newer compiler stage that compiler's x64
+redistributable alongside the selected SDK runtime. SDKs with contract 1 retain
+their historical exact-toolset requirements.
 
 The SDK also records an AVX2/FMA/F16C CPU baseline. A VM must expose the required
 CPU features and graphics context; installing Windows alone does not establish

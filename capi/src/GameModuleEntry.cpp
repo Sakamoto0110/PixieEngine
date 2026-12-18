@@ -11,7 +11,7 @@
 #endif
 extern "C" PIXIE_MODULE_EXPORT int pixie_game_api_version() { return PIXIE_CAPI_VERSION; }
 // C-only tuple admission follows OS image loading and precedes every Project callback.
-extern "C" PIXIE_MODULE_EXPORT const char* pixie_game_sdk_identity() { return PIXIE_SDK_NATIVE_IDENTITY_JSON; }
+extern "C" PIXIE_MODULE_EXPORT const char* pixie_game_sdk_identity() { return PIXIE_SDK_MODULE_IDENTITY_JSON; }
 // Contract1 requires fresh candidate-owned construction, stable descriptors and
 // nonthrowing teardown. No factory/Describe/Build callback may mutate published
 // or external state. Cleanup hooks/deleters likewise remain local to retired or
