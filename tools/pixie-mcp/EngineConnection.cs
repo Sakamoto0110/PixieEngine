@@ -422,7 +422,7 @@ internal sealed partial class EngineConnection : IAsyncDisposable
             foreach (var field in new[] { "sdkId", "sdkBuildId", "dependencyInventorySha256" }) Digest(Text(identity, field));
             foreach (var field in new[] { "exceptions", "rtti" }) _ = identity.GetProperty(field).GetBoolean();
             if (identity.GetProperty("schemaVersion").GetInt32() != NativeApiVersion.IdentitySchema || identity.GetProperty("cApiVersion").GetInt32() != NativeApiVersion.Current ||
-                identity.GetProperty("moduleIdentityContract").GetInt32() != 1 || identity.GetProperty("cppStandard").GetInt32() != 20 ||
+                identity.GetProperty("moduleIdentityContract").GetInt32() is not (1 or 2) || identity.GetProperty("cppStandard").GetInt32() != 20 ||
                 Text(identity, "platform") != "windows" || Text(identity, "architecture") != "x64" || Text(identity, "compilerId") != "MSVC" ||
                 Text(identity, "profile") != "local-development" || Text(identity, "distributionClass") != "local-private" ||
                 Text(identity, "configuration") is not ("Debug" or "Release") || Text(identity, "crt") != (Text(identity, "configuration") == "Debug" ? "MDd" : "MD") ||

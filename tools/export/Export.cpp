@@ -468,6 +468,7 @@ public:
     }
     void Binaries(const ExportSdk& sdk, const Json& product) {
         const auto binaries = ProductBinaries(sdk, product);
+        if (product.contains("consumerToolchain")) manifest["consumerToolchain"] = product.at("consumerToolchain");
         for (const auto& binary : binaries) {
             Add(binary.source, binary.destination, binary.role);
             if (binary.role == "player") manifest["player"] = binary.destination;
@@ -549,6 +550,7 @@ void VerifyExport(const ExportSdk& sdk, const fs::path& manifestPath, const fs::
         NoReparse(path);
         if (!fs::is_regular_file(path)) throw std::runtime_error("missing exported file: " + name);
         if (Digest(path) != item.at("sha256").get<std::string>()) throw std::runtime_error("exported file differs from manifest: " + name);
+        CheckExportRuntimeFile(sdk, manifest, item, path);
         files.emplace(Lower(name), item.at("role").get<std::string>());
         for (auto parent = Relative(name).parent_path(); !parent.empty(); parent = parent.parent_path())
             directories.insert(Lower(Utf8(parent)));
@@ -576,6 +578,7 @@ void CopyManifest(const ExportSdk& sdk, const fs::path& manifestPath, const fs::
         const auto source = FromUtf8(item.at("source").get<std::string>());
         NoReparse(source);
         if (Digest(source) != item.at("sha256").get<std::string>()) throw std::runtime_error("export source changed after planning");
+        CheckExportRuntimeFile(sdk, manifest, item, source);
         if (IsBinary(item.at("role").get<std::string>())) Binary(source);
     }
     Closure(manifest, {}, true);

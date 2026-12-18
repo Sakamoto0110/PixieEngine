@@ -37,7 +37,7 @@ extern "C" {
 
 /// Schema for the typed SDK compatibility tuple. Candidate authoring has a separate opt-in.
 #define PIXIE_SDK_IDENTITY_SCHEMA 1
-#define PIXIE_MODULE_IDENTITY_CONTRACT 1
+#define PIXIE_MODULE_IDENTITY_CONTRACT 2
 #define PIXIE_SDK_IDENTITY_MAX_LENGTH 65535
 #define PIXIE_CAPABILITY_MODULE_LOADING UINT64_C(1)
 #define PIXIE_CAPABILITY_NATIVE_AUTOMATION UINT64_C(2)

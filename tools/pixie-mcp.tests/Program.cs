@@ -311,6 +311,12 @@ internal static class BridgeContractQualification
         try
         {
             await Test("matching-player", accepted: true);
+            var contract2Native = native.DeepClone().AsObject();
+            contract2Native["moduleIdentityContract"] = 2;
+            var contract2Root = Path.Combine(work, "module-contract-2");
+            Package(contract2Root, contract2Native);
+            await Test("matching-module-contract-2", control => control["engine"]!["moduleIdentityContract"] = 2,
+                accepted: true, root: contract2Root);
             await Test("matching-editor-apphost", editor: true, accepted: true);
             var editorAssembly = Path.Combine(Path.GetDirectoryName(player)!, "PixieMcp.Tests.dll");
             await Test("matching-editor-explicit-dotnet", editor: true, accepted: true, useDotnet: true, extra: ["--editor-assembly", editorAssembly]);

@@ -91,7 +91,7 @@ static void RefuseOverride(Override override_identity, const char* path, const c
 static void Modules(char** paths) {
     int index;
     const char* good = paths[5];
-    const char* base = PIXIE_SDK_NATIVE_IDENTITY_JSON;
+    const char* base = PIXIE_SDK_MODULE_IDENTITY_JSON;
     CHECK(pixie_module_load(good) == PIXIE_OK);
     CHECK(ModuleHandle(good, 0) != NULL);
     for (index = 0; index < 5; ++index) {
@@ -119,6 +119,22 @@ static void Modules(char** paths) {
             CHECK(changed != NULL);
             if (changed) { RefuseOverride(override_identity, paths[index], changed, good); free(changed); }
             changed = Replace(base, "\"schemaVersion\":1", "\"schemaVersion\":1,\"schemaVersion\":1");
+            CHECK(changed != NULL);
+            if (changed) { RefuseOverride(override_identity, paths[index], changed, good); free(changed); }
+            changed = Replace(base, "\"consumerMsvcFullVersion\":" PIXIE_STRINGIFY(_MSC_FULL_VER),
+                              "\"consumerMsvcFullVersion\":190000000");
+            CHECK(changed != NULL);
+            if (changed) { RefuseOverride(override_identity, paths[index], changed, good); free(changed); }
+            changed = Replace(base, "\"consumerMsvcFullVersion\":" PIXIE_STRINGIFY(_MSC_FULL_VER),
+                              "\"consumerMsvcFullVersion\":199999999");
+            CHECK(changed != NULL);
+            if (changed) { RefuseOverride(override_identity, paths[index], changed, good); free(changed); }
+            changed = Replace(base, "\"consumerStlVersion\":" PIXIE_STRINGIFY(PIXIE_SDK_CONSUMER_STL_VERSION),
+                              "\"consumerStlVersion\":0");
+            CHECK(changed != NULL);
+            if (changed) { RefuseOverride(override_identity, paths[index], changed, good); free(changed); }
+            changed = Replace(base, "\"consumerStlUpdate\":" PIXIE_STRINGIFY(PIXIE_SDK_CONSUMER_STL_UPDATE),
+                              "\"consumerStlUpdate\":0");
             CHECK(changed != NULL);
             if (changed) { RefuseOverride(override_identity, paths[index], changed, good); free(changed); }
             padded = (char*)malloc(PIXIE_SDK_IDENTITY_MAX_LENGTH + 2u);

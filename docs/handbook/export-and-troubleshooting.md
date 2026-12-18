@@ -93,7 +93,7 @@ preserves evidence that the report alone cannot replace.
 | SDK identity mismatch | Read the requested and selected IDs/profile/toolchain. Obtain the intended package; use explicit adoption only when compatible and intended |
 | Valid folder rejected after copying | Verify all files/hashes and no unexpected additions. Do not delete identity metadata or turn off verification |
 | New project refuses a folder | The location is the parent; location/name must be absent or empty. Do not point it at an existing source project |
-| Code compile fails | Read the first compiler error, file and line; check exact MSVC/Windows SDK/CMake availability and generated registry ownership |
+| Code compile fails | Read the first compiler error, file and line; check the SDK's minimum MSVC version, compatible STL toolset, Windows SDK/CMake availability and generated registry ownership |
 | Copied source appears unchanged after build | Timestamp-based build tools may see copied old timestamps as up to date. Save the changed source in the code editor, then Build and reopen |
 | C++ component absent | Generate it through Add component, register Describe via the generated registry, compile and reopen; source files alone cannot change a loaded DLL |
 | Open code cannot find VS Code or reports an IDE setup issue | Check the VS Code installation and PATH, then read the Editor's setup diagnostic. You can open user-owned source manually. [Editor code authoring](https://github.com/Sakamoto0110/PixieEditor/blob/d1760e14549da826fecddec3550244123f9ea715/docs/code-authoring.md) |

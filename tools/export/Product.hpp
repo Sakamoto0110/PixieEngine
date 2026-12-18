@@ -12,5 +12,7 @@ struct ProductBinary {
 void CheckProductIdentity(const ExportSdk& sdk, const Json& product);
 std::vector<ProductBinary> ProductBinaries(const ExportSdk& sdk, const Json& product);
 void CheckExportIdentity(const ExportSdk& sdk, const Json& manifest);
+void CheckExportRuntimeFile(const ExportSdk& sdk, const Json& manifest, const Json& file,
+                            const std::filesystem::path& path);
 Json ExportProvenance(const ExportSdk& sdk);
 }

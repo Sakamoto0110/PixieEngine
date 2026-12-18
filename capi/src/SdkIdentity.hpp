@@ -2,6 +2,7 @@
 
 #include "pixie_capi.h"
 #include "pixie_sdk_build.h"
+#include "MsvcRuntime.hpp"
 #include <nlohmann/json.hpp>
 #include <array>
 #include <cstddef>
@@ -75,7 +76,21 @@ inline bool Compatible(const char* text, std::string& diagnostic) {
             return false;
         }
     }
-    return true;
+    for (const auto* field : {"consumerMsvcFullVersion", "consumerStlVersion", "consumerStlUpdate"}) {
+        if (!candidate.contains(field) || !candidate.at(field).is_number_integer()) {
+            diagnostic = "game module is missing its consumer compiler/STL identity";
+            return false;
+        }
+    }
+    const MsvcToolchain producer{expected.at("msvcFullVersion").get<std::int64_t>(),
+        expected.at("stlVersion").get<std::int64_t>(), expected.at("stlUpdate").get<std::int64_t>()};
+    const MsvcToolchain consumer{candidate.at("consumerMsvcFullVersion").get<std::int64_t>(),
+        candidate.at("consumerStlVersion").get<std::int64_t>(), candidate.at("consumerStlUpdate").get<std::int64_t>()};
+    if (!CompatibleMsvcToolchain(producer, consumer)) {
+        diagnostic = "game module consumer compiler/STL is older than or incompatible with the selected SDK";
+        return false;
+    }
+    return LoadedMsvcRuntimeAtLeast(consumer.fullVersion, expected.at("crt") == "MDd", diagnostic);
 }
 
 } // namespace pixie::sdk

@@ -11,14 +11,14 @@ MODULE_API void pixie_test_identity_override(const char* identity) { identity_ov
 MODULE_API const char* pixie_game_sdk_identity(void) {
     if (identity_override) return identity_override;
 #if PIXIE_IDENTITY_CASE == 2
-    return PIXIE_SDK_IDENTITY_FOR("0000000000000000000000000000000000000000000000000000000000000000",
+    return PIXIE_SDK_MODULE_IDENTITY_FOR("0000000000000000000000000000000000000000000000000000000000000000",
         PIXIE_SDK_CONFIGURATION, PIXIE_SDK_PROFILE_NAME);
 #elif PIXIE_IDENTITY_CASE == 3
-    return PIXIE_SDK_IDENTITY_FOR(PIXIE_SDK_ID, "incompatible-configuration", PIXIE_SDK_PROFILE_NAME);
+    return PIXIE_SDK_MODULE_IDENTITY_FOR(PIXIE_SDK_ID, "incompatible-configuration", PIXIE_SDK_PROFILE_NAME);
 #elif PIXIE_IDENTITY_CASE == 4
-    return PIXIE_SDK_IDENTITY_FOR(PIXIE_SDK_ID, PIXIE_SDK_CONFIGURATION, "incompatible-profile");
+    return PIXIE_SDK_MODULE_IDENTITY_FOR(PIXIE_SDK_ID, PIXIE_SDK_CONFIGURATION, "incompatible-profile");
 #else
-    return PIXIE_SDK_NATIVE_IDENTITY_JSON;
+    return PIXIE_SDK_MODULE_IDENTITY_JSON;
 #endif
 }
 #endif

@@ -94,6 +94,11 @@ function(pixie_sdk_prepare)
     if(NOT sdk_capi_version MATCHES "^[0-9]+$")
         message(FATAL_ERROR "Cannot derive the native C API version from its owning header")
     endif()
+    string(REGEX MATCH "#define PIXIE_MODULE_IDENTITY_CONTRACT ([0-9]+)" unused "${sdk_capi_header}")
+    set(sdk_module_contract "${CMAKE_MATCH_1}")
+    if(NOT sdk_module_contract MATCHES "^[0-9]+$")
+        message(FATAL_ERROR "Cannot derive the module identity contract from its owning header")
+    endif()
 
     set(sdk_probe [=[
 #include <cstdio>
@@ -147,7 +152,7 @@ int main() {
             set(sdk_debug 0)
         endif()
         string(SHA256 sdk_build_id "${sdk_id}\n${sdk_distribution}\n${PIXIE_SDK_PROFILE}\n${sdk_configuration}\n${sdk_probe_output}\n${sdk_crt}\nwindows\nx64\nc++20\navx2,fma,f16c\n${sdk_windows_version}\n")
-        set(sdk_runtime_json "{\"schemaVersion\":1,\"sdkId\":\"${sdk_id}\",\"sdkBuildId\":\"${sdk_build_id}\",\"productVersion\":\"${PixieEngine_VERSION}\",\"cApiVersion\":${sdk_capi_version},\"moduleIdentityContract\":1,\"platform\":\"windows\",\"architecture\":\"x64\",\"compilerId\":\"MSVC\",\"compilerVersion\":\"${CMAKE_CXX_COMPILER_VERSION}\",\"msvcFullVersion\":${sdk_msvcFullVersion},\"stlVersion\":${sdk_stlVersion},\"stlUpdate\":${sdk_stlUpdate},\"iteratorDebugLevel\":${sdk_iteratorDebugLevel},\"cppStandard\":20,\"configuration\":\"${sdk_configuration}\",\"crt\":\"${sdk_crt}\",\"cpuFeatures\":[\"avx2\",\"fma\",\"f16c\"],\"profile\":\"${PIXIE_SDK_PROFILE}\",\"distributionClass\":\"${sdk_distribution}\",\"exceptions\":${sdk_exceptions_json},\"rtti\":${sdk_rtti_json},\"windowsSdkVersion\":\"${sdk_windows_version}\",\"dependencyInventorySha256\":\"${sdk_dependency_hash}\",\"capabilities\":${sdk_capabilities}}")
+        set(sdk_runtime_json "{\"schemaVersion\":1,\"sdkId\":\"${sdk_id}\",\"sdkBuildId\":\"${sdk_build_id}\",\"productVersion\":\"${PixieEngine_VERSION}\",\"cApiVersion\":${sdk_capi_version},\"moduleIdentityContract\":${sdk_module_contract},\"platform\":\"windows\",\"architecture\":\"x64\",\"compilerId\":\"MSVC\",\"compilerVersion\":\"${CMAKE_CXX_COMPILER_VERSION}\",\"msvcFullVersion\":${sdk_msvcFullVersion},\"stlVersion\":${sdk_stlVersion},\"stlUpdate\":${sdk_stlUpdate},\"iteratorDebugLevel\":${sdk_iteratorDebugLevel},\"cppStandard\":20,\"configuration\":\"${sdk_configuration}\",\"crt\":\"${sdk_crt}\",\"cpuFeatures\":[\"avx2\",\"fma\",\"f16c\"],\"profile\":\"${PIXIE_SDK_PROFILE}\",\"distributionClass\":\"${sdk_distribution}\",\"exceptions\":${sdk_exceptions_json},\"rtti\":${sdk_rtti_json},\"windowsSdkVersion\":\"${sdk_windows_version}\",\"dependencyInventorySha256\":\"${sdk_dependency_hash}\",\"capabilities\":${sdk_capabilities}}")
         string(JSON sdk_runtime_json SET "${sdk_runtime_json}" capabilities
             "{\"moduleLoading\":${sdk_modules_json},\"nativeAutomation\":${sdk_automation_json},\"candidateAuthoring\":true}")
         string(JSON sdk_runtime_json SET "${sdk_runtime_json}" capabilityBits "${sdk_capabilities}")
@@ -192,6 +197,11 @@ function(pixie_sdk_install)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     # The compiled public math archive must not require a producer compiler PDB.
     set_property(TARGET pixie_math PROPERTY MSVC_DEBUG_INFORMATION_FORMAT Embedded)
+    # SDK consumers may link this static archive with newer compatible MSVC tools.
+    # Whole-program optimization objects require matching compiler/linker versions.
+    set_target_properties(pixie_math PROPERTIES INTERPROCEDURAL_OPTIMIZATION FALSE
+        INTERPROCEDURAL_OPTIMIZATION_DEBUG FALSE INTERPROCEDURAL_OPTIMIZATION_RELEASE FALSE)
+    target_compile_options(pixie_math PRIVATE /GL-)
     include(CMakePackageConfigHelpers)
     set(sdk_root "${PixieEngine_SOURCE_DIR}")
     set(sdk_output "${CMAKE_CURRENT_BINARY_DIR}/sdk")
