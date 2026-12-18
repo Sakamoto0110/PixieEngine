@@ -7,6 +7,7 @@
 #include <array>
 #include <cctype>
 #include <fstream>
+#include <regex>
 #include <set>
 #include <stdexcept>
 #include <vector>
@@ -300,9 +301,15 @@ bool ExportSdk::CheckRequirement(const fs::path& project) const {
     }
     if (!compatible)
         throw std::runtime_error("project/selected shipping SDK requirement mismatch: compatibility unverified or excluded by exactSdk");
-    for (const auto* field : {"platform", "architecture", "compilerVersion"})
+    const auto compiler = requirement.at("compilerVersion").get<std::string>();
+    if (!std::regex_match(compiler, std::regex(R"([0-9]+(\.[0-9]+)+)")))
+        throw std::runtime_error("invalid portable SDK compiler version");
+    // Source compatibility has already been admitted by the selected SDK's policy.
+    for (const auto* field : {"platform", "architecture"})
         if (requirement.at(field).type() != identity_.at(field).type() || requirement.at(field) != identity_.at(field))
             throw std::runtime_error("project/selected shipping SDK requirement mismatch: " + std::string(field));
+    if (requirement.at("sdkId") == identity_.at("sdkId") && compiler != identity_.at("compilerVersion").get<std::string>())
+        throw std::runtime_error("project/selected shipping SDK requirement mismatch: compilerVersion");
     const auto cpuSet = [](const Json& list) {
         if (!list.is_array()) throw std::runtime_error("portable CPU features must be an array");
         std::set<std::string> features;

@@ -247,3 +247,12 @@ compatibility_case(contract-with-new-hash "{\"sdkId\":\"${build}\",\"projectCont
 compatibility_case(unsupported-contract "{\"sdkId\":\"${build}\",\"projectContract\":\"pixie.project/3\"}" FALSE)
 compatibility_case(unknown-legacy-hash "{\"sdkId\":\"${build}\"}" FALSE)
 compatibility_case(exact-identity "{\"sdkId\":\"${id}\",\"exactSdk\":true}" TRUE)
+
+string(JSON cross_compiler SET "${requirement}" sdkId "\"${legacy_id}\"")
+string(JSON cross_compiler SET "${cross_compiler}" compilerVersion "\"19.52.37029.0\"")
+file(WRITE "${path}" "${cross_compiler}")
+run_case(compatible-different-producer-compiler read "${work}/validate.cmake" "${opt}" ${authoring})
+run_case(compatible-different-producer-compiler-export read "${work}/validate.cmake" "${opt}" ${export} -DCMAKE_BUILD_TYPE=Release)
+string(JSON cross_compiler SET "${cross_compiler}" sdkId "\"${id}\"")
+file(WRITE "${path}" "${cross_compiler}")
+run_case(same-sdk-compiler-provenance-mismatch "requirement mismatch: compilerVersion" "${work}/validate.cmake" "${opt}" ${authoring})

@@ -512,6 +512,14 @@ def code_preflight():
     check("private-requirement", fixture("private", requirement_data={**requirement, "profile": "local-development"}), "never private/shipping fallback")
     project = fixture("admitted", requirement_data=requirement)
     check("missing-consumer-cmake", project, "consumer's CMake")
+    catalog = json.loads((sdk / "sdk.json").read_text(encoding="utf-8"))
+    alternate = {**requirement, "sdkId": "0" * 64,
+                 "projectContract": catalog["projectCompatibility"]["currentContract"],
+                 "compilerVersion": "19.51.36260.0" if requirement["compilerVersion"] != "19.51.36260.0" else "19.52.37029.0"}
+    check("compatible-different-producer-compiler", fixture("cross-compiler", requirement_data=alternate), "consumer's CMake")
+    check("exact-lock", fixture("exact-lock", requirement_data={**alternate, "exactSdk": True}), "requirement mismatch")
+    check("same-sdk-compiler-provenance-mismatch", fixture("wrong-producer", requirement_data={**alternate, "sdkId": requirement["sdkId"]}),
+          "requirement mismatch: compilerVersion")
     check("c3-cpu-order-admitted", fixture("sorted-cpu", requirement_data={**requirement, "cpuFeatures": sorted(requirement["cpuFeatures"])}),
           "consumer's CMake")
     for name, cpu, diagnostic in (("duplicate", requirement["cpuFeatures"] + ["avx2"], "duplicate portable CPU feature"),
