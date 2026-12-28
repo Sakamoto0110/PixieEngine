@@ -39,6 +39,18 @@ if(PIXIE_DEV_CHANNEL)
     set_tests_properties(devchannel-tests PROPERTIES RUN_SERIAL TRUE TIMEOUT 60 LABELS devchannel)
 endif()
 
+if(PIXIE_DEVELOPMENT)
+    add_executable(project-debug-tests TestMain.cpp engine/ProjectDebugTests.cpp
+        ${PROJECT_SOURCE_DIR}/engine/app/src/DebugConsole.cpp)
+    target_include_directories(project-debug-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/engine/app/src)
+    target_link_libraries(project-debug-tests PRIVATE Pixie::Shared glfw nlohmann_json::nlohmann_json)
+    target_compile_definitions(project-debug-tests PRIVATE GLFW_INCLUDE_NONE)
+    pixie_target_defaults(project-debug-tests)
+    set_target_properties(project-debug-tests PROPERTIES FOLDER tests)
+    add_test(NAME project-debug-tests COMMAND project-debug-tests)
+    set_tests_properties(project-debug-tests PROPERTIES RUN_SERIAL TRUE TIMEOUT 60 LABELS player)
+endif()
+
 add_executable(engine-tests
     ${PROJECT_SOURCE_DIR}/engine/app/src/DebugConsole.cpp
     ${PROJECT_SOURCE_DIR}/engine/app/src/DebugOverlay.cpp
@@ -124,6 +136,15 @@ set_target_properties(independent-destinations-tests PROPERTIES FOLDER tests)
 add_test(NAME independent-destinations COMMAND independent-destinations-tests)
 set_tests_properties(independent-destinations PROPERTIES TIMEOUT 90)
 
+# Separate processes exercise the same public authoring path against one synthetic project.
+add_executable(scene-save-tests runtime/SceneSaveTests.cpp ${PROJECT_SOURCE_DIR}/tools/export/Process.cpp)
+target_include_directories(scene-save-tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/tools/export)
+target_link_libraries(scene-save-tests PRIVATE Pixie::Shared)
+pixie_target_defaults(scene-save-tests)
+set_target_properties(scene-save-tests PROPERTIES FOLDER tests)
+add_test(NAME scene-save COMMAND scene-save-tests)
+set_tests_properties(scene-save PROPERTIES TIMEOUT 90)
+
 # Explicit experimental scope-gravity qualification; does not enable a runtime feature.
 add_executable(local-gravity-runtime-probe qualification/local-gravity/runtime.cpp)
 target_link_libraries(local-gravity-runtime-probe PRIVATE Pixie::Runtime)
@@ -154,6 +175,8 @@ if(PIXIE_DEVELOPMENT)
     target_include_directories(null-game-module PRIVATE ${PROJECT_SOURCE_DIR}/capi/include
         "${PIXIE_SDK_GENERATED_INCLUDE_DIR}")
     add_executable(module-lifetime capi/ModuleLifetime.c)
+    target_compile_definitions(module-lifetime PRIVATE
+        "PIXIE_TEST_COMPILER=\"${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}\"")
     target_link_libraries(module-lifetime PRIVATE Pixie::Shared glfw)
     if(MSVC)
         target_compile_options(null-game-module PRIVATE /W4 /WX)
@@ -234,6 +257,7 @@ target_include_directories(capi-test PRIVATE ${PROJECT_SOURCE_DIR}/capi/include)
 target_link_libraries(capi-test PRIVATE glfw)
 # A font for the project the test writes: the particles sample's copy of Inter.
 target_compile_definitions(capi-test PRIVATE
+    "PIXIE_TEST_COMPILER=\"${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}\""
     "PIXIE_TEST_FONT=\"${PROJECT_SOURCE_DIR}/samples/particles/fonts/inter-regular.ttf\"")
 if(MSVC)
     target_compile_options(capi-test PRIVATE /W4 /WX /utf-8)
@@ -266,7 +290,7 @@ set(PIXIE_TEST_GRAPHICS_RUNTIME "" CACHE PATH "Optional software OpenGL provider
 add_test(NAME project-code
          COMMAND ${CMAKE_COMMAND} -DENGINE=${PROJECT_SOURCE_DIR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/project-code
                  -DCONFIG=$<CONFIG> "-DGENERATOR=${CMAKE_GENERATOR}" "-DPLATFORM=${CMAKE_GENERATOR_PLATFORM}"
-                 "-DGRAPHICS_RUNTIME=${PIXIE_TEST_GRAPHICS_RUNTIME}"
+                 "-DGRAPHICS_RUNTIME=${PIXIE_TEST_GRAPHICS_RUNTIME}" "-DTOOLCHAIN=${CMAKE_TOOLCHAIN_FILE}"
                  -DCAPI_TEST=$<TARGET_FILE:capi-test> -P ${CMAKE_CURRENT_SOURCE_DIR}/project-code/ProjectCodeTest.cmake)
 
 add_test(NAME project-code-preserving-generation
@@ -278,6 +302,22 @@ set_tests_properties(project-code-preserving-generation PROPERTIES TIMEOUT 120 L
 
 if(WIN32 AND TARGET pixie-export)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME player-command-parity COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/capture/qualify_command_parity.py")
+    add_test(NAME player-profiles COMMAND Python3::Interpreter
+        "${CMAKE_CURRENT_SOURCE_DIR}/capture/qualify_profiles.py"
+        --cmake "${CMAKE_COMMAND}" --generator "${CMAKE_GENERATOR}"
+        --work "${CMAKE_CURRENT_BINARY_DIR}/player-profiles/$<CONFIG>")
+    set_tests_properties(player-command-parity player-profiles PROPERTIES TIMEOUT 120 LABELS player)
+    if(CMAKE_GENERATOR MATCHES "Ninja")
+        get_filename_component(pixie_ninja_dir "${CMAKE_MAKE_PROGRAM}" DIRECTORY)
+        set_tests_properties(player-profiles PROPERTIES ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:${pixie_ninja_dir}")
+    endif()
+    add_test(NAME export-fixture-cleanup
+        COMMAND Python3::Interpreter -B "${CMAKE_CURRENT_SOURCE_DIR}/export/test_export_fixtures.py"
+            --work "${CMAKE_CURRENT_BINARY_DIR}/export-fixtures/$<CONFIG>")
+    set_tests_properties(export-fixture-cleanup PROPERTIES TIMEOUT 45 LABELS "export;producer")
     # Installed export tests receive an explicit paired SDK outside the producer build.
     add_test(NAME export-producer-refusals
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/export/qualify_export.py"

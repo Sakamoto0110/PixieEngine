@@ -45,7 +45,7 @@ function(pixie_sdk_prepare)
     # intentionally separate; absolute paths never enter an installed identity.
     set(sdk_patterns
         engine/*.cpp engine/*.hpp engine/CMakeLists.txt engine/*/CMakeLists.txt
-        runtime/src/*.cpp runtime/include/*.hpp runtime/player/*.cpp runtime/CMakeLists.txt
+        runtime/src/*.cpp runtime/src/*.hpp runtime/include/*.hpp runtime/player/*.cpp runtime/CMakeLists.txt
         capi/src/*.cpp capi/src/*.hpp capi/include/*.h capi/CMakeLists.txt
         cmake/*.cmake cmake/sdk/*.in cmake/sdk/*.json scripts/sdk/*.py templates/*
         tools/export/*.cpp tools/export/*.hpp tools/export/CMakeLists.txt

@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -1890,49 +1891,99 @@ FragmentMeta ReadFragmentMeta(std::string_view text) {
     return found;
 }
 
-SceneReport SaveTextFile(std::string_view text, const std::filesystem::path& path) {
-    SceneReport report;
-    std::filesystem::path temporary = path;
-    temporary += ".saving";
-    {
-        std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-        out.write(text.data(), static_cast<std::streamsize>(text.size()));
-        out.close();
-        if (!out) {
-            std::error_code ignored;
-            std::filesystem::remove(temporary, ignored);
-            report.ok = false;
-            report.error = std::format("could not write {}", PathText(temporary));
-            return report;
-        }
-    }
-    std::error_code error;
-    std::filesystem::rename(temporary, path, error);
-    if (error) {
-        std::error_code ignored;
-        std::filesystem::remove(temporary, ignored);
-        report.ok = false;
-        report.error = std::format("could not replace {}: {}", PathText(path), error.message());
-    }
-    return report;
+namespace {
+
+SceneReport SaveConflict(const std::filesystem::path& path) {
+    return Failed(std::format("scene save conflict: {} changed or was removed. Keep a copy of your edits "
+                              "and reopen the scene before merging.", PathText(path)));
 }
 
-SceneReport detail::SaveSceneText(std::string_view text, const std::filesystem::path& path) {
+bool MatchesFile(const std::filesystem::path& path, std::string_view expected) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input) return false;
+    std::array<char, 8192> buffer;
+    while (!expected.empty()) {
+        const auto count = std::min(buffer.size(), expected.size());
+        if (!input.read(buffer.data(), static_cast<std::streamsize>(count)) ||
+            std::string_view(buffer.data(), count) != expected.substr(0, count)) return false;
+        expected.remove_prefix(count);
+    }
+    return input.peek() == std::char_traits<char>::eof() && !input.bad();
+}
+
+} // namespace
+
+detail::PendingWrite::~PendingWrite() {
+    if (stream_) std::fclose(stream_);
+    if (owned_) {
+        std::error_code ignored;
+        std::filesystem::remove(stage_, ignored);
+    }
+}
+
+SceneReport detail::PendingWrite::Reserve() {
+#ifdef _WIN32
+    const int error = _wfopen_s(&stream_, stage_.c_str(), L"wbx");
+#else
+    stream_ = std::fopen(stage_.c_str(), "wbx");
+    const int error = stream_ ? 0 : errno;
+#endif
+    if (error == EEXIST)
+        return Failed(std::format("scene save conflict: {} is already reserved. Check for another "
+                                  "writer or an interrupted save before retrying.", PathText(stage_)));
+    if (!stream_) return Failed(std::format("could not create {}: {}", PathText(stage_),
+                                             std::error_code(error, std::generic_category()).message()));
+    owned_ = true;
+    return {};
+}
+
+SceneReport detail::PendingWrite::Write(std::string_view text) {
+    const bool written = text.empty() || std::fwrite(text.data(), 1, text.size(), stream_) == text.size();
+    const int closed = std::fclose(stream_);
+    stream_ = nullptr;
+    if (!written || closed != 0) return Failed(std::format("could not write {}", PathText(stage_)));
+    return {};
+}
+
+SceneReport detail::PendingWrite::Publish(const std::filesystem::path& path, std::string_view recovery) {
+    std::error_code error;
+    std::filesystem::rename(stage_, path, error);
+    if (error) return Failed(std::format("could not replace {}: {}{}", PathText(path), error.message(), recovery));
+    owned_ = false;
+    return {};
+}
+
+SceneReport SaveTextFile(std::string_view text, const std::filesystem::path& path) {
+    detail::PendingWrite pending(path);
+    if (auto result = pending.Reserve(); !result.ok) return result;
+    if (auto result = pending.Write(text); !result.ok) return result;
+    return pending.Publish(path);
+}
+
+SceneReport detail::SaveSceneText(std::string_view text, const std::filesystem::path& path,
+                                  std::optional<std::string_view> expected) {
     std::string error;
     const Json candidate = ParseDocument(text, kSceneFormat, "scene", error);
     if (!error.empty()) return Failed(std::move(error));
+    PendingWrite pending(path);
+    if (auto result = pending.Reserve(); !result.ok) return result;
+    if (expected && !MatchesFile(path, *expected)) return SaveConflict(path);
     {
         const int version = candidate["version"].get<int>();
         std::error_code fileError;
         const bool exists = std::filesystem::exists(path, fileError);
         if (fileError) return Failed(std::format("could not inspect {}: {}", PathText(path), fileError.message()));
         if (exists) {
-            std::ifstream in(path, std::ios::binary);
-            if (!in) return Failed(std::format("could not open {}", PathText(path)));
-            std::ostringstream source;
-            source << in.rdbuf();
-            if (in.bad()) return Failed(std::format("could not read {}", PathText(path)));
-            const Json previous = ParseDocument(source.str(), kSceneFormat, "saved scene", error);
+            std::string prior;
+            if (!expected) {
+                std::ifstream in(path, std::ios::binary);
+                if (!in) return Failed(std::format("could not open {}", PathText(path)));
+                std::ostringstream source;
+                source << in.rdbuf();
+                if (in.bad()) return Failed(std::format("could not read {}", PathText(path)));
+                prior = std::move(source).str();
+            }
+            const Json previous = ParseDocument(expected.value_or(prior), kSceneFormat, "saved scene", error);
             if (!error.empty() && version != 1) return Failed(std::move(error));
             if (error.empty() && previous["version"] != version &&
                 (previous["version"] == kParentingSceneVersion || version == kParentingSceneVersion)) {
@@ -1944,7 +1995,10 @@ SceneReport detail::SaveSceneText(std::string_view text, const std::filesystem::
             }
         }
     }
-    return SaveTextFile(text, path);
+    if (auto result = pending.Write(text); !result.ok) return result;
+    // Also catch changes by non-participating tools during serialization or staging.
+    if (expected && !MatchesFile(path, *expected)) return SaveConflict(path);
+    return pending.Publish(path);
 }
 
 SceneReport SaveSceneFile(World& world, const ComponentTypes& types, const std::filesystem::path& path) {
@@ -1972,18 +2026,26 @@ int SceneFormatVersion(const World& world) {
 
 SceneReport ConvertSceneFileV1ToV2(World& world, const ComponentTypes& types,
                                     const std::filesystem::path& path, std::string* converted) {
+    return detail::ConvertSceneFile(world, types, path, converted, std::nullopt);
+}
+
+SceneReport detail::ConvertSceneFile(World& world, const ComponentTypes& types, const std::filesystem::path& path,
+                                     std::string* converted, std::optional<std::string_view> expected) {
     if (world.IsStepping()) return Failed("a scene cannot be converted during a step");
     auto* extras = world.Registry().ctx().find<detail::SceneDocumentExtras>();
     if (extras == nullptr || extras->version != 1) {
         return Failed("the authored World must have loaded a version 1 scene before conversion");
     }
+    PendingWrite pending(path);
+    if (auto result = pending.Reserve(); !result.ok) return result;
     std::ifstream in(path, std::ios::binary);
-    if (!in) return Failed(std::format("could not open {}", PathText(path)));
+    if (!in) return expected ? SaveConflict(path) : Failed(std::format("could not open {}", PathText(path)));
     std::ostringstream sourceStream;
     sourceStream << in.rdbuf();
     if (in.bad()) return Failed(std::format("could not read {}", PathText(path)));
     in.close();
-    const std::string source = sourceStream.str();
+    const std::string source = std::move(sourceStream).str();
+    if (expected && source != *expected) return SaveConflict(path);
     std::string error;
     const Json original = ParseDocument(source, kSceneFormat, "scene", error, 1);
     if (!error.empty()) return Failed(std::move(error));
@@ -2030,6 +2092,7 @@ SceneReport ConvertSceneFileV1ToV2(World& world, const ComponentTypes& types,
         return Failed("the version 2 candidate does not round-trip without changing authored data");
     }
 
+    // Respect an interrupted conversion staged by earlier versions.
     std::filesystem::path staging = path;
     staging += ".converting";
     std::filesystem::path backup = path;
@@ -2041,54 +2104,17 @@ SceneReport ConvertSceneFileV1ToV2(World& world, const ComponentTypes& types,
     if (std::filesystem::exists(backup, fileError) || fileError) {
         return Failed(std::format("version 1 backup path is unavailable: {}", PathText(backup)));
     }
-    {
-        std::ofstream out(staging, std::ios::binary | std::ios::trunc);
-        out.write(candidate.data(), static_cast<std::streamsize>(candidate.size()));
-        out.close();
-        if (!out) {
-            std::filesystem::remove(staging, fileError);
-            return Failed(std::format("could not write conversion staging file {}", PathText(staging)));
-        }
-    }
-    // Refuse a source changed while the candidate was being prepared.
-    std::ifstream current(path, std::ios::binary);
-    std::ostringstream currentStream;
-    currentStream << current.rdbuf();
-    const bool sourceChanged = !current || currentStream.str() != source;
-    current.close();
-    if (sourceChanged) {
-        std::filesystem::remove(staging, fileError);
-        return Failed("the source scene changed during conversion");
-    }
+    if (auto result = pending.Write(candidate); !result.ok) return result;
+    if (!MatchesFile(path, source)) return SaveConflict(path);
     if (!std::filesystem::copy_file(path, backup, std::filesystem::copy_options::none, fileError)) {
-        std::filesystem::remove(staging, fileError);
         return Failed(std::format("could not preserve the version 1 backup at {}", PathText(backup)));
     }
-    std::ifstream backupCheck(backup, std::ios::binary);
-    std::ostringstream backupStream;
-    backupStream << backupCheck.rdbuf();
-    const bool backupMatches = backupCheck && backupStream.str() == source;
-    backupCheck.close();
-    if (!backupMatches) {
-        std::filesystem::remove(staging, fileError);
+    if (!MatchesFile(backup, source))
         return Failed("the version 1 backup differs from the validated source; the original file remains intact");
-    }
-    std::ifstream finalCheck(path, std::ios::binary);
-    std::ostringstream finalStream;
-    finalStream << finalCheck.rdbuf();
-    const bool sourceStillMatches = finalCheck && finalStream.str() == source;
-    finalCheck.close();
-    if (!sourceStillMatches) {
-        std::filesystem::remove(staging, fileError);
-        return Failed("the source scene changed before replacement; the version 1 backup remains intact");
-    }
-    std::filesystem::rename(staging, path, fileError);
-    if (fileError) {
-        std::error_code ignored;
-        std::filesystem::remove(staging, ignored);
-        return Failed(std::format("could not replace {}: {}; the version 1 backup remains at {}",
-                                  PathText(path), fileError.message(), PathText(backup)));
-    }
+    if (!MatchesFile(path, source))
+        return Failed("scene save conflict: the source changed before replacement; the version 1 backup remains intact");
+    const auto recovery = std::format("; the version 1 backup remains at {}", PathText(backup));
+    if (auto result = pending.Publish(path, recovery); !result.ok) return result;
     extras->version = 2;
     if (converted != nullptr) converted->swap(candidate);
     SceneReport report;

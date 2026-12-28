@@ -6,6 +6,8 @@
 #include "pixie/runtime/Transform2D.hpp"
 #include "pixie/runtime/World.hpp"
 
+#include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <stdexcept>
 
@@ -20,8 +22,52 @@ constexpr DestinationId kUnknown = 0xd0;
 // Deliberate game-owned progress. Each factory-created Project and World is independent.
 unsigned stage = 0;
 
+using Clock = std::chrono::steady_clock;
+enum class Observation { Wait, Terminal, Expired, Invalid };
+
+struct TransitionWait {
+    DestinationId source;
+    DestinationId target;
+    std::uint64_t nextStep;
+    Clock::time_point deadline;
+
+    // BeforeStep runs once for every update, including those spent waiting for the preload.
+    constexpr Observation Observe(DestinationTransition result, DestinationId active, std::uint64_t steps,
+                                  Clock::time_point now) {
+        if (result.requested != target) return Observation::Invalid;
+        if (result.status == DestinationTransitionStatus::Completed)
+            return active == target && steps == 0 ? Observation::Terminal : Observation::Invalid;
+        if (active != source || steps != nextStep) return Observation::Invalid;
+        if (result.status == DestinationTransitionStatus::Refused) return Observation::Terminal;
+        if (result.status != DestinationTransitionStatus::Pending) return Observation::Invalid;
+        if (now >= deadline) return Observation::Expired;
+        ++nextStep;
+        return Observation::Wait;
+    }
+};
+
+TransitionWait transition{};
+
+// Exercise late success, refusal and timeout without relying on disk speed or sleeping the player.
+static_assert([] {
+    using Status = DestinationTransitionStatus;
+    constexpr Clock::time_point start{};
+    constexpr auto limit = start + std::chrono::seconds(2);
+    TransitionWait wait{kA, kB, 1, limit};
+    return wait.Observe({Status::Pending, kB, {}, 0}, kA, 1, start) == Observation::Wait &&
+           wait.Observe({Status::Pending, kB, {}, 0}, kA, 2, start) == Observation::Wait &&
+           wait.Observe({Status::Completed, kB, {}, 0}, kB, 0, start) == Observation::Terminal &&
+           wait.Observe({Status::Refused, kB, {}, 0}, kA, 3, start) == Observation::Terminal &&
+           wait.Observe({Status::Refused, kB, {}, 0}, kA, 1, start) == Observation::Invalid &&
+           wait.Observe({Status::Pending, kUnknown, {}, 0}, kA, 3, start) == Observation::Invalid &&
+           wait.Observe({Status::Pending, kB, {}, 0}, kA, 3, limit) == Observation::Expired;
+}());
+
 void Require(bool condition, const char* diagnostic) {
-    if (!condition) throw std::runtime_error(diagnostic);
+    if (!condition) {
+        LogError(diagnostic);
+        throw std::runtime_error(diagnostic);
+    }
 }
 
 Entity Actor(World& world) {
@@ -34,6 +80,7 @@ void Queue(World& world, DestinationId id) {
     const auto before = ActiveDestination(world);
     Require(RequestDestination(world, id) == DestinationRequest::Queued, "destination request was not queued");
     Require(ActiveDestination(world) == before, "destination was published on the callback stack");
+    transition = {before, id, world.Steps() + 1, Clock::now() + std::chrono::seconds(2)};
 }
 
 void Arrived(World& world, DestinationId expected) {
@@ -52,6 +99,13 @@ public:
         Require(RequestDestination(world, kA) == DestinationRequest::Unavailable, "candidate Build queued a request");
     }
     void BeforeStep(World& world, Camera2D&, const Input&) override {
+        if (stage > 0 && stage <= 5) {
+            const auto observed = transition.Observe(LatestDestinationTransition(world), ActiveDestination(world),
+                                                      world.Steps(), Clock::now());
+            Require(observed != Observation::Expired, "independent export: destination request timed out");
+            Require(observed != Observation::Invalid, "independent export: unexpected transition, source or clock");
+            if (observed == Observation::Wait) return;
+        }
         switch (stage++) {
         case 0:
             Require(ActiveDestination(world) == kWorldDestination, "Play did not start in World");
@@ -67,7 +121,7 @@ public:
             const auto refusal = LatestDestinationTransition(world);
             Require(ActiveDestination(world) == kA && refusal.status == DestinationTransitionStatus::Refused &&
                     refusal.requested == kUnknown && refusal.diagnostic.find("unknown destination") != std::string_view::npos &&
-                    world.Steps() == 1 && Actor(world).Get<Transform2D>().position.x == 15,
+                    world.Steps() == transition.nextStep && Actor(world).Get<Transform2D>().position.x == 15,
                     "unknown destination did not preserve the current clock and actor");
             LogInfo("independent export: unknown destination refused in A");
             Queue(world, kB);
@@ -87,7 +141,7 @@ public:
             const auto result = LatestDestinationTransition(world);
             Require(ActiveDestination(world) == kB && result.status == DestinationTransitionStatus::Refused &&
                     result.requested == kOptional && !result.diagnostic.empty() &&
-                    world.Steps() == 1 && Actor(world).Get<Transform2D>().position.x == 17,
+                    world.Steps() == transition.nextStep && Actor(world).Get<Transform2D>().position.x == 17,
                     "invalid destination did not preserve the live state in B");
             LogInfo("independent export: invalid payload refused in B");
             Queue(world, kWorldDestination);

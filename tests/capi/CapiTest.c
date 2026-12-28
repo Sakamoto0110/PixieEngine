@@ -1990,7 +1990,9 @@ int main(int argc, char** argv) {
         PixieResult (*load_module)(const char*);
         *(void**)(&load_module) = Symbol(library, "pixie_module_load");
         if (load_module == NULL || load_module(module) != PIXIE_OK) {
-            fprintf(stderr, "cannot load game module %s\n", module);
+            char diagnostic[2048] = "entry point unavailable";
+            if (load_module != NULL) api.last_error(diagnostic, (int32_t)sizeof diagnostic);
+            fprintf(stderr, "pixie_module_load(%s) failed [host %s]: %s\n", module, PIXIE_TEST_COMPILER, diagnostic);
             CloseLibrary(library);
             return 1;
         }

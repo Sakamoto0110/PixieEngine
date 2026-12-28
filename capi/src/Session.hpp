@@ -19,10 +19,12 @@ struct PixieSession {
     std::shared_ptr<PixieGameModule> module;
 #endif
     pixie::HostSurface surface{{0, 0}};
-#ifdef PIXIE_DEV_CHANNEL
+#ifdef PIXIE_DEVELOPMENT
     std::unique_ptr<pixie::ProjectSession> ownedSession;
     pixie::ProjectSession& session;
+#ifdef PIXIE_DEV_CHANNEL
     std::unique_ptr<pixie::dev::WorldDispatcher> dispatcher;
+#endif
     explicit PixieSession(std::unique_ptr<pixie::Project> project, pixie::SessionSettings settings, bool candidate = false,
                           pixie::ProjectSession::ProjectFactory factory = {},
                           pixie::ProjectSession::ProjectFactory destinationFactory = {})

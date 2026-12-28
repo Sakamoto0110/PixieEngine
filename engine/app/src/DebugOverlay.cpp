@@ -50,6 +50,10 @@ void DebugOverlay::Draw(const DebugConsole& console, FramebufferSize size, doubl
                         std::span<const MetricSnapshot> host, std::span<const MetricSnapshot> app,
                         bool hostEnabled, bool appEnabled) {
     if ((!console.ShowsRates() && !console.IsOpen()) || size.width <= 0 || size.height <= 0) return;
+#ifndef PIXIE_DEVELOPMENT
+    app = {};
+    (void)appEnabled;
+#endif
     vertices_.clear();
     const float width = static_cast<float>(size.width);
     constexpr Color kText{235, 239, 245, 255};
@@ -82,7 +86,7 @@ void DebugOverlay::Draw(const DebugConsole& console, FramebufferSize size, doubl
         }
         for (std::size_t row = 0; row < rows; ++row) {
             auto line = output[first + row];
-            if (static_cast<float>(stb_easy_font_width(line.data())) * 1.5f > width - 20) {
+            if (!line.empty() && static_cast<float>(stb_easy_font_width(line.data())) * 1.5f > width - 20) {
                 do { line.pop_back(); }
                 while (!line.empty() && static_cast<float>(stb_easy_font_width(line.data())) * 1.5f > width - 44);
                 line += "...";
@@ -100,7 +104,11 @@ void DebugOverlay::Draw(const DebugConsole& console, FramebufferSize size, doubl
         if (count > 0) {
             const float start = top+64;
             Rect(10,start,std::min(width-20,660.0f),47+18*static_cast<float>(count),{17,22,31,230});
+#ifdef PIXIE_DEVELOPMENT
             Text(std::format("CPU telemetry: host {} / app {}",hostEnabled?"on":"off",appEnabled?"on":"off"),19,start+7,kHint,1.5f);
+#else
+            Text(std::format("CPU telemetry: host {}", hostEnabled ? "on" : "off"), 19, start+7, kHint, 1.5f);
+#endif
             std::size_t row = 0;
             const auto rows = [&](std::span<const MetricSnapshot> metrics) {
                 for (const auto& metric : metrics) {
@@ -114,7 +122,9 @@ void DebugOverlay::Draw(const DebugConsole& console, FramebufferSize size, doubl
                 }
             };
             rows(host); rows(app);
+#ifdef PIXIE_DEVELOPMENT
             if (count < host.size()+app.size()) Text("More metrics available through Snapshot / CSV",19,start+27+18*static_cast<float>(count),kHint,1.0f);
+#endif
         }
     }
     DrawOverlay(vertices_, size, buffer_, array_, program_);

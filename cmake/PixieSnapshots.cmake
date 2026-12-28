@@ -1,3 +1,6 @@
+option(PIXIE_SNAPSHOT_REQUIRE_REFERENCE_RENDERER "Require the approved graphics renderer for snapshot tests" OFF)
+set(PIXIE_SNAPSHOT_BASELINE_BIN "" CACHE PATH "Optional previous player bin root with configuration subdirectories")
+
 # Only explicitly approved references become regression tests. Candidate generation never approves.
 function(pixie_add_snapshot_tests)
     file(GLOB snapshot_manifests CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/samples/*/snapshots/scenarios.json")
@@ -24,12 +27,20 @@ function(pixie_add_snapshot_tests)
             elseif(EXISTS "${sample_directory}/CMakeLists.txt")
                 message(FATAL_ERROR "Approved snapshot needs the ${sample} target; enable its sample build")
             endif()
+            set(checks)
+            if(PIXIE_SNAPSHOT_REQUIRE_REFERENCE_RENDERER)
+                list(APPEND checks --require-reference-renderer)
+            endif()
+            if(PIXIE_SNAPSHOT_BASELINE_BIN)
+                list(APPEND checks --baseline-player
+                    "${PIXIE_SNAPSHOT_BASELINE_BIN}/$<CONFIG>/$<TARGET_FILE_NAME:${player}>")
+            endif()
             add_test(NAME snapshot-${sample}-${scenario}
                 COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/scripts/snapshot_capture.py"
                     --player $<TARGET_FILE:${player}> --project "${sample_directory}"
                     --manifest "${manifest}" --scenario "${scenario}"
-                    --output "${PROJECT_BINARY_DIR}/snapshots/${sample}/${scenario}")
-            set_tests_properties(snapshot-${sample}-${scenario} PROPERTIES RUN_SERIAL TRUE TIMEOUT 180 LABELS snapshot)
+                    --output "${PROJECT_BINARY_DIR}/snapshots/$<CONFIG>/${sample}/${scenario}" ${checks})
+            set_tests_properties(snapshot-${sample}-${scenario} PROPERTIES RUN_SERIAL TRUE TIMEOUT 390 LABELS snapshot)
         endforeach()
     endforeach()
 endfunction()

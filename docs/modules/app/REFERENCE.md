@@ -36,17 +36,28 @@ On normal exit `Run` destroys the overlay, calls the development `beforeStop` ho
 
 `RunConfig` defaults to a visible 1280x720 player titled `PixieEngine`, with 60 updates per second, vsync on, no frame cap, no timed exit and no screenshot. A programmatically supplied update rate must be finite and positive. With no telemetry override, host CPU collection is off and the app controls its own collector. A supplied bool applies to the host and to the app collector returned by `GetTelemetry`. The pointer is optional, remains caller-owned and is reacquired after callbacks that can replace the collector.
 
-`ParseRunOptions` reads option/value pairs. The common options are `--ups`, `--fps`, `--vsync`, `--telemetry`, `--quit-after` and `--screenshot`. Vsync and telemetry accept `on|off`. Rates are in Hz and the timeout is in seconds. Custom `RunOption` entries take precedence on a name match. A missing or unacceptable value or unknown option prints usage to stderr and returns false. Callers normally exit with status 2. Earlier assignments and callback effects may already have occurred. `ParseNumber` requires a fully consumed non-negative number. `ParseCount` requires a fully consumed integer in the supplied inclusive range.
+`ParseRunOptions` reads option/value pairs. The common options are `--ups`, `--fps`, `--vsync`, `--telemetry`, `--size`, `--position`, `--quit-after` and `--screenshot`. Vsync and telemetry accept `on|off`. Rates are in Hz and the timeout is in seconds. Custom `RunOption` entries take precedence on a name match. A missing or unacceptable value or unknown option prints usage to stderr and returns false. Callers normally exit with status 2. Earlier assignments and callback effects may already have occurred. `ParseNumber` requires a fully consumed non-negative number. `ParseCount` requires a fully consumed integer in the supplied inclusive range.
 
 ## Development frame hooks and capture
 
-Development builds add `--quit-after-steps`, `--seed` and `--size` (`<w>x<h`, each dimension 1 through 16384). The step-limited route, used with the ordinary update driver, suppresses physical input, feeds one step of time per loop until the requested count (subject to the fixed-step clamp) and draws with alpha one unless the host overrides it. A count of zero draws the initial state. The player can pass the default seed of 1 to its World setup, where an authored scene seed takes precedence. The App loop itself has no World dependency. `exactFramebufferSize` requests physical pixel dimensions and fails startup if they cannot be obtained. `hidden` controls initial visibility.
+Debug and DevOps add `--quit-after-steps` and `--seed`. All profiles accept `--size` (`<w>x<h>`, each dimension 1 through 16384). The step-limited route, used with the ordinary update driver, suppresses physical input, feeds one step of time per loop until the requested count (subject to the fixed-step clamp) and draws with alpha one unless the host overrides it. A count of zero draws the initial state. The player can pass the default seed of 1 to its World setup, where an authored scene seed takes precedence. The App loop itself has no World dependency. `exactFramebufferSize` requests physical pixel dimensions and fails startup if they cannot be obtained. `hidden` controls initial visibility.
 
 When supplied, `advanceFrame` replaces the built-in fixed-update branch and receives raw wall seconds. The development host then owns simulation timing, input consumption and any `renderAlpha` override. `beforeRender` follows advancement even while paused or minimized. `afterRender` runs after the game draw and before the debug overlay. It is called even for an empty framebuffer so deferred work can complete with an error. The final timed or step-limited `screenshotPath` capture occurs later, after the overlay and before presentation, and uses the current read framebuffer.
 
 ## Debug UI
 
 F3 toggles rate display. F3+C toggles the command bar while preserving the previous rate panel state. The bar consumes game input while open. Both transitions resynchronize the cursor and cancel held game input, as does focus loss for held controls. A repeat alone cannot start a game key press. Debug controls adjust vsync, frame cap and telemetry collection independently of simulation rate. See [player debug controls](../../player-debug.md).
+
+The Shipping player limits host observation to rates and optional host CPU timings.
+In Debug and DevOps, `Run` can also sample `App::GetTelemetry`. `RunWithDebug` borrows
+a `PlayerDebug` provider for the lifetime of the interactive run. A fixed-step capture
+or `advanceFrame` driver retains exclusive control of that run.
+
+The interactive loop discards accumulated wall time while paused, releases pointer capture
+and continues presenting the current state. Pending input cancellations survive the pause.
+Gameplay input during the pause is discarded. Long pauses coalesce lifecycle events to
+bound the pending queue. A time scale changes the accumulation rate while keeping the
+fixed simulation step constant.
 
 ## Standalone scroll lists
 

@@ -71,7 +71,7 @@ jobs:
 
       - &configure
         name: Configure
-        run: cmake --preset ci -DPIXIE_TEST_GRAPHICS_RUNTIME="$env:RUNNER_TEMP/mesa/x64"
+        run: cmake --preset ci -DPIXIE_TEST_GRAPHICS_RUNTIME="$env:RUNNER_TEMP/mesa/x64" -DPIXIE_SNAPSHOT_REQUIRE_REFERENCE_RENDERER=ON
 
       - name: Install snapshot test dependency
         shell: pwsh

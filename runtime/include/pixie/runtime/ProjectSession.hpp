@@ -125,6 +125,7 @@ public:
     PIXIE_RUNTIME_API bool SelectDestination(DestinationId id);
 
     // Writes the selected Edit payload. Legacy Play saves the authorship it kept.
+    // Refuses to replace bytes changed since opening, selecting or saving this destination.
     // A recovered v2 snapshot cannot replace a v1 file without explicit backed-up conversion.
     PIXIE_RUNTIME_API bool Save();
     // Explicitly saves current Edit authorship as v2 with an original-file .v1-backup.
@@ -332,10 +333,11 @@ private:
     double lastStepMilliseconds_ = 0.0;
     std::optional<OpenedProject> opened_;
     std::vector<DestinationPreload> destinationPreloads_;
-    // The scene the next Build starts from; empty for none.
+    // Exact file bytes for the active Edit destination. Never advanced by Play or Undo.
+    std::string savedScene_;
+    // In-memory rebuild input, including the Edit snapshot retained throughout legacy Play.
+    // Empty when the last saved bytes are the rebuild input.
     std::string sceneText_;
-    // The scene's entities as they were at Play.
-    std::string playedFrom_;
     std::unique_ptr<RetainedEdit> retainedEdit_;
     SessionMode mode_ = SessionMode::Play;
     ViewportDimension viewportDimension_ = ViewportDimension::Automatic;

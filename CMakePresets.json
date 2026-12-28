@@ -13,18 +13,57 @@
       "displayName": "CI: Ninja Multi-Config, with the compiler of the developer environment it runs in",
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build-ci"
+    },
+    {
+      "name": "player-base",
+      "hidden": true,
+      "inherits": "ci",
+      "binaryDir": "${sourceDir}/out/${presetName}",
+      "cacheVariables": { "CMAKE_CONFIGURATION_TYPES": "Debug;Release" }
+    },
+    {
+      "name": "player-shipping",
+      "displayName": "Shipping player (lightweight diagnostics)",
+      "inherits": "player-base",
+      "cacheVariables": {
+        "PIXIE_PLAYER_PROFILE": "Shipping",
+        "CMAKE_CONFIGURATION_TYPES": "Release",
+        "PIXIE_ENGINE_BUILD_TESTS": "OFF",
+        "PIXIE_BUILD_SAMPLES": "OFF"
+      }
+    },
+    {
+      "name": "player-debug",
+      "displayName": "Debug player (interactive debugging)",
+      "inherits": "player-base",
+      "cacheVariables": { "PIXIE_PLAYER_PROFILE": "Debug" }
+    },
+    {
+      "name": "player-devops",
+      "displayName": "DevOps player (interactive debugging and private automation)",
+      "inherits": "player-base",
+      "cacheVariables": { "PIXIE_PLAYER_PROFILE": "DevOps" }
     }
   ],
   "buildPresets": [
     { "name": "vs2026-debug", "configurePreset": "vs2026", "configuration": "Debug" },
     { "name": "vs2026-release", "configurePreset": "vs2026", "configuration": "Release" },
     { "name": "ci-debug", "configurePreset": "ci", "configuration": "Debug" },
-    { "name": "ci-release", "configurePreset": "ci", "configuration": "Release" }
+    { "name": "ci-release", "configurePreset": "ci", "configuration": "Release" },
+    { "name": "player-shipping", "configurePreset": "player-shipping", "configuration": "Release" },
+    { "name": "player-debug", "configurePreset": "player-debug", "configuration": "Debug" },
+    { "name": "player-debug-release", "configurePreset": "player-debug", "configuration": "Release" },
+    { "name": "player-devops", "configurePreset": "player-devops", "configuration": "Debug" },
+    { "name": "player-devops-release", "configurePreset": "player-devops", "configuration": "Release" }
   ],
   "testPresets": [
     { "name": "vs2026-debug", "configurePreset": "vs2026", "configuration": "Debug", "output": { "outputOnFailure": true } },
     { "name": "vs2026-release", "configurePreset": "vs2026", "configuration": "Release", "output": { "outputOnFailure": true } },
     { "name": "ci-debug", "configurePreset": "ci", "configuration": "Debug", "output": { "outputOnFailure": true } },
-    { "name": "ci-release", "configurePreset": "ci", "configuration": "Release", "output": { "outputOnFailure": true } }
+    { "name": "ci-release", "configurePreset": "ci", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "player-debug", "configurePreset": "player-debug", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "player-debug-release", "configurePreset": "player-debug", "configuration": "Release", "output": { "outputOnFailure": true } },
+    { "name": "player-devops", "configurePreset": "player-devops", "configuration": "Debug", "output": { "outputOnFailure": true } },
+    { "name": "player-devops-release", "configurePreset": "player-devops", "configuration": "Release", "output": { "outputOnFailure": true } }
   ]
 }

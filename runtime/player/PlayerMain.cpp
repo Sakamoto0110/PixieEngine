@@ -8,6 +8,9 @@
 #include "pixie/app/RunOptions.hpp"
 #include "pixie/runtime/ProjectApp.hpp"
 #include "pixie/runtime/ProjectFile.hpp"
+#ifdef PIXIE_DEVELOPMENT
+#include "pixie/runtime/ProjectDebug.hpp"
+#endif
 #ifdef PIXIE_DEV_CHANNEL
 #include "pixie/dev/PlayerChannel.hpp"
 #endif
@@ -53,7 +56,9 @@ std::string PathText(const std::filesystem::path& path) {
 int PlayerMain(int argc, char** argv) {
     pixie::RunConfig config;
     std::filesystem::path folder;
+#ifdef PIXIE_DEVELOPMENT
     std::uint32_t physicsDebug = 0;
+#endif
 #ifdef PIXIE_DEV_CHANNEL
     std::string channelName;
     std::filesystem::path captureDirectory;
@@ -72,11 +77,13 @@ int PlayerMain(int argc, char** argv) {
                              folder = std::filesystem::path(std::u8string(v.begin(), v.end()));
                              return !v.empty();
                          }},
+#ifdef PIXIE_DEVELOPMENT
         pixie::RunOption{"--physics-debug", "<0..127>", "native physics debug bitmask (default 0)",
                          [&](std::string_view v) {
                              const auto result = std::from_chars(v.data(), v.data() + v.size(), physicsDebug);
                              return result.ec == std::errc{} && result.ptr == v.data() + v.size() && physicsDebug <= pixie::kPhysicsDebugAll2D;
                          }},
+#endif
     };
     if (!pixie::ParseRunOptions(argc, argv, "player", config, extra)) {
         return 2;
@@ -108,12 +115,20 @@ int PlayerMain(int argc, char** argv) {
     session.seed = config.seed;
 #endif
     pixie::ProjectApp app(pixie::CreateProject(), session, pixie::CreateProject);
+#ifdef PIXIE_DEVELOPMENT
     app.Session().SetPhysicsDebug(physicsDebug);
+#endif
     if (!app.Session().OpenProject(folder)) {
         pixie::LogError(std::format("player: {}: {}", PathText(folder), app.Session().Error()));
         return 1;
     }
     config.title = std::string(app.Session().ProjectName());
+#ifdef PIXIE_DEVELOPMENT
+    // Single steps use session input, distinct from the live GLFW input.
+    // Keep the cursor outside the viewport until an explicit input arrives.
+    app.Session().GetInput().SetCursor(pxPoint(-1.0, -1.0));
+    app.Session().GetInput().EndUpdate();
+#endif
 #ifdef PIXIE_DEV_CHANNEL
     std::unique_ptr<pixie::dev::PlayerChannel> channel;
     if (!channelName.empty()) {
@@ -123,8 +138,6 @@ int PlayerMain(int argc, char** argv) {
             pixie::LogError("player: " + channel->Error());
             return 1;
         }
-        app.Session().GetInput().SetCursor(pxPoint(-1.0, -1.0));
-        app.Session().GetInput().EndUpdate();
         config.advanceFrame = [&](double delta) { channel->Advance(delta); };
         config.beforeRender = [&] { channel->Drain(); };
         config.renderAlpha = [&] { return channel->RenderAlpha(); };
@@ -133,7 +146,12 @@ int PlayerMain(int argc, char** argv) {
         config.beforeStop = [&] { channel->Stop(); };
     }
 #endif
+#ifdef PIXIE_DEVELOPMENT
+    pixie::ProjectDebug debug(app.Session());
+    return pixie::RunWithDebug(app, config, debug);
+#else
     return pixie::Run(app, config);
+#endif
 }
 
 #ifdef _WIN32

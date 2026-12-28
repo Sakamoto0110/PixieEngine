@@ -24,7 +24,7 @@ struct RunConfig {
     double frameRateCap = 0.0;
     bool vsync = true;
     // No override by default: host collection is off and the app chooses its own setting.
-    // on/off overrides both host and the collector exposed by App::GetTelemetry.
+    // Overrides host metrics. Development players also control App::GetTelemetry.
     std::optional<bool> telemetry;
     // Closes the window after this many seconds; 0 runs until the window is closed.
     double quitAfterSeconds = 0.0;

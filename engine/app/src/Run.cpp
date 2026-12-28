@@ -15,6 +15,7 @@
 #include <chrono>
 #include <format>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace pixie {
@@ -27,10 +28,64 @@ double Seconds(Clock::duration duration) {
     return std::chrono::duration<double>(duration).count();
 }
 
+#ifdef PIXIE_DEVELOPMENT
+// Keep the game's outstanding cancellation edges separate from controls used while paused.
+// Preserve ordinary lifecycle batches in order. After a long pause, retain the latest resize
+// and the latest transitions in each direction for focus and each GLFW joystick.
+struct PausedInput {
+    Input pending;
+    std::vector<InputEvent> lifecycle;
+
+    static int Source(const InputEvent& event) {
+        if (std::holds_alternative<FramebufferResizeEvent>(event)) return 0;
+        if (const auto* focus = std::get_if<InputFocusEvent>(&event)) return focus->focused ? 1 : 2;
+        if (const auto* device = std::get_if<JoystickConnectionEvent>(&event);
+            device && device->joystick >= 0 && device->joystick <= GLFW_JOYSTICK_LAST)
+            return 3 + device->joystick * 2 + (device->connected ? 1 : 0);
+        return -1;
+    }
+
+    void Collect(Input& game) {
+        for (const auto& event : game.Events()) {
+            const int source = Source(event);
+            if (source < 0) continue;
+            if (lifecycle.size() >= 64) {
+                std::erase_if(lifecycle, [source](const InputEvent& old) { return Source(old) == source; });
+            }
+            lifecycle.push_back(event);
+        }
+        pending.SyncCursor(game.Cursor());
+        game.ResetControls();
+    }
+
+    void Resume(Input& game) {
+        for (const auto& event : lifecycle) {
+            if (const auto* resize = std::get_if<FramebufferResizeEvent>(&event))
+                pending.AddFramebufferResize(resize->size);
+            else if (const auto* focus = std::get_if<InputFocusEvent>(&event))
+                pending.SetFocus(focus->focused);
+            else if (const auto* device = std::get_if<JoystickConnectionEvent>(&event))
+                pending.AddJoystickConnection(device->joystick, device->connected);
+        }
+        game = std::move(pending);
+    }
+};
+#endif
+
 struct PlayerInput {
     explicit PlayerInput(const RunConfig& config) : debug(config.vsync, config.frameRateCap, config.telemetry) {}
     Input game;
     DebugConsole debug;
+#ifdef PIXIE_DEVELOPMENT
+    std::optional<PausedInput> pause;
+    void BeginPause() {
+        if (pause) return;
+        game.ReleaseAll();
+        pause.emplace().pending = std::move(game);
+        game = Input{};
+        game.SyncCursor(pause->pending.Cursor());
+    }
+#endif
 };
 
 // GLFW sends joystick connections to one process-wide callback. Run owns the GLFW session.
@@ -86,6 +141,12 @@ void ConnectInput(GLFWwindow* handle, PlayerInput& input) {
                 state.game.SetKey(key, static_cast<InputAction>(action), static_cast<InputModifiers>(mods), scanCode);
             }
         }
+#ifdef PIXIE_DEVELOPMENT
+        // Other events in this same poll already belong to the pause.
+        if (wasOpen && action == GLFW_PRESS && (code == Key::Enter || code == Key::KeypadEnter)) {
+            if (const auto* debug = state.debug.GetPlayerDebug(); debug && debug->Paused()) state.BeginPause();
+        }
+#endif
         if (wasOpen != state.debug.IsOpen()) {
             double x = 0.0, y = 0.0;
             glfwGetCursorPos(window, &x, &y);
@@ -128,11 +189,7 @@ void ConnectInput(GLFWwindow* handle, PlayerInput& input) {
     input.game.EndUpdate();
 }
 
-} // namespace
-
-int Run(App& app, const RunConfig& config) {
-    // Callback state outlives the window, including its destruction.
-    PlayerInput input(config);
+int RunPlayer(App& app, const RunConfig& config, PlayerInput& input) {
     Window window;
 #ifdef PIXIE_DEVELOPMENT
     const bool visible = !config.hidden;
@@ -224,6 +281,10 @@ int Run(App& app, const RunConfig& config) {
     const auto observerMetric = telemetry.RegisterTiming("host.observer");
     std::vector<MetricSnapshot> hostMetrics, appMetrics;
     auto nextMetrics = start;
+#ifdef PIXIE_DEVELOPMENT
+    const auto* debug = input.debug.GetPlayerDebug();
+    bool holdCurrentFrame = false;
+#endif
 
     while (!window.ShouldClose()) {
         input.debug.SetProjectAntialiasing(app.DefaultPolygonAntialiasing());
@@ -234,7 +295,9 @@ int Run(App& app, const RunConfig& config) {
             app.SetPolygonAntialiasingOverride(polygonAntialiasing);
         }
         telemetry.SetEnabled(settings.telemetry.value_or(false));
+#ifdef PIXIE_DEVELOPMENT
         if (auto* metrics = app.GetTelemetry(); metrics && settings.telemetry) metrics->SetEnabled(*settings.telemetry);
+#endif
         if (settings.vsync != vsync) {
             vsync = settings.vsync;
             window.SetVsync(vsync);
@@ -247,16 +310,36 @@ int Run(App& app, const RunConfig& config) {
         }
 
         const auto now = Clock::now();
-        const double frameDelta = Seconds(now - previous);
+        double frameDelta = Seconds(now - previous);
         previous = now;
 
+#ifdef PIXIE_DEVELOPMENT
+        if (debug) {
+            const bool paused = debug->Paused();
+            if (paused) input.BeginPause();
+            if (input.pause) {
+                // Discard time and controls accumulated during the pause, including the
+                // final poll that resumes play. Draw the current state until the next step.
+                frameDelta = 0;
+                stepper.Drop();
+                // App::Update normally applies pointer capture, but no step runs here.
+                window.SetCursorCaptured(false);
+                input.pause->Collect(input.game);
+                if (!paused) {
+                    input.pause->Resume(input.game);
+                    input.pause.reset();
+                }
+                holdCurrentFrame = true;
+            } else {
+                frameDelta *= debug->TimeScale();
+            }
+        }
+#endif
         double advanceDelta = frameDelta;
 #ifdef PIXIE_DEVELOPMENT
         if (config.quitAfterSteps) {
             advanceDelta = stepper.Steps() < *config.quitAfterSteps ? stepper.StepSeconds() : 0.0;
         }
-#endif
-#ifdef PIXIE_DEVELOPMENT
         if (config.advanceFrame) {
             const TelemetryScope measure(telemetry, updateMetric);
             config.advanceFrame(frameDelta);
@@ -264,6 +347,9 @@ int Run(App& app, const RunConfig& config) {
 #endif
         // Each fixed update consumes the current transients. A frame with no step keeps them.
         stepper.Advance(advanceDelta, [&](const FrameTime& time) {
+#ifdef PIXIE_DEVELOPMENT
+            holdCurrentFrame = false;
+#endif
             {
                 const TelemetryScope measure(telemetry,updateMetric);
                 app.Update(time, input.game);
@@ -299,7 +385,7 @@ int Run(App& app, const RunConfig& config) {
                 const TelemetryScope measure(telemetry,renderMetric);
                 auto renderTime = stepper.RenderTime(drawnDelta, frameIndex);
 #ifdef PIXIE_DEVELOPMENT
-                if (config.quitAfterSteps) renderTime.alpha = 1.0;
+                if (config.quitAfterSteps || holdCurrentFrame) renderTime.alpha = 1.0;
                 if (config.renderAlpha) renderTime.alpha = config.renderAlpha();
 #endif
                 app.Render(renderTime, input.game);
@@ -310,14 +396,21 @@ int Run(App& app, const RunConfig& config) {
             }
             {
                 const TelemetryScope observer(telemetry,observerMetric);
+#ifdef PIXIE_DEVELOPMENT
                 auto* metrics = app.GetTelemetry(); // Reacquire after callbacks: sessions can rebuild their World.
+                const bool appEnabled = metrics && metrics->Enabled();
+#else
+                constexpr bool appEnabled = false;
+#endif
                 if (input.debug.ShowsRates() && now >= nextMetrics) {
                     hostMetrics = telemetry.Snapshot();
+#ifdef PIXIE_DEVELOPMENT
                     appMetrics = metrics ? metrics->Snapshot() : std::vector<MetricSnapshot>{};
+#endif
                     nextMetrics = now+std::chrono::milliseconds(500);
                 }
                 overlay.Draw(input.debug,size,meter.FramesPerSecond(),meter.UpdatesPerSecond(),Seconds(now-start),
-                             hostMetrics,appMetrics,telemetry.Enabled(),metrics && metrics->Enabled());
+                             hostMetrics,appMetrics,telemetry.Enabled(),appEnabled);
             }
             if (quitting && !config.screenshotPath.empty()) {
                 SaveFramebufferPng(config.screenshotPath, size);
@@ -339,7 +432,9 @@ int Run(App& app, const RunConfig& config) {
         if (meter.Sample(Clock::now())) {
             const auto rates = std::format("{:.1f} fps | {:.1f} ups", meter.FramesPerSecond(),
                                            meter.UpdatesPerSecond());
+#ifdef PIXIE_DEVELOPMENT
             LogInfo(rates);
+#endif
             window.SetTitle(std::format("{} | {}", config.title, rates));
         }
         if (quitting) {
@@ -355,5 +450,21 @@ int Run(App& app, const RunConfig& config) {
     app.Stop();
     return 0;
 }
+
+} // namespace
+
+int Run(App& app, const RunConfig& config) {
+    // Callback state outlives the window, including its destruction.
+    PlayerInput input(config);
+    return RunPlayer(app, config, input);
+}
+
+#ifdef PIXIE_DEVELOPMENT
+int RunWithDebug(App& app, const RunConfig& config, PlayerDebug& debug) {
+    PlayerInput input(config);
+    if (!config.quitAfterSteps && !config.advanceFrame) input.debug.SetPlayerDebug(debug);
+    return RunPlayer(app, config, input);
+}
+#endif
 
 } // namespace pixie

@@ -21,7 +21,11 @@ void PrintUsage(std::string_view program, std::span<const RunOption> extra) {
     line("--vsync", "on|off", "vertical sync (default on)");
     line("--size", "<w>x<h>", "initial window size");
     line("--position", "<x>,<y>", "initial window position in desktop coordinates");
+#ifdef PIXIE_DEVELOPMENT
     line("--telemetry", "on|off", "override host and app CPU metric collection (F3 displays it)");
+#else
+    line("--telemetry", "on|off", "override host CPU metric collection (F3 displays it)");
+#endif
     line("--quit-after", "<seconds>", "close after this long; 0 means never (default 0)");
     line("--screenshot", "<file.png>", "with --quit-after, save the last frame as a PNG");
 #ifdef PIXIE_DEVELOPMENT

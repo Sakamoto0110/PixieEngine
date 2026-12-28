@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+from export_fixtures import package_copy
+
 
 def sha(path):
     with path.open("rb") as handle:
@@ -127,23 +129,23 @@ def qualify(sdk, work):
                  env=clean_run, marker=complete)
     if unknown not in normal:
         raise RuntimeError("shipping route did not run every expected admission check")
-    negative = work / "shipping-invalid"
-    shutil.copytree(output, negative)
-    (negative / "try-invalid").touch()
-    (negative / "payloads/optional.scene").write_text(
-        '{"format":"pixie-scene","version":2,"entities":[]}', encoding="utf-8")
-    refused = run(work, "shipping-invalid-play", [negative / player, "--quit-after", "15"], cwd=negative,
-                  env=clean_run, marker=complete)
-    if unknown not in refused or "independent export: invalid payload refused in B" not in refused:
-        raise RuntimeError("invalid destination did not leave B active")
+    with package_copy(output, work, "shipping-invalid") as negative:
+        (negative / "try-invalid").touch()
+        (negative / "payloads/optional.scene").write_text(
+            '{"format":"pixie-scene","version":2,"entities":[]}', encoding="utf-8")
+        refused = run(work, "shipping-invalid-play", [negative / player, "--quit-after", "15"], cwd=negative,
+                      env=clean_run, marker=complete)
+        if unknown not in refused or "independent export: invalid payload refused in B" not in refused:
+            raise RuntimeError("invalid destination did not leave B active")
+        fault_hash = sha(negative / "payloads/optional.scene")
     if frozen != {"sdk": sha(catalog_path), "exporter": sha(exporter)}:
         raise RuntimeError("installed inputs changed during export")
     write_json(work / "result.json", {
         "sdkId": catalog["sdkId"], "catalogSha256": frozen["sdk"], "exporterSha256": frozen["exporter"],
         "shippingBuildId": shipping["sdkBuildId"], "manifest": str(manifest_path),
         "manifestSha256": sha(manifest_path), "files": {key: value["sha256"] for key, value in files.items()},
-        "fault": "shipping-invalid/payloads/optional.scene replaced with a v2 document missing sceneScopes",
-        "faultSha256": sha(negative / "payloads/optional.scene"),
+        "fault": f"{negative.name}/payloads/optional.scene replaced with a v2 document missing sceneScopes",
+        "faultSha256": fault_hash,
     })
 
 

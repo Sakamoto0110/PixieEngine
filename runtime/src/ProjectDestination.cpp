@@ -207,7 +207,8 @@ bool ProjectSession::SelectDestination(DestinationId id) {
     }
     std::string text;
     if (!ReadDestination(*opened_, id, text) || !BuildDestination(true, text, id, {}, nullptr, true)) return false;
-    sceneText_.swap(text);
+    savedScene_.swap(text);
+    sceneText_.clear();
     ResetDestinationViewport();
     input_.ResetControls();
     stepper_.Drop();

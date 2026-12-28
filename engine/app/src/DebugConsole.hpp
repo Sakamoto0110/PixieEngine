@@ -1,5 +1,6 @@
 #pragma once
 
+#include "pixie/app/PlayerDebug.hpp"
 #include "pixie/platform/Input.hpp"
 
 #include <cstddef>
@@ -38,10 +39,19 @@ public:
     const std::deque<std::string>& Output() const { return output_; }
     std::size_t OutputOffset() const { return outputOffset_; }
     void SetProjectAntialiasing(std::optional<bool> enabled) { projectAntialiasing_ = enabled; }
+#ifdef PIXIE_DEVELOPMENT
+    void SetPlayerDebug(PlayerDebug& debug) { playerDebug_ = &debug; }
+    const PlayerDebug* GetPlayerDebug() const { return playerDebug_; }
+#endif
 
 private:
     static constexpr std::size_t kMaxLength = 200;
     void AppendOutput(std::string line);
+#ifdef PIXIE_DEVELOPMENT
+    void AppendDebugText(std::string_view text);
+    PlayerDebug* playerDebug_ = nullptr;
+    bool pasteRejected_ = false;
+#endif
     void ClearOutput();
     Settings settings_;
     std::optional<bool> projectAntialiasing_;

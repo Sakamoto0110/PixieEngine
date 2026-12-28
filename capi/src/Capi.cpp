@@ -328,7 +328,7 @@ PixieResult LoadGameModule(const char* path, std::shared_ptr<PixieGameModule>& r
 
 } // namespace
 
-#ifdef PIXIE_DEV_CHANNEL
+#ifdef PIXIE_DEVELOPMENT
 namespace pixie::dev {
 PixieResult SetNativeError(PixieResult result, const std::string& message) { return Fail(result, message); }
 }

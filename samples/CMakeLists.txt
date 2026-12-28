@@ -16,7 +16,7 @@ add_subdirectory(lumen-facility)
 
 # The sprites sample is a project folder without code, so it has no CMakeLists.txt of its own: the
 # generic player plays it (pixie-player --project samples/sprites), and the generic library opens it.
-if(TARGET pixie-scene-capi AND TARGET capi-test)
+if(TARGET pixie_shared AND TARGET capi-test)
     add_test(NAME sprites-project
-             COMMAND capi-test $<TARGET_FILE:pixie-scene-capi> --open ${CMAKE_CURRENT_SOURCE_DIR}/sprites --scene-only)
+             COMMAND capi-test $<TARGET_FILE:pixie_shared> --open ${CMAKE_CURRENT_SOURCE_DIR}/sprites --scene-only)
 endif()

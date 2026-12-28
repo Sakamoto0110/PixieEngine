@@ -359,11 +359,14 @@ A project is a folder with one `<Name>.pixie` file and its scenes
 - `pixie_session_play` keeps the scene's entities and builds the World again from them, playing
   and unpaused; `pixie_session_stop` builds it again from what play kept, in edit mode, so nothing
   done in play stays. The camera is kept. Without a project both return `PIXIE_ERROR_ARGUMENT`.
-- `pixie_project_save` writes the scene's entities to the start scene's file, through a temporary
-  file; while playing, it writes the ones play kept. `pixie_project_unsaved` returns 1 when the
-  scene was edited since it was opened or saved: in edit mode, creating an entity, adding or
-  removing a component of a scene entity, writing one of its fields, and destroying it are edits;
-  changes to entities the game generates, and anything done in play, are not.
+- `pixie_project_save` writes the selected Edit destination. Legacy Play saves the retained
+  Edit snapshot. Independent destinations require returning to Edit before saving.
+  A changed or missing file returns `PIXIE_ERROR_IO` with a `scene save conflict` diagnostic.
+  The same check applies to clean saves and explicit v1 conversion. Keep the pending
+  `pixie_project_snapshot` before reopening to reconcile changes. Repeating the request
+  cannot override a conflict. `pixie_project_unsaved` keeps its previous value on failure.
+  It tracks edits to authored entities, their components and fields since opening or
+  saving. Changes to game-generated entities and runtime changes during Play do not count.
 - `pixie_glb_validate` reads a static GLB and reports an import diagnostic
   without opening a session or using OpenGL. `pixie_project_reimport_glb` takes
   an existing project-relative model reference and a complete staged sibling
@@ -437,12 +440,13 @@ A project is a folder with one `<Name>.pixie` file and its scenes
   owner-thread observations do not grant mutation authority or serialize a full snapshot.
 - `pixie_project_convert_scene_v2` requires the same factory-qualified/Edit/owner-thread admission
   and three-field token as candidate edits. It explicitly saves current authored data as v2,
-  retaining the original start-scene file as `.v1-backup`. Existing staging/backup paths refuse
+  retaining the original destination file as `.v1-backup`. Existing staging/backup paths refuse
   conversion. Success preserves World storage/bindings, clears dirty and advances authored
   revision; the host keeps ordinary history but does not undo the on-disk format. The runtime
   validates source/candidate/round-trip and source identity before replacement. A late failure
-  can leave its recoverable backup as documented by the converter; no concurrent-writer lock
-  or arbitrary callback rollback is implied. Only nonallocating session updates follow commit.
+  can leave its recoverable backup as documented by the converter. Save and conversion
+  share an exclusive staging file. This coordinates cooperating writers only. Arbitrary
+  callback effects persist. Only nonallocating session updates follow commit.
 - `pixie_scene_scope_count` and `pixie_scene_scope_at` enumerate logical Scene definitions,
   including empty scopes, without loading or changing them. `pixie_scene_scope_at` returns a
   stable scope ID and UTF-8 name; capacity 0 measures the name length without its NUL.

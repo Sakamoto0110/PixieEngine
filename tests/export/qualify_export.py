@@ -14,12 +14,44 @@ import sys
 import tempfile
 import time
 
+from export_fixtures import junction, package_copy
+
 # Actual selected shipping runtime provenance, populated from its SDK profile.
 PRODUCT_VERSION = None
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+PLAYER_MARKERS = {
+    "channel": b"PIXIE_DEVELOPMENT_CHANNEL_V1",
+    "dispatcher": b"world.hello must be the first call",
+    "physics": b"--physics-debug",
+    "debug-run": b"?RunWithDebug@pixie@@",
+    "debug-session": b"?Execute@ProjectDebug@pixie@@",
+}
+
+
+def check_shipping_images(package, manifest):
+    # The exporter contains its own forbidden strings. Inspect only game images.
+    for image in (package / manifest["player"], package / "pixie.dll"):
+        data = image.read_bytes()
+        for marker in (b"--quit-after-steps", b"--physics-debug", b"--dev-channel", b"--dev-hidden",
+                       b"--dev-capture-dir", b"RunWithDebug@pixie@@", b"ProjectDebug@pixie@@",
+                       b"LocalCommandChannel", b"PIXIE_DEVELOPMENT_CHANNEL_V1", b"pixie_dev_dispatch", b"world.hello"):
+            assert marker not in data, (image, marker)
+
+
+def contaminated_images(probe, package, manifest):
+    """Inject one marker at a time without adding a matching PE import or export."""
+    clean = (package / "pixie.dll").read_bytes()
+    for label, marker in PLAYER_MARKERS.items():
+        binary = probe / f"{label}-only.dll"
+        binary.write_bytes(clean + marker + b"\0")
+        changed = copy.deepcopy(manifest)
+        changed["files"].append(dict(source=str(binary), destination=binary.name, role="library", sha256=sha(binary)))
+        yield label, changed
 
 
 def loaded_modules(process):
@@ -95,31 +127,6 @@ def opengl_closure(provider):
     return sorted(needed.values())
 
 
-def junction(link, target):
-    """Create a directory junction in our scratch tree, without a shell or elevation."""
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-                                  wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
-    kernel.CreateFileW.restype = wintypes.HANDLE
-    kernel.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
-                                      ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
-    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-    link.mkdir()
-    handle = kernel.CreateFileW(str(link), 0x40000000, 7, None, 3, 0x02200000, None)
-    assert handle != ctypes.c_void_p(-1).value, ctypes.get_last_error()
-    try:
-        substitute = ("\\??\\" + str(target.resolve())).encode("utf-16-le")
-        display = str(target.resolve()).encode("utf-16-le")
-        paths = substitute + b"\0\0" + display + b"\0\0"
-        data = struct.pack("<IHHHHHH", 0xA0000003, 8 + len(paths), 0, 0, len(substitute),
-                           len(substitute) + 2, len(display)) + paths
-        buffer = ctypes.create_string_buffer(data)
-        returned = wintypes.DWORD()
-        assert kernel.DeviceIoControl(handle, 0x900A4, buffer, len(data), None, 0, ctypes.byref(returned), None), ctypes.get_last_error()
-    finally:
-        kernel.CloseHandle(handle)
-
-
 def producer_refusals():
     """CLI/schema-entry checks only; never claim actual paired SDK/export/G3 evidence."""
     parser = argparse.ArgumentParser()
@@ -161,6 +168,8 @@ def paired_sdk():
     """Actual paired-tool/no-code/replay and binary sensitivity checks; code export is separate."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--paired-sdk", action="store_true")
+    parser.add_argument("--player-profiles", action="store_true",
+                        help="Also require current player exclusions when qualifying a newly produced SDK")
     parser.add_argument("--default-project-lengths", nargs="+", type=int, default=[])
     for key in ("sdk", "work", "cmake", "generator"):
         parser.add_argument("--" + key, required=True)
@@ -261,36 +270,40 @@ def paired_sdk():
     for name in ("glfw3.dll", "msvcp140_atomic_wait.dll", "vcruntime140.dll"):
         broken = copy.deepcopy(base)
         broken["files"] = [x for x in broken["files"] if x["destination"].lower() != name]
-        missing = run / ("missing-" + name)
-        shutil.copytree(package, missing)
-        (missing / name).unlink()  # Deliberate removal in this newly generated negative fixture only.
-        command("omitted-" + name, ["--verify", write("omitted-" + name, broken), missing], "omits mandatory")
+        with package_copy(package, run, "missing-" + name) as missing:
+            (missing / name).unlink()
+            command("omitted-" + name, ["--verify", write("omitted-" + name, broken), missing], "omits mandatory")
     changed = copy.deepcopy(base)
     changed["exporter"]["sha256"] = "0" * 64
     command("mixed-tool-provenance", ["--from-manifest", write("mixed-tool", changed), run / "bad-tool"], "mixed exporter")
     command("existing-output-preserved", ["--from-manifest", manifest, package], "empty or absent")
-    probe = run / "probe"
-    probe.mkdir()
-    markers = ["pixie_game_api_version", "pixie_game_create", "pixie_game_candidate_contract", "pixie_game_sdk_identity"]
-    cmake = ['cmake_minimum_required(VERSION 3.25)', 'project(ExportMarkerProbes C)']
-    for index, marker in enumerate(markers):
-        (probe / f"export{index}.c").write_text(f'__declspec(dllexport) int {marker}(void) {{ return 1; }}\n')
-        (probe / f"import{index}.c").write_text(f'__declspec(dllimport) int {marker}(void);\n__declspec(dllexport) int Probe(void) {{ return {marker}(); }}\n')
-        cmake.extend([f'add_library(export{index} SHARED export{index}.c)', f'add_library(import{index} SHARED import{index}.c)',
-                      f'target_link_libraries(import{index} PRIVATE export{index})'])
-    (probe / "CMakeLists.txt").write_text("\n".join(cmake) + "\n")
-    configure = [args.cmake, "-S", probe, "-B", probe / "build", "-G", args.generator]
-    if args.generator.startswith("Visual Studio"):
-        configure += ["-A", "x64"]
-    command("probe-configure", configure, compiler=True)
-    command("probe-build", [args.cmake, "--build", probe / "build", "--config", "Release", "--parallel", "4"], compiler=True)
-    for index, marker in enumerate(markers):
-        for table in ("export", "import"):
-            binary = probe / "build/Release" / f"{table}{index}.dll"
-            changed = copy.deepcopy(base)
-            changed["files"].append(dict(source=str(binary), destination=binary.name, role="library", sha256=sha(binary)))
-            name = table + "-" + marker
-            command(name, ["--from-manifest", write(name, changed), run / ("bad-" + name)], "development code")
+    with tempfile.TemporaryDirectory(dir=run, prefix="probe-") as folder:
+        probe = Path(folder)
+        markers = ["pixie_game_api_version", "pixie_game_create", "pixie_game_candidate_contract", "pixie_game_sdk_identity"]
+        cmake = ['cmake_minimum_required(VERSION 3.25)', 'project(ExportMarkerProbes C)']
+        for index, marker in enumerate(markers):
+            (probe / f"export{index}.c").write_text(f'__declspec(dllexport) int {marker}(void) {{ return 1; }}\n')
+            (probe / f"import{index}.c").write_text(f'__declspec(dllimport) int {marker}(void);\n__declspec(dllexport) int Probe(void) {{ return {marker}(); }}\n')
+            cmake.extend([f'add_library(export{index} SHARED export{index}.c)', f'add_library(import{index} SHARED import{index}.c)',
+                          f'target_link_libraries(import{index} PRIVATE export{index})'])
+        (probe / "CMakeLists.txt").write_text("\n".join(cmake) + "\n")
+        configure = [args.cmake, "-S", probe, "-B", probe / "build", "-G", args.generator]
+        if args.generator.startswith("Visual Studio"):
+            configure += ["-A", "x64"]
+        command("probe-configure", configure, compiler=True)
+        command("probe-build", [args.cmake, "--build", probe / "build", "--config", "Release", "--parallel", "4"], compiler=True)
+        for index, marker in enumerate(markers):
+            for table in ("export", "import"):
+                binary = probe / "build/Release" / f"{table}{index}.dll"
+                changed = copy.deepcopy(base)
+                changed["files"].append(dict(source=str(binary), destination=binary.name, role="library", sha256=sha(binary)))
+                name = table + "-" + marker
+                command(name, ["--from-manifest", write(name, changed), run / ("bad-" + name)], "development code")
+        if args.player_profiles:
+            check_shipping_images(package, base)
+            for label, changed in contaminated_images(probe, package, base):
+                name = label + "-marker"
+                command(name, ["--from-manifest", write(name, changed), run / ("bad-" + name)], "development code")
     command("restored-clean", ["--verify", manifest, package])
     print(f"PASS: {len(records)} actual paired-SDK cases. Evidence: {run}")
 
@@ -601,11 +614,6 @@ def main():
                 return
         raise AssertionError(destination)
 
-    def clone(name, original):
-        destination = run / name
-        shutil.copytree(original, destination)
-        return destination
-
     manifests, packages, projects = {}, {}, {}
     for name in ("boids", "sprites"):
         # Spaces and Unicode qualify the complete CLI -> native -> CMake argument-vector path.
@@ -681,17 +689,14 @@ pixie_game(boids SOURCES src/game/Boid.cpp src/game/BoidsProject.cpp src/game/Bo
     for name in ("boids", "sprites"):
         shipping = packages[name]
         shipping_manifest = json.loads(manifests[name].read_text(encoding="utf-8"))
-        engine_bytes = (shipping / "pixie.dll").read_bytes()
-        assert b"--quit-after-steps" not in engine_bytes
-        # The local development channel, its dispatcher and the MCP bridge stay out of every export.
-        for marker in (b"LocalCommandChannel", b"PIXIE_DEVELOPMENT_CHANNEL_V1", b"pixie_dev_dispatch", b"world.hello"):
-            assert marker not in engine_bytes, (name, marker)
+        check_shipping_images(shipping, shipping_manifest)
         for pattern in ("*PixieMcp*", "*ModelContextProtocol*", "*pixie-mcp*", "*channel-write-probe*", "*devchannel*", "*-module.dll"):
             assert not list(shipping.rglob(pattern)), (name, pattern)
         rejected = command(name + "-capture-option-excluded",
                            [shipping / shipping_manifest["player"], "--quit-after-steps", "0"], "usage:")
         assert rejected.returncode == 2
-        for flag, value in (("--dev-channel", "forbidden"), ("--dev-capture-dir", "captures"), ("--dev-hidden", "on")):
+        for flag, value in (("--dev-channel", "forbidden"), ("--dev-capture-dir", "captures"),
+                            ("--dev-hidden", "on"), ("--physics-debug", "1")):
             rejected = command(name + "-" + flag[2:] + "-excluded",
                                [shipping / shipping_manifest["player"], flag, value], "usage:")
             assert rejected.returncode == 2
@@ -705,16 +710,16 @@ pixie_game(boids SOURCES src/game/Boid.cpp src/game/BoidsProject.cpp src/game/Bo
                                                 run / "bad-config"], "development-free shipping manifest")
 
     # Build an actual module-loading executable and an export-forwarder pair in the scratch workspace.
-    probe = run / "probe"
-    probe.mkdir()
-    (probe / "loader.c").write_text('''#include <windows.h>
+    with tempfile.TemporaryDirectory(dir=run, prefix="probe-") as folder:
+        probe = Path(folder)
+        (probe / "loader.c").write_text('''#include <windows.h>
 int main(void) { HMODULE m=LoadLibraryA("bad-module.dll"); if(!m)return 0;
 FARPROC p=GetProcAddress(m,"pixie_game_create"); FreeLibrary(m); return p?7:0; }
 ''', encoding="utf-8")
-    (probe / "dependency.c").write_text('__declspec(dllexport) int Answer(void) { return 42; }\n', encoding="utf-8")
-    (probe / "empty.c").write_text('#pragma comment(linker, "/export:Probe=private_dependency.Answer")\nint placeholder;\n', encoding="utf-8")
-    (probe / "forwarder.def").write_text('LIBRARY forwarder\n', encoding="utf-8")
-    (probe / "CMakeLists.txt").write_text('''cmake_minimum_required(VERSION 3.25)
+        (probe / "dependency.c").write_text('__declspec(dllexport) int Answer(void) { return 42; }\n', encoding="utf-8")
+        (probe / "empty.c").write_text('#pragma comment(linker, "/export:Probe=private_dependency.Answer")\nint placeholder;\n', encoding="utf-8")
+        (probe / "forwarder.def").write_text('LIBRARY forwarder\n', encoding="utf-8")
+        (probe / "CMakeLists.txt").write_text('''cmake_minimum_required(VERSION 3.25)
 project(ExportProbes C CXX)
 add_executable(loader loader.c)
 add_library(private_dependency SHARED dependency.c)
@@ -726,79 +731,75 @@ target_compile_definitions(local_channel PRIVATE PIXIE_PLATFORM_BUILD)
 target_link_libraries(local_channel PRIVATE advapi32)
 set_target_properties(local_channel PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 ''', encoding="utf-8")
-    configure = [args.cmake, "-S", probe, "-B", probe / "build", "-G", args.generator]
-    if args.generator.startswith("Visual Studio"):
-        configure += ["-A", "x64"]
-    command("probe-configure", configure)
-    command("probe-build", [args.cmake, "--build", probe / "build", "--config", "Release", "--parallel", "4"])
-    binaries = probe / "build/Release"
-    broken = copy.deepcopy(base)
-    replace_source(broken, broken["player"], binaries / "loader.exe")
-    command("barrier2-player-module-loader", [args.exporter, "--from-manifest", write_manifest("module-loader", broken),
-                                             run / "bad-loader"], "development code")
-    transport_only = binaries / "local_channel.dll"
-    transport_bytes = transport_only.read_bytes()
-    assert b"pixie_dev_dispatch" not in transport_bytes and b"pixie_module_load" not in transport_bytes
-    assert b"LocalCommandChannel" in transport_bytes and b"PIXIE_DEVELOPMENT_CHANNEL_V1" in transport_bytes
-    broken = copy.deepcopy(base)
-    broken["files"].append(dict(source=str(transport_only), destination=transport_only.name, role="library", sha256=sha(transport_only)))
-    command("barrier2-transport-without-capi", [args.exporter, "--from-manifest", write_manifest("transport-only", broken),
-                                              run / "bad-transport"], "development code")
-    marker_only = probe / "marker-only.dll"
-    marker_only.write_bytes((package / "pixie.dll").read_bytes() + b"PIXIE_DEVELOPMENT_CHANNEL_V1\0")
-    broken = copy.deepcopy(base)
-    broken["files"].append(dict(source=str(marker_only), destination=marker_only.name, role="library", sha256=sha(marker_only)))
-    command("barrier2-channel-marker-without-export", [args.exporter, "--from-manifest", write_manifest("marker-only", broken),
-                                                     run / "bad-channel-marker"], "development code")
-
-    contaminated = clone("unlisted-file", package)
-    (contaminated / "unlisted.txt").write_text("not in the game manifest", encoding="utf-8")
-    command("barrier3-unlisted-file", [args.exporter, "--verify", manifests["boids"], contaminated], "unlisted file")
-    contaminated = clone("unlisted-directory", package)
-    (contaminated / "tools").mkdir()
-    command("barrier3-unlisted-directory", [args.exporter, "--verify", manifests["boids"], contaminated], "unlisted directory")
-    for dll in ("glfw3.dll", "vcruntime140.dll"):
-        missing = clone("missing-" + dll, package)
-        (missing / dll).unlink()
+        configure = [args.cmake, "-S", probe, "-B", probe / "build", "-G", args.generator]
+        if args.generator.startswith("Visual Studio"):
+            configure += ["-A", "x64"]
+        command("probe-configure", configure)
+        command("probe-build", [args.cmake, "--build", probe / "build", "--config", "Release", "--parallel", "4"])
+        binaries = probe / "build/Release"
         broken = copy.deepcopy(base)
-        broken["files"] = [x for x in broken["files"] if x["destination"] != dll]
-        command("barrier4-closure-" + dll, [args.exporter, "--verify", write_manifest("missing-" + dll, broken), missing],
-                "omits mandatory")
-    broken = copy.deepcopy(base)
-    forwarder = binaries / "forwarder.dll"
-    broken["files"].append({"source": str(forwarder), "destination": "forwarder.dll", "role": "library", "sha256": sha(forwarder)})
-    command("forwarded-dependency-missing", [args.exporter, "--from-manifest", write_manifest("forwarder", broken),
-                                           run / "bad-forwarder"], "unresolved native import: private_dependency.dll")
-    dependency = binaries / "private_dependency.dll"
-    broken["files"].append({"source": str(dependency), "destination": "private_dependency.dll", "role": "library", "sha256": sha(dependency)})
-    command("forwarded-dependency-complete", [args.exporter, "--from-manifest", write_manifest("forwarder-complete", broken),
-                                            run / "good-forwarder"])
+        replace_source(broken, broken["player"], binaries / "loader.exe")
+        command("barrier2-player-module-loader", [args.exporter, "--from-manifest", write_manifest("module-loader", broken),
+                                                 run / "bad-loader"], "development code")
+        transport_only = binaries / "local_channel.dll"
+        transport_bytes = transport_only.read_bytes()
+        assert b"pixie_dev_dispatch" not in transport_bytes and b"pixie_module_load" not in transport_bytes
+        assert b"LocalCommandChannel" in transport_bytes and b"PIXIE_DEVELOPMENT_CHANNEL_V1" in transport_bytes
+        broken = copy.deepcopy(base)
+        broken["files"].append(dict(source=str(transport_only), destination=transport_only.name, role="library", sha256=sha(transport_only)))
+        command("barrier2-transport-without-capi", [args.exporter, "--from-manifest", write_manifest("transport-only", broken),
+                                                  run / "bad-transport"], "development code")
+        for label, broken in contaminated_images(probe, package, base):
+            command(f"barrier2-{label}-marker-without-export",
+                    [args.exporter, "--from-manifest", write_manifest(label + "-only", broken),
+                     run / f"bad-{label}-marker"], "development code")
 
-    # A path-shaped import must not be treated as Windows or joined to an asset/dependency directory.
-    malformed = run / "path-import.exe"
-    image = bytearray((package / base["player"]).read_bytes())
-    marker = image.lower().find(b"kernel32.dll\0")
-    assert marker >= 0
-    image[marker:marker + 13] = b"../evil.dll\0\0"
-    malformed.write_bytes(image)
-    broken = copy.deepcopy(base)
-    replace_source(broken, broken["player"], malformed)
-    command("import-basename-traversal", [args.exporter, "--from-manifest", write_manifest("path-import", broken),
-                                         run / "bad-import"], "library basename")
-    broken = copy.deepcopy(base)
-    broken["files"][0]["destination"] = "../escape.exe"
-    command("manifest-path-traversal", [args.exporter, "--from-manifest", write_manifest("path", broken),
-                                       run / "bad-path"], "portable relative path")
-    command("existing-output-preserved", [args.exporter, "--from-manifest", manifests["boids"], package], "empty or absent")
-    target = run / "junction-target"
-    target.mkdir()
-    sentinel = target / "preserve.txt"
-    sentinel.write_text("preserve", encoding="utf-8")
-    link = run / "junction"
-    junction(link, target)
-    project = projects["boids"]
-    command("original-output-junction", [args.exporter, project, link / "out"], "reparse")
-    assert sentinel.read_text(encoding="utf-8") == "preserve" and not (target / "out").exists()
+        with package_copy(package, run, "unlisted-file") as contaminated:
+            (contaminated / "unlisted.txt").write_text("not in the game manifest", encoding="utf-8")
+            command("barrier3-unlisted-file", [args.exporter, "--verify", manifests["boids"], contaminated], "unlisted file")
+        with package_copy(package, run, "unlisted-directory") as contaminated:
+            (contaminated / "tools").mkdir()
+            command("barrier3-unlisted-directory", [args.exporter, "--verify", manifests["boids"], contaminated], "unlisted directory")
+        for dll in ("glfw3.dll", "vcruntime140.dll"):
+            with package_copy(package, run, "missing-" + dll) as missing:
+                (missing / dll).unlink()
+                broken = copy.deepcopy(base)
+                broken["files"] = [x for x in broken["files"] if x["destination"] != dll]
+                command("barrier4-closure-" + dll, [args.exporter, "--verify", write_manifest("missing-" + dll, broken), missing],
+                        "omits mandatory")
+        broken = copy.deepcopy(base)
+        forwarder = binaries / "forwarder.dll"
+        broken["files"].append({"source": str(forwarder), "destination": "forwarder.dll", "role": "library", "sha256": sha(forwarder)})
+        command("forwarded-dependency-missing", [args.exporter, "--from-manifest", write_manifest("forwarder", broken),
+                                               run / "bad-forwarder"], "unresolved native import: private_dependency.dll")
+        dependency = binaries / "private_dependency.dll"
+        broken["files"].append({"source": str(dependency), "destination": "private_dependency.dll", "role": "library", "sha256": sha(dependency)})
+        command("forwarded-dependency-complete", [args.exporter, "--from-manifest", write_manifest("forwarder-complete", broken),
+                                                run / "good-forwarder"])
+
+        # A path-shaped import must not be treated as Windows or joined to an asset/dependency directory.
+        malformed = run / "path-import.exe"
+        image = bytearray((package / base["player"]).read_bytes())
+        marker = image.lower().find(b"kernel32.dll\0")
+        assert marker >= 0
+        image[marker:marker + 13] = b"../evil.dll\0\0"
+        malformed.write_bytes(image)
+        broken = copy.deepcopy(base)
+        replace_source(broken, broken["player"], malformed)
+        command("import-basename-traversal", [args.exporter, "--from-manifest", write_manifest("path-import", broken),
+                                             run / "bad-import"], "library basename")
+        broken = copy.deepcopy(base)
+        broken["files"][0]["destination"] = "../escape.exe"
+        command("manifest-path-traversal", [args.exporter, "--from-manifest", write_manifest("path", broken),
+                                           run / "bad-path"], "portable relative path")
+        command("existing-output-preserved", [args.exporter, "--from-manifest", manifests["boids"], package], "empty or absent")
+    with tempfile.TemporaryDirectory(dir=run, prefix="junction-target-") as folder:
+        target = Path(folder)
+        sentinel = target / "preserve.txt"
+        sentinel.write_text("preserve", encoding="utf-8")
+        with junction(run / "junction", target) as link:
+            command("original-output-junction", [args.exporter, projects["boids"], link / "out"], "reparse")
+        assert sentinel.read_text(encoding="utf-8") == "preserve" and not (target / "out").exists()
     command("restored-clean-boids", [args.exporter, "--verify", manifests["boids"], package])
     command("restored-clean-sprites", [args.exporter, "--verify", manifests["sprites"], packages["sprites"]])
     (run / "results.json").write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")

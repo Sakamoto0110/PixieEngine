@@ -50,6 +50,8 @@ The configure step writes the native solution at `build/PixieEngine.slnx`.
 The [development guide](docs/development.md) covers workspace integration,
 SDK consumption and release preparation. Existing qualification and its limits
 are indexed under [evidence](docs/evidence/README.md).
+See [tested MSVC flags](docs/compiler-flags.md) for the native fixture settings
+and the profiles that expose the Dev Channel.
 
 ## Documentation
 

@@ -72,11 +72,20 @@ bool DebugConsole::KeyEvent(Key key, bool down, bool repeat) {
     }
     if (!open_) return false;
     if (!down) return true;
+#ifdef PIXIE_DEVELOPMENT
+    const auto previousLength = line_.size();
+#endif
     switch (key) {
     case Key::Escape: open_ = false; break;
     case Key::Enter:
     case Key::KeypadEnter:
         if (!repeat) {
+#ifdef PIXIE_DEVELOPMENT
+            if (pasteRejected_) {
+                AppendOutput("Edit or clear the line after a rejected paste.");
+                break;
+            }
+#endif
             Execute(line_);
             previous_ = line_;
             line_.clear();
@@ -99,6 +108,9 @@ bool DebugConsole::KeyEvent(Key key, bool down, bool repeat) {
     case Key::PageDown: outputOffset_ -= std::min(outputOffset_, std::size_t{5}); break;
     default: break;
     }
+#ifdef PIXIE_DEVELOPMENT
+    if (line_.size() != previousLength || key == Key::Up || key == Key::Down) pasteRejected_ = false;
+#endif
     return true;
 }
 
@@ -107,19 +119,72 @@ void DebugConsole::Character(unsigned int codepoint) {
     // Commands use printable ASCII; do not keep partial UTF-8 sequences in this small text editor.
     if (open_ && !f3Held_ && codepoint >= 32 && codepoint <= 126 && line_.size() < kMaxLength) {
         line_.insert(cursor_++, 1, static_cast<char>(codepoint));
+#ifdef PIXIE_DEVELOPMENT
+        pasteRejected_ = false;
+#endif
     }
 }
 
 void DebugConsole::Paste(std::string_view text) {
+#ifdef PIXIE_DEVELOPMENT
+    if (playerDebug_ && open_ && !f3Held_) {
+        // Never turn a different command into a valid mutation by filtering or clipping.
+        if (text.size() > kMaxLength - line_.size()) {
+            pasteRejected_ = true;
+            AppendOutput(std::format("Paste rejected: command exceeds {} characters.", kMaxLength));
+            return;
+        }
+        if (std::ranges::any_of(text, [](unsigned char c) { return c < 32 || c > 126; })) {
+            pasteRejected_ = true;
+            AppendOutput("Paste rejected: use one line of printable ASCII.");
+            return;
+        }
+    }
+#endif
     for (const unsigned char character : text) Character(character);
 }
 
 void DebugConsole::AppendOutput(std::string line) {
     constexpr std::size_t kMaxOutputRows = 120;
+    // The overlay font only has glyphs for printable ASCII.
+    for (auto& character : line) {
+        if (character == '\t') character = ' ';
+        if (character < 32 || character > 126) character = '?';
+    }
     if (output_.size() == kMaxOutputRows) output_.pop_front();
     output_.push_back(std::move(line));
     outputOffset_ = 0;
 }
+
+#ifdef PIXIE_DEVELOPMENT
+void DebugConsole::AppendDebugText(std::string_view text) {
+    // Leave room for the prompt and built-in help even on a very large reply.
+    constexpr std::size_t kMaxRows = 100;
+    constexpr std::size_t kColumns = 64;
+    for (std::size_t row = 0; !text.empty(); ++row) {
+        if (row == kMaxRows) {
+            AppendOutput("[output truncated]");
+            return;
+        }
+        const auto segment = text.substr(0, kColumns + 1);
+        const auto newline = segment.find_first_of("\r\n");
+        if (newline != std::string_view::npos) {
+            AppendOutput(std::string(segment.substr(0, newline)));
+            text.remove_prefix(newline);
+            text.remove_prefix(text.starts_with("\r\n") ? 2 : 1);
+        } else if (text.size() <= kColumns) {
+            AppendOutput(std::string(text));
+            return;
+        } else {
+            const auto space = segment.rfind(' ');
+            const bool wrapAtSpace = space != std::string_view::npos && space >= kColumns / 2;
+            const auto count = wrapAtSpace ? space : kColumns;
+            AppendOutput(std::string(segment.substr(0, count)));
+            text.remove_prefix(count + (wrapAtSpace ? 1 : 0));
+        }
+    }
+}
+#endif
 
 void DebugConsole::ClearOutput() {
     output_.clear();
@@ -134,6 +199,22 @@ bool DebugConsole::Execute(std::string_view command) {
         AppendOutput(std::format("> {} | {}", command.substr(0, kMaxLength), result));
     };
     if (entry == kCommands.end()) {
+#ifdef PIXIE_DEVELOPMENT
+        if (playerDebug_) {
+            AppendOutput(std::format("> {}", command.substr(0, kMaxLength)));
+            try {
+                std::string output;
+                const bool success = playerDebug_->Execute(command, output);
+                if (output.empty()) AppendOutput(success ? "OK" : "Unknown command. Type help.");
+                else AppendDebugText(output);
+                return success;
+            } catch (...) {
+                // Do not propagate a provider exception through GLFW's key callback.
+                AppendOutput("Debug command failed.");
+                return false;
+            }
+        }
+#endif
         record("Unknown command. Type help.");
         return false;
     }
@@ -143,6 +224,16 @@ bool DebugConsole::Execute(std::string_view command) {
         if (words.size() == 1) {
             AppendOutput("> help");
             for (const auto& item : kCommands) AppendOutput(std::format("  {}", item.usage));
+#ifdef PIXIE_DEVELOPMENT
+            if (playerDebug_) {
+                try {
+                    AppendDebugText(playerDebug_->Help());
+                } catch (...) {
+                    AppendOutput("Debug help unavailable.");
+                    return false;
+                }
+            }
+#endif
             return true;
         }
         break;

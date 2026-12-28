@@ -137,7 +137,7 @@ namespace {
 class MetricsPlayer final : public pixie::App {
 public:
     MetricsPlayer() : counter(metrics.RegisterCounter("native.updates")) {}
-    pixie::Telemetry* GetTelemetry() override { return &metrics; }
+    pixie::Telemetry* GetTelemetry() override { ++queries; return &metrics; }
     void Update(const pixie::FrameTime&,const pixie::Input&) override { metrics.Increment(counter); }
     void Render(const pixie::FrameTime&,const pixie::Input&) override {
         glClearColor(0.03f,0.06f,0.09f,1);glClear(GL_COLOR_BUFFER_BIT);
@@ -151,7 +151,11 @@ public:
         if(++frames<6) return;
         frames=0;
         if(phase==1) {
+#ifdef PIXIE_DEVELOPMENT
             CHECK(metrics.Enabled() && metrics.Snapshot()[0].counter>0);
+#else
+            CHECK(!metrics.Enabled() && metrics.Snapshot()[0].counter==0);
+#endif
             held=metrics.Snapshot()[0].counter;
             Chord(window);Command(window,"-telemetry false");Key(window,GLFW_KEY_ESCAPE,GLFW_PRESS);
             phase=2;
@@ -160,24 +164,193 @@ public:
             Chord(window);Command(window,"-telemetry true");Key(window,GLFW_KEY_ESCAPE,GLFW_PRESS);
             phase=3;
         } else {
+#ifdef PIXIE_DEVELOPMENT
             CHECK(metrics.Enabled() && metrics.Snapshot()[0].counter>held);
+#else
+            CHECK(!metrics.Enabled() && metrics.Snapshot()[0].counter==0);
+#endif
             phase=4;glfwSetWindowShouldClose(window,GLFW_TRUE);
         }
     }
     pixie::Telemetry metrics;
     pixie::MetricHandle counter;
     std::uint64_t held=0;
-    int frames=0,phase=0;
+    int frames=0,phase=0,queries=0;
 };
 }
 
-TEST(NativePlayerTelemetryCommandsControlAppCollectionWithoutHidingDisplay) {
+TEST(NativePlayerTelemetryOnlyAccessesAppCollectionInDevelopment) {
     MetricsPlayer app;
     pixie::RunConfig config;config.title="Native telemetry verification";config.width=900;config.height=540;
     config.vsync=false;config.frameRateCap=60;config.quitAfterSeconds=3;
     CHECK(pixie::Run(app,config)==0);
     CHECK(app.phase==4);
+#ifdef PIXIE_DEVELOPMENT
+    CHECK(app.queries > 0);
+#else
+    CHECK(app.queries == 0);
+#endif
 }
+
+#ifdef PIXIE_DEVELOPMENT
+TEST(NativeLocalDebugPausesUpdatesAndInputWhileRenderingAndScalesFixedSteps) {
+    class Player final : public pixie::App, public pixie::PlayerDebug {
+    public:
+        bool Start(pixie::Window& window) override {
+            // Simulate a 3D game that captured its pointer before the pause.
+            if (glfwGetWindowAttrib(window.Handle(), GLFW_VISIBLE) ||
+                glfwGetWindowAttrib(window.Handle(), GLFW_FOCUSED)) return false;
+            window.SetCursorCaptured(true);
+            return true;
+        }
+        bool Execute(std::string_view line, std::string& output) override {
+            if (line == "pause") paused = true;
+            else if (line == "resume") paused = false;
+            else return false;
+            output = paused ? "Paused" : "Running";
+            ++commands;
+            return true;
+        }
+        std::string Help() const override { return "pause\nresume"; }
+        bool Paused() const override { return paused; }
+        double TimeScale() const override { return 4; }
+
+        void Update(const pixie::FrameTime& time, const pixie::Input& input) override {
+            CHECK(!paused);
+            CHECK(time.delta == 1.0 / 60.0);
+            CHECK(!input.IsDown(pixie::Key::A) && !input.WasPressed(pixie::Key::A));
+            if (commands == 2) {
+                CHECK(input.WasReleased(pixie::Key::B) == (updates == 0));
+                CHECK(input.WasReleased(pixie::MouseButton::Left) == (updates == 0));
+                CHECK(!input.IsDown(pixie::MouseButton::Right) && input.Scroll() == pxVec2(0.0));
+                CHECK(input.Events().size() < 110);
+                for (const auto& event : input.Events()) {
+                    if (const auto* key = std::get_if<pixie::KeyEvent>(&event)) {
+                        CHECK(key->key == pixie::Key::B && key->Released());
+                        ++keyReleases;
+                    } else if (const auto* mouse = std::get_if<pixie::MouseButtonEvent>(&event)) {
+                        CHECK(mouse->button == pixie::MouseButton::Left && mouse->Released());
+                        ++mouseReleases;
+                    } else if (const auto* resize = std::get_if<pixie::FramebufferResizeEvent>(&event)) {
+                        if (resize->size.width == 1511 && resize->size.height == 500) ++lifecycle;
+                    } else if (const auto* device = std::get_if<pixie::JoystickConnectionEvent>(&event)) {
+                        if (lifecycle == 1 && device->joystick == GLFW_JOYSTICK_LAST && device->connected) ++lifecycle;
+                    } else if (const auto* focus = std::get_if<pixie::InputFocusEvent>(&event)) {
+                        if ((lifecycle == 2 && !focus->focused) || (lifecycle == 3 && focus->focused)) ++lifecycle;
+                    }
+                    CHECK(!std::holds_alternative<pixie::TextInputEvent>(event));
+                    CHECK(!std::holds_alternative<pixie::MouseScrollEvent>(event));
+                }
+            }
+            ++updates;
+        }
+        void Render(const pixie::FrameTime& time, const pixie::Input& input) override {
+            auto* window = glfwGetCurrentContext();
+            if (time.index == 0) {
+                CHECK(glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED);
+                updates = 0;
+                frozen = time.elapsed;
+                const auto mouse = glfwSetMouseButtonCallback(window, nullptr);
+                glfwSetMouseButtonCallback(window, mouse);
+                CHECK(mouse != nullptr);
+                if (mouse) mouse(window, GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, 0);
+                Key(window, GLFW_KEY_B, GLFW_PRESS);
+                Chord(window);
+                Command(window, "pause");
+                Key(window, GLFW_KEY_ESCAPE, GLFW_PRESS);
+                Key(window, GLFW_KEY_A, GLFW_PRESS);
+                if (mouse) mouse(window, GLFW_MOUSE_BUTTON_RIGHT, GLFW_PRESS, 0);
+            } else if (time.index <= 4) {
+                CHECK(glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_NORMAL);
+                CHECK(updates == 0 && time.elapsed == frozen);
+                CHECK(time.alpha == 1 && time.delta == 0);
+                CHECK(!input.IsDown(pixie::Key::A) && !input.WasPressed(pixie::Key::A));
+                if (time.index == 1) {
+                    const auto resize = glfwSetFramebufferSizeCallback(window, nullptr);
+                    glfwSetFramebufferSizeCallback(window, resize);
+                    const auto joystick = glfwSetJoystickCallback(nullptr);
+                    glfwSetJoystickCallback(joystick);
+                    const auto focus = glfwSetWindowFocusCallback(window, nullptr);
+                    glfwSetWindowFocusCallback(window, focus);
+                    CHECK(resize && joystick && focus);
+                    if (resize) for (int i = 0; i < 512; ++i) resize(window, 1000 + i, 500);
+                    if (joystick) joystick(GLFW_JOYSTICK_LAST, GLFW_CONNECTED);
+                    if (focus) {
+                        focus(window, GLFW_FALSE);
+                        focus(window, GLFW_TRUE);
+                    }
+                }
+                if (time.index == 2) {
+                    Character(window, 'x');
+                    Key(window, GLFW_KEY_A, GLFW_PRESS);
+                    const auto scroll = glfwSetScrollCallback(window, nullptr);
+                    glfwSetScrollCallback(window, scroll);
+                    if (scroll) scroll(window, 0, 5);
+                }
+                if (time.index == 3) {
+                    Chord(window);
+                    Command(window, "resume");
+                    Key(window, GLFW_KEY_ESCAPE, GLFW_PRESS);
+                }
+            } else if (time.index == 8) {
+                glfwSetWindowShouldClose(window, GLFW_TRUE);
+            }
+        }
+        bool paused = false;
+        double frozen = 0;
+        int commands = 0;
+        int updates = 0;
+        int lifecycle = 0;
+        int keyReleases = 0;
+        int mouseReleases = 0;
+    } player;
+    pixie::RunConfig config;
+    config.hidden = true;
+    config.vsync = false;
+    config.frameRateCap = 30;
+    config.quitAfterSeconds = 3;
+    CHECK(pixie::RunWithDebug(player, config, player) == 0);
+    CHECK(player.commands == 2 && !player.paused);
+    CHECK(player.lifecycle == 4 && player.keyReleases == 1 && player.mouseReleases == 1);
+    // Four frames at 30 Hz and 4x speed normally advance 32 fixed steps.
+    CHECK(player.updates >= 12);
+}
+
+TEST(NativeLocalDebugDoesNotControlCaptureOrExternalFrameDrivers) {
+    class Player final : public pixie::App, public pixie::PlayerDebug {
+    public:
+        bool Execute(std::string_view, std::string&) override { CHECK(false); return false; }
+        std::string Help() const override { CHECK(false); return {}; }
+        bool Paused() const override { CHECK(false); return false; }
+        double TimeScale() const override { CHECK(false); return 1; }
+        void Update(const pixie::FrameTime&, const pixie::Input&) override { ++updates; }
+        void Render(const pixie::FrameTime& time, const pixie::Input&) override {
+            CHECK(time.alpha == expectedAlpha);
+            ++frames;
+            if (frames >= 3) glfwSetWindowShouldClose(glfwGetCurrentContext(), GLFW_TRUE);
+        }
+        double expectedAlpha = 1;
+        int updates = 0;
+        int frames = 0;
+    } player;
+    pixie::RunConfig config;
+    config.hidden = true;
+    config.vsync = false;
+    config.quitAfterSteps = 2;
+    CHECK(pixie::RunWithDebug(player, config, player) == 0);
+    CHECK(player.updates == 2 && player.frames == 2);
+    player.frames = 0;
+    player.updates = 0;
+    player.expectedAlpha = 0.25;
+    int advances = 0;
+    config.quitAfterSteps.reset();
+    config.quitAfterSeconds = 3;
+    config.advanceFrame = [&](double delta) { CHECK(delta >= 0); ++advances; };
+    config.renderAlpha = [&] { return player.expectedAlpha; };
+    CHECK(pixie::RunWithDebug(player, config, player) == 0);
+    CHECK(player.updates == 0 && player.frames == 3 && advances == 3);
+}
+#endif
 
 TEST(NativePlayerForwardsGlfwLifecycleAndTextEventsInOrder) {
     class EventPlayer final : public pixie::App {

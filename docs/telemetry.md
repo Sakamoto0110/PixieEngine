@@ -54,7 +54,9 @@ The step includes all its children, including deferred work; named-system record
 names in the same phase. This instrumentation does not change system order, fixed time or dirty work.
 It is disabled until the consumer enables the World's collector.
 
-An App may override `GetTelemetry()` to expose a non-owning collector to the native player. Run
+An App may override `GetTelemetry()` to expose a non-owning collector to Debug and DevOps players.
+The Shipping host only samples its own collector. The game retains ownership of World telemetry
+and can use it directly. In development builds, Run
 reacquires it after App callbacks; ProjectApp exposes its current World's collector, returning null
 before session Start and after Stop. This is an
 additive C++ source API: consumers must rebuild. No C API telemetry endpoint or C ABI change is added.
@@ -66,7 +68,7 @@ off. `host.update`, `host.render` and `host.observer` measure App update submiss
 and debug observation/submission respectively. They are CPU durations, not GPU timings or frame
 latency, and exclude buffer swapping/frame limiting. Renderer synchronization is not introduced.
 
-`--telemetry on|off` explicitly overrides host and exposed-app collection. With no override the host
+`--telemetry on|off` overrides host collection in all profiles and exposed-app collection in Debug and DevOps. With no override the host
 collector starts off and the app chooses its own policy. F3+C accepts `-telemetry true|false` to apply
 the same override during a run without changing display, VSync, frame cap or update rate. The current
 override applies to a newly exposed collector as well, including a replacement World. Existing

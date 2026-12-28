@@ -1,5 +1,8 @@
 # C API implementation belongs to the shared engine; game modules contain only game code.
 add_library(pixie_capi_objects OBJECT src/Capi.cpp)
+if(PIXIE_DEVELOPMENT)
+    target_sources(pixie_capi_objects PRIVATE src/WorldCommands.cpp src/ProjectDebug.cpp)
+endif()
 target_include_directories(pixie_capi_objects PUBLIC include)
 target_compile_definitions(pixie_capi_objects PRIVATE GLEW_STATIC PIXIE_CAPI_BUILD PIXIE_CORE_BUILD
     PIXIE_PLATFORM_BUILD PIXIE_RENDER_BUILD PIXIE_APP_BUILD PIXIE_RUNTIME_BUILD)

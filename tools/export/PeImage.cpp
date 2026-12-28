@@ -150,8 +150,11 @@ PeImage InspectPe(const std::filesystem::path& path) {
             image.imports.push_back(forwarder.substr(dot + 1));
         }
     }
+    // A statically linked player can retain private code without exporting it.
+    // Match Pixie's decorated C++ names rather than unrelated game class names.
     for (const std::string_view marker : {"pixie_game_create", "PIXIE_DEVELOPMENT_CHANNEL_V1", "--dev-channel",
-             "--dev-capture-dir", "--dev-hidden", "--quit-after-steps"})
+             "--dev-capture-dir", "--dev-hidden", "--quit-after-steps", "--physics-debug",
+             "RunWithDebug@pixie@@", "ProjectDebug@pixie@@", "world.hello must be the first call"})
         image.developmentMarker = image.developmentMarker ||
             std::search(reader.bytes.begin(), reader.bytes.end(), marker.begin(), marker.end()) != reader.bytes.end();
     return image;

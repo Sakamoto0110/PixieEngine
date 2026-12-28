@@ -133,3 +133,101 @@ TEST(DebugAntialiasingCommandsOverrideAndRestoreTheProjectDefault) {
     CHECK(console.Execute("-aa"));
     CHECK(console.Output().back().find("off (project default)") != std::string::npos);
 }
+
+TEST(DebugConsoleWithoutAProviderOnlyAcceptsHostControls) {
+    DebugConsole console(false, 60);
+    CHECK(!console.Execute("pause"));
+    CHECK(!console.Execute("spawn example"));
+    CHECK(!console.Execute("timescale 2"));
+    CHECK(console.Output().back().find("Unknown command") != std::string::npos);
+    CHECK(console.Execute("-telemetry true"));
+    CHECK(console.CurrentSettings().telemetry == true);
+    CHECK(console.Execute("-telemetry false"));
+    CHECK(console.CurrentSettings().telemetry == false);
+}
+
+#ifdef PIXIE_DEVELOPMENT
+TEST(DebugConsoleExtendsHelpAndForwardsOnlyNonHostCommands) {
+    class Provider final : public pixie::PlayerDebug {
+    public:
+        bool Execute(std::string_view line, std::string& output) override {
+            ++calls;
+            last = line;
+            if (line == "list") {
+                output = std::string(10000, 'x');
+                return true;
+            }
+            if (line == "invalid") {
+                output = "Invalid argument";
+                return false;
+            }
+            output = "Created\r\nId:\t42\nName: \x01\xff\n";
+            return true;
+        }
+        std::string Help() const override { return "  spawn <name>\n  list"; }
+        bool Paused() const override { return false; }
+        double TimeScale() const override { return 1; }
+        int calls = 0;
+        std::string last;
+    } provider;
+    DebugConsole console(false, 60);
+    console.SetPlayerDebug(provider);
+    CHECK(console.Execute("help"));
+    CHECK(console.Output().size() == 9 && console.Output()[7] == "  spawn <name>");
+    CHECK(console.Output().back() == "  list");
+    CHECK(console.Execute("-vsync true"));
+    CHECK(!console.Execute("-vsync invalid"));
+    CHECK(console.Execute("cls"));
+    CHECK(provider.calls == 0);
+    Chord(console);
+    console.Paste("spawn \"test actor\"");
+    console.KeyEvent(Key::Enter, true);
+    CHECK(provider.calls == 1 && provider.last == "spawn \"test actor\"");
+    CHECK(console.Output().size() == 4 && console.Output()[1] == "Created" &&
+          console.Output()[2] == "Id: 42" && console.Output()[3] == "Name: ??");
+    CHECK(!console.Execute("invalid"));
+    CHECK(console.Output().back() == "Invalid argument");
+    CHECK(console.Execute("list"));
+    CHECK(console.Output().size() <= 120 && console.Output().back() == "[output truncated]");
+    CHECK(console.KeyEvent(Key::PageUp, true) && console.OutputOffset() == 5);
+    CHECK(console.Execute("cls") && console.Output().empty() && console.OutputOffset() == 0);
+}
+
+TEST(DebugConsoleRejectsUnsafePastesBeforeAnyPartCanExecute) {
+    class Provider final : public pixie::PlayerDebug {
+    public:
+        bool Execute(std::string_view line, std::string&) override {
+            last = line;
+            return true;
+        }
+        std::string Help() const override { return {}; }
+        bool Paused() const override { return false; }
+        double TimeScale() const override { return 1; }
+        std::string last;
+    } provider;
+    DebugConsole console(false, 60);
+    console.SetPlayerDebug(provider);
+    Chord(console);
+    console.Paste("spawn a");
+    console.KeyEvent(Key::Left, true);
+    const std::string invalid[] = {"b\nc", "b\rc", "b\tc", "b\xc3\xa9", std::string(194, 'b')};
+    for (const auto& text : invalid) {
+        console.Paste(text);
+        CHECK(console.Line() == "spawn a" && console.Cursor() == 6);
+        CHECK(!console.Output().empty() && console.Output().back().starts_with("Paste rejected"));
+        console.KeyEvent(Key::Enter, true);
+        CHECK(provider.last.empty() && console.Line() == "spawn a");
+    }
+    console.Paste(std::string(193, 'b'));
+    console.KeyEvent(Key::Enter, true);
+    CHECK(provider.last == "spawn " + std::string(193, 'b') + "a");
+    provider.last.clear();
+    console.Paste("pause\nresume");
+    console.KeyEvent(Key::KeypadEnter, true);
+    CHECK(provider.last.empty() && console.Line().empty());
+    console.KeyEvent(Key::Down, true);
+    console.Paste("pause");
+    console.KeyEvent(Key::Enter, true);
+    CHECK(provider.last == "pause");
+}
+#endif

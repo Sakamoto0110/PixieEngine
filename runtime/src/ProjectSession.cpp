@@ -78,8 +78,8 @@ bool ProjectSession::OpenProject(const std::filesystem::path& folder) {
     nextImageCheck_ = {};
     destinationPreloads_.clear();
     opened_ = std::move(opened);
-    sceneText_.swap(text);
-    playedFrom_.clear();
+    savedScene_.swap(text);
+    sceneText_.clear();
     retainedEdit_.reset();
     mode_ = SessionMode::Edit;
     models_->FrameOnNextDraw(true);
@@ -100,7 +100,7 @@ bool ProjectSession::Start(FramebufferSize size) {
     }
     const Camera2D previousCamera = camera_;
     camera_.SetViewport(size);
-    if (!Build(true, sceneText_)) {
+    if (!Build(true, sceneText_.empty() ? savedScene_ : sceneText_)) {
         camera_ = previousCamera;
         lighting_.Destroy();
         paths_.Destroy();
@@ -388,7 +388,7 @@ void ProjectSession::Reset() {
         if (ReadDestination(*opened_, ActiveDestinationId(), saved) && Build(false, saved, nullptr, true)) stepper_.Drop();
         return;
     }
-    std::string nextSceneText = sceneText_;
+    std::string nextSceneText = sceneText_.empty() ? savedScene_ : sceneText_;
     if (world_) {
         if (!candidateFactory_ && !(opened_ && opened_->file.HasIndependentDestinations())) project_->Capture(*world_);
         if (opened_) {
@@ -401,7 +401,8 @@ void ProjectSession::Reset() {
         }
     }
     if (!Build(!opened_, nextSceneText)) return;
-    sceneText_.swap(nextSceneText);
+    // A Play reset can rebuild runtime state but cannot replace the retained Edit snapshot.
+    if (mode_ == SessionMode::Edit) sceneText_.swap(nextSceneText);
     stepper_.Drop();
 }
 
@@ -442,10 +443,8 @@ bool ProjectSession::Play() {
         error_ = error.what();
         return false;
     }
-    std::string nextSceneText = nextPlayedFrom;
-    if (!Build(false, nextSceneText)) return false;
-    playedFrom_.swap(nextPlayedFrom);
-    sceneText_.swap(nextSceneText);
+    if (!Build(false, nextPlayedFrom)) return false;
+    sceneText_.swap(nextPlayedFrom);
     mode_ = SessionMode::Play;
     models_->FrameOnNextDraw(false);
     paused_ = false;
@@ -462,10 +461,7 @@ bool ProjectSession::StopPlaying() {
         return true;
     }
     if (retainedEdit_) return RestoreRetainedEdit();
-    std::string nextSceneText = playedFrom_;
-    if (!Build(false, nextSceneText)) return false;
-    sceneText_.swap(nextSceneText);
-    playedFrom_.clear();
+    if (!Build(false, sceneText_)) return false;
     mode_ = SessionMode::Edit;
     models_->ClearPresses();
     audio_.Reset();
@@ -488,7 +484,7 @@ bool ProjectSession::Save() {
     std::string text;
     try {
         RefreshAuthoringPreview();
-        text = mode_ == SessionMode::Play ? playedFrom_ : WriteScene(*world_, types_, &warnings);
+        text = mode_ == SessionMode::Play ? sceneText_ : WriteScene(*world_, types_, &warnings);
     } catch (const std::runtime_error& error) {
         error_ = error.what();
         return false;
@@ -496,11 +492,14 @@ bool ProjectSession::Save() {
     for (const std::string& warning : warnings) {
         LogWarning(std::format("{}: {}", ProjectName(), warning));
     }
-    if (const SceneReport saved = detail::SaveSceneText(text, path); !saved.ok) {
+    if (const SceneReport saved = detail::SaveSceneText(text, path, savedScene_); !saved.ok) {
         error_ = saved.error;
         return false;
     }
+    savedScene_.swap(text);
+    if (mode_ == SessionMode::Edit) sceneText_.clear();
     unsaved_ = false;
+    error_.clear();
     return true;
 }
 
@@ -525,10 +524,11 @@ bool ProjectSession::ConvertStartSceneToV2() {
     std::string converted;
     const auto path = opened_->DestinationPath(ActiveDestinationId(), error_);
     if (path.empty()) return false;
-    const auto report = ConvertSceneFileV1ToV2(*world_, types_, path, &converted);
+    const auto report = detail::ConvertSceneFile(*world_, types_, path, &converted, savedScene_);
     if (!report.ok) { error_ = report.error; return false; }
     // The file is committed: only nonallocating state changes remain.
-    sceneText_.swap(converted);
+    savedScene_.swap(converted);
+    sceneText_.clear();
     unsaved_ = false;
     ++authoredRevision_;
     error_.clear();

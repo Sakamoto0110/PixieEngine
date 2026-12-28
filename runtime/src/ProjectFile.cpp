@@ -1,4 +1,5 @@
 #include "pixie/runtime/ProjectFile.hpp"
+#include "SceneSave.hpp"
 
 #include "pixie/runtime/ComponentTypes.hpp"
 #include "pixie/runtime/Scene.hpp"
@@ -289,7 +290,8 @@ OpenedProject OpenProjectFolder(const std::filesystem::path& folder) {
     return opened;
 }
 
-std::string WriteProjectFile(const std::filesystem::path& path, const ProjectFile& project) {
+static std::string PublishProjectFile(const std::filesystem::path& path, const ProjectFile& project,
+                                      detail::PendingWrite& pending) {
     if (!IsProjectRelativePath(project.startScene)) {
         return std::format("the start scene, \"{}\", is not a path inside the project's folder", project.startScene);
     }
@@ -322,10 +324,14 @@ std::string WriteProjectFile(const std::filesystem::path& path, const ProjectFil
         }
     }
     const std::string text = document.dump(2, ' ', false, Json::error_handler_t::replace) + "\n";
-    if (const SceneReport saved = SaveTextFile(text, path); !saved.ok) {
-        return saved.error;
-    }
-    return {};
+    if (auto result = pending.Write(text); !result.ok) return result.error;
+    return pending.Publish(path).error;
+}
+
+std::string WriteProjectFile(const std::filesystem::path& path, const ProjectFile& project) {
+    detail::PendingWrite pending(path);
+    if (auto result = pending.Reserve(); !result.ok) return result.error;
+    return PublishProjectFile(path, project, pending);
 }
 
 std::string CreateProjectDestination(OpenedProject& project, std::string_view name, DestinationId& id) {
@@ -336,6 +342,9 @@ std::string CreateProjectDestination(OpenedProject& project, std::string_view na
                                      SceneDimension dimension, DestinationId& id) {
     if (!IsProjectDestinationName(name)) return "invalid independent destination name";
     const std::scoped_lock lock(destinationCatalogMutex);
+    // Reserve before rereading the catalog so another process cannot publish in between.
+    detail::PendingWrite catalog(project.path);
+    if (auto result = catalog.Reserve(); !result.ok) return result.error;
     auto updated = OpenProjectFolder(project.folder);
     if (!updated.ok) return updated.error;
     if (updated.path != project.path || updated.file.startScene != project.file.startScene)
@@ -364,7 +373,7 @@ std::string CreateProjectDestination(OpenedProject& project, std::string_view na
     }
     const auto saved = SaveTextFile(text, path);
     if (!saved.ok) return saved.error;
-    if (auto problem = WriteProjectFile(updated.path, updated.file); !problem.empty()) {
+    if (auto problem = PublishProjectFile(updated.path, updated.file, catalog); !problem.empty()) {
         std::filesystem::remove(path, ec);
         if (ec) problem += std::format("; could not remove the unpublished scene: {}", ec.message());
         return problem;
@@ -377,6 +386,9 @@ std::string CreateProjectDestination(OpenedProject& project, std::string_view na
 std::string RenameProjectDestination(OpenedProject& project, DestinationId id, std::string_view name) {
     if (id == kWorldDestination || !IsProjectDestinationName(name)) return "invalid independent destination or name";
     const std::scoped_lock lock(destinationCatalogMutex);
+    // Reserve before rereading the catalog so another process cannot publish in between.
+    detail::PendingWrite catalog(project.path);
+    if (auto result = catalog.Reserve(); !result.ok) return result.error;
     auto updated = OpenProjectFolder(project.folder);
     if (!updated.ok) return updated.error;
     if (updated.path != project.path || updated.file.startScene != project.file.startScene)
@@ -385,7 +397,7 @@ std::string RenameProjectDestination(OpenedProject& project, DestinationId id, s
     const auto found = std::ranges::find(scenes, id, &ProjectDestination::id);
     if (found == scenes.end()) return std::format("unknown destination {:016x}", id);
     found->name = name;
-    if (auto problem = WriteProjectFile(updated.path, updated.file); !problem.empty()) return problem;
+    if (auto problem = PublishProjectFile(updated.path, updated.file, catalog); !problem.empty()) return problem;
     project.file = std::move(updated.file);
     return {};
 }

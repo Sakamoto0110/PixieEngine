@@ -534,11 +534,24 @@ Scene and project saves share a runtime-private destination-version check after 
 serialization. A v2 candidate cannot replace an existing v1 scene: explicit
 `ConvertSceneFileV1ToV2` conversion must first preserve the recoverable backup. An already-v2
 file and a new destination remain writable for v2 output. For a v2 save, an unreadable, malformed or
-unsupported destination envelope is refused before staging. This is an envelope/version
-check without component callbacks, not concurrent-writer protection. The public
-`SaveSceneFile(World, ComponentTypes, path)` retains v2 component admission through
-`WriteScene`; there is no public raw scene-text overload. Generic `SaveTextFile` remains
-a lower-level text operation.
+unsupported destination envelope is refused before writing the staged payload.
+The public `SaveSceneFile(World, ComponentTypes, path)` retains v2 component admission
+through `WriteScene`. Generic `SaveTextFile` remains a lower-level text operation.
+
+Writers reserve `<file>.saving` by exclusive creation. The reservation covers inspection,
+staging and replacement across cooperating processes, including v1 conversion. A failed
+writer removes only its own staging file. If a previous run left one behind, preserve
+it and confirm that no writer is active before moving it aside. A previous version's
+`.converting` file also blocks conversion.
+
+`ProjectSession` keeps the exact bytes read when opening or selecting the Edit destination.
+Only a successful save or conversion advances this reference. Restoring a snapshot,
+resetting, playing or stopping cannot authorize overwriting a newer file. A missing or
+changed file causes a conflict even for a clean save. A refusal leaves the pending
+edits and saved reference available for recovery. Preserve the pending snapshot before
+reopening and reconciling the versions. Retrying with the original file restored works.
+Standalone file helpers have no session revision. Tools that ignore the reservation
+can still race the final comparison and rename. See the [save regressions](../../../tests/runtime/SceneSaveTests.cpp).
 
 Legacy version 1 example (`kSceneFormat` identifies the format; `kSceneVersion` is 3):
 
@@ -761,6 +774,9 @@ file. IDs, names and paths are catalog data. Renaming a destination keeps its ID
 and file. Existing scene payloads retain their v1, v2 or v3 semantics. A legacy
 v2 scope and an authored entity Scene ID each belong to their own domains.
 
+Creation and renaming reserve the project's `.pixie.saving` file before rereading the
+catalog. Concurrent writers must retry after the reservation is released. This also
+keeps an unsuccessful creator from staging a scene under another writer's reservation.
 Explicit destination creation publishes the catalog and a new empty v2 scene
 payload. Legacy project creation and legacy scope editing keep their existing
 formats. In Edit, selecting another destination loads its saved payload after
@@ -1485,7 +1501,10 @@ normal scene sync when current authored data should be reflected. Disabled or
 invalid backend geometry is omitted. Contact normals may be speculative and are
 not character contact/coupling evidence. The copied data is usable without C#.
 ProjectSession controls presentation independently of saved scene data;
-the native generic player accepts `--physics-debug <0..127>`.
+the Debug and DevOps project players accept `--physics-debug <0..127>`.
+In these profiles, `ProjectDebug` borrows a running Play session for
+[local World commands](../../player-debug.md#local-world-commands). It shares the
+native command handlers with DevOps, without opening a transport or saving a scene.
 
 [ColliderEditing2D.hpp](../../../runtime/include/pixie/runtime/ColliderEditing2D.hpp)
 provides native authored handle positions and absolute-pointer resize/rotation,

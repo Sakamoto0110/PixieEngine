@@ -12,7 +12,72 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from snapshot_capture import capture, compare
+from snapshot_capture import capture, compare, exact_check, graphics_identity, reference_check
+
+
+def qualify_comparisons(run, record):
+    tolerance = {"max_channel_difference": 1, "max_differing_pixel_share": 0.15}
+    reference = run / "neutral.png"
+    probe = run / "probe.png"
+    neutral = Image.new("RGBA", (10, 10), (100, 100, 100, 255))
+    neutral.save(reference)
+
+    def measure(image):
+        image.save(probe)
+        return compare(probe, reference, tolerance, run)
+
+    def portable(result):
+        return reference_check(result, tolerance, same_renderer=False, require_reference=False)["passed"]
+
+    # Two disjoint sets of 15 pixels. The approved whole-pixel comparison must still fail.
+    rounded = neutral.copy()
+    rounded.paste((101, 100, 100, 255), (0, 0, 5, 3))
+    rounded.paste((100, 99, 100, 255), (5, 0, 10, 3))
+    result = measure(rounded)
+    assert result["differing_pixel_share"] == 0.30 and not result["passed"]
+    assert result["differing_channel_shares"] == {"R": 0.15, "G": 0.15, "B": 0, "A": 0}
+    assert not reference_check(result, tolerance, True, False)["passed"]
+    assert portable(result)
+    assert not reference_check(measure(neutral), tolerance, False, True)["passed"]
+    record({"case": "reference-and-cross-renderer-are-distinct", "passed": True})
+
+    rounded.putpixel((0, 4), (101, 100, 100, 255))
+    assert not portable(measure(rounded))
+    for pixel in ((102, 100, 100, 255), (100, 100, 100, 254)):
+        changed = neutral.copy()
+        changed.putpixel((0, 0), pixel)
+        assert not portable(measure(changed))
+    biased = Image.new("RGBA", neutral.size, (100, 101, 100, 255))
+    assert not portable(measure(biased))
+    biased.paste((100, 99, 100, 255), (0, 0, 5, 10))
+    assert not portable(measure(biased))
+    assert not portable(measure(neutral.crop((0, 0, 9, 10))))
+    record({"case": "channel-overflow-alpha-bias-and-size-rejected", "passed": True})
+
+    log = "GL_VENDOR: V\nGL_RENDERER: R\nGL_VERSION: 4.5\nCompleted 12 fixed steps; capture alpha: 1\n"
+    for invalid in (log.replace("GL_RENDERER: R", ""), log.replace(": R", ": (null)"),
+                    log + "GL_VERSION: 4.6\n", log.replace("12 fixed", "11 fixed"), log.replace("alpha: 1", "alpha: 0")):
+        try:
+            graphics_identity(invalid, 12)
+        except ValueError:
+            continue
+        raise AssertionError("invalid capture accepted")
+    record({"case": "missing-or-conflicting-stack-and-wrong-frame-rejected", "passed": True})
+
+    receipt = dict(graphics_identity(log, 12), binaries={"player": "same", "engine": "a"})
+    previous = dict(receipt, binaries={"player": "same", "engine": "b"})
+    for field in ("vendor", "renderer", "version"):
+        other = dict(previous, **{field: "different"})
+        assert not exact_check(reference, receipt, reference, other, run, previous_build=True)["passed"]
+    assert not exact_check(reference, receipt, reference, receipt, run, previous_build=True)["passed"]
+    assert not exact_check(reference, receipt, reference, previous, run)["passed"]
+    assert exact_check(reference, receipt, reference, previous, run, previous_build=True)["passed"]
+    changed = neutral.copy()
+    changed.putpixel((3, 2), (100, 100, 99, 255))
+    assert portable(measure(changed))
+    assert not exact_check(reference, receipt, probe, receipt, run)["passed"]
+    assert not exact_check(reference, receipt, probe, previous, run, previous_build=True)["passed"]
+    record({"case": "exact-repeat-and-distinct-previous-build", "passed": True})
 
 
 def main():
@@ -30,6 +95,7 @@ def main():
         records.append(value)
         (run / "results.json").write_text(json.dumps(records, indent=2), encoding="utf-8")
 
+    qualify_comparisons(run, record)
     strict = {"max_channel_difference": 0, "max_differing_pixel_share": 0}
     for sample in ("boids", "flocks", "particles", "sparks"):
         scenario = {"steps": 12, "seed": 42, "size": "320x180"}
@@ -72,6 +138,14 @@ def main():
     assert (first.parent / "diff.png").is_file()
     assert compare(first, first, strict, first.parent)["passed"]
     record({"case": "pixel-mutation-rejected-clean-restored", "passed": True})
+
+    changed.putpixel((0, 0), (red, green, blue, 254 if alpha == 255 else alpha + 1))
+    changed.save(mutation)
+    one_pixel = {"max_channel_difference": 1, "max_differing_pixel_share": 1 / (changed.width * changed.height)}
+    assert compare(mutation, first, one_pixel, first.parent)["passed"]
+    assert not compare(mutation, first, dict(one_pixel, max_differing_pixel_share=0), first.parent)["passed"]
+    assert not compare(mutation, first, dict(one_pixel, max_channel_difference=0), first.parent)["passed"]
+    record({"case": "alpha-only-change-respects-both-limits", "passed": True})
 
     if args.editor:
         images = []

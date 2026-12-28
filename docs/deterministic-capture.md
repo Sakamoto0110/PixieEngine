@@ -68,17 +68,43 @@ size option does not imply an identically sized editor viewport capture.
 ## Candidates and comparisons
 
 Python tooling requires the development dependency pinned in
-`scripts/requirements-snapshots.txt`. `scripts/snapshot_capture.py` captures and
-compares a scenario described by steps, seed, size, renderer, reference and
-tolerance. Tolerance limits both maximum channel difference and the fraction
-of differing pixels. Qualification fixtures may use strict synthetic comparisons
-without establishing an owner-selected tolerance policy.
+`scripts/requirements-snapshots.txt`. `scripts/snapshot_capture.py` uses the
+scenario's steps, seed and size. Each capture must identify the OpenGL vendor,
+renderer and version and report completion of the requested steps at alpha one.
 
 Approved per-sample scenario manifests live under `samples/<sample>/snapshots/`;
-CTest registers only scenarios explicitly marked `approved: true`. Comparison
-output goes under build storage and includes actual/diff images on mismatch.
-Tests do not overwrite references. A renderer mismatch is reported separately
-from the pixel comparison.
+CTest registers only scenarios explicitly marked `approved: true`. Tests never
+overwrite references. Each invocation gets a new directory under
+`snapshots/<config>/<sample>/<scenario>/` in the build tree. Read
+`validation.json` for the checks that ran and their combined result.
+
+1. **Repeatability.** Two runs of the candidate with the same inputs and graphics
+   stack must produce identical RGBA pixels. The executable and adjacent
+   `pixie.dll` hashes must remain stable.
+2. **Reference.** The original comparison in `comparison.json` always counts
+   pixels with any changed channel and applies both limits from the manifest.
+   On the designated renderer this decides the reference check. CI also sets
+   `PIXIE_SNAPSHOT_REQUIRE_REFERENCE_RENDERER=ON` so a wrong renderer fails even
+   with identical pixels. The direct switch is `--require-reference-renderer`.
+3. **Other renderers.** Outside that required mode, a different renderer runs
+   a separate portability check. Alpha must match exactly. RGB differences
+   may be at most one level or the manifest's maximum, whichever is smaller.
+   Each RGB channel independently must stay within the manifest's share limit.
+   Different channels can round at different pixel positions, so their union
+   can exceed that limit. A portability pass does not approve a new reference
+   or change the whole-pixel verdict. Small localized changes within that
+   budget require a same-stack comparison to distinguish them from rounding.
+4. **Previous build (optional).** Set `PIXIE_SNAPSHOT_BASELINE_BIN` to the
+   previous build's bin root at configure time. CTest selects the matching
+   configuration and player name. The CLI takes the executable directly via
+   `--baseline-player`. Use a trusted build and the same sample data. This
+   additional check requires different binaries, the same OpenGL vendor,
+   renderer and version, and identical RGBA pixels. An omitted baseline
+   produces no previous-build verdict.
+
+Inspect the original capture, log and comparison, plus the `repeat/` and
+optional `baseline/` results. A failed pixel comparison writes `diff.png`,
+including when a different renderer passes its separate portability check.
 
 `scripts/update_snapshots.py <sample> [scenario]` generates review candidates
 under `build/snapshot-candidates/`. An optional `--manifest <file>` accepts an

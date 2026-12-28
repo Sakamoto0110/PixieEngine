@@ -20,9 +20,13 @@ option(PIXIE_BUILD_SAMPLES "Build the samples under samples/" ${PROJECT_IS_TOP_L
 # Not PIXIE_BUILD_TESTS: PixieLib owns that name for its own tests.
 option(PIXIE_ENGINE_BUILD_TESTS "Build the tests under tests/ and register them with CTest" ${PROJECT_IS_TOP_LEVEL})
 
-# Every executable and shared library lands in bin/<config>/ at the repository root, away from the
-# generated build tree. Under a game's project, they land where that project says: its own bin/.
-set(PIXIE_OUTPUT_ROOT "${CMAKE_SOURCE_DIR}/bin" CACHE PATH "Root for native runtime and shared-library output")
+# Explicit player profiles isolate their outputs even with a custom -B directory.
+# Keep the source bin/ layout for existing builds and games embedding the engine.
+set(pixie_default_output_root "${CMAKE_SOURCE_DIR}/bin")
+if(PROJECT_IS_TOP_LEVEL AND DEFINED PIXIE_PLAYER_PROFILE)
+    set(pixie_default_output_root "${CMAKE_BINARY_DIR}/bin")
+endif()
+set(PIXIE_OUTPUT_ROOT "${pixie_default_output_root}" CACHE PATH "Root for native runtime and shared-library output")
 if(PROJECT_IS_TOP_LEVEL)
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PIXIE_OUTPUT_ROOT}/$<CONFIG>)
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PIXIE_OUTPUT_ROOT}/$<CONFIG>)
@@ -34,37 +38,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 # Visual Studio: group projects into solution folders.
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
-option(PIXIE_DEVELOPMENT "Build development-only game modules and loading" ON)
-option(PIXIE_DEV_CHANNEL "Build the local development channel" ON)
-if(PIXIE_DEV_CHANNEL AND NOT PIXIE_DEVELOPMENT)
-    message(FATAL_ERROR "PIXIE_DEV_CHANNEL requires PIXIE_DEVELOPMENT; disable both for shipping")
-endif()
-# Fresh source builds retain their selected module/channel behavior. An existing
-# profile is never reinterpreted when those options change in a cached build.
-if(PIXIE_DEV_CHANNEL)
-    set(pixie_default_sdk_profile local-development)
-elseif(PIXIE_DEVELOPMENT)
-    set(pixie_default_sdk_profile authoring)
-else()
-    set(pixie_default_sdk_profile shipping)
-endif()
-set(PIXIE_SDK_PROFILE "${pixie_default_sdk_profile}" CACHE STRING "Explicit native SDK capability profile")
-set_property(CACHE PIXIE_SDK_PROFILE PROPERTY STRINGS authoring shipping local-development)
-if(PIXIE_SDK_PROFILE STREQUAL "authoring")
-    if(NOT PIXIE_DEVELOPMENT OR PIXIE_DEV_CHANNEL)
-        message(FATAL_ERROR "The authoring profile requires PIXIE_DEVELOPMENT=ON and PIXIE_DEV_CHANNEL=OFF")
-    endif()
-elseif(PIXIE_SDK_PROFILE STREQUAL "shipping")
-    if(PIXIE_DEVELOPMENT OR PIXIE_DEV_CHANNEL)
-        message(FATAL_ERROR "The shipping profile requires PIXIE_DEVELOPMENT=OFF and PIXIE_DEV_CHANNEL=OFF")
-    endif()
-elseif(PIXIE_SDK_PROFILE STREQUAL "local-development")
-    if(NOT PIXIE_DEVELOPMENT OR NOT PIXIE_DEV_CHANNEL)
-        message(FATAL_ERROR "The private local-development profile requires PIXIE_DEVELOPMENT=ON and PIXIE_DEV_CHANNEL=ON")
-    endif()
-else()
-    message(FATAL_ERROR "Unknown PIXIE_SDK_PROFILE: ${PIXIE_SDK_PROFILE}")
-endif()
+include(cmake/PixiePlayerProfile.cmake)
 include(cmake/sdk/PixieSdk.cmake)
 pixie_sdk_prepare()
 include(cmake/PixieTargetDefaults.cmake)
