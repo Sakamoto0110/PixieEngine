@@ -360,3 +360,22 @@ None accepted beyond "What PixieEngine is not". The first-cut exclusions in
 history, not a blanket prohibition on the physics and atmosphere directions
 above. Scripting and any later 3D work still require their own direction/scope
 decisions.
+
+<!-- vaw-tracking:1 -->
+
+<!-- vaw:block id="PXE-DOCS-R001" -->
+## Trace an investigation to its outcome
+
+**Work ID:** PXE-DOCS-R001
+
+**Parent:** none
+
+**Status:** completed
+
+**Evidence:** [PXE-DOCS-REPORT-001](docs/HISTORY.md#documentation-adoption)
+
+**Acceptance:** The runtime investigation and completion still resolve to their original files. The D09 anchor and the SDK qualification remain available.
+
+**Child report:** PXE-DOCS-REPORT-001
+
+<!-- vaw:end -->

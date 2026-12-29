@@ -1,0 +1,66 @@
+{
+  "tracking": {
+    "version": 1,
+    "foundation": true,
+    "documents": [
+      {
+        "path": "ROADMAP.md",
+        "kind": "roadmap"
+      },
+      {
+        "path": "TODO.md",
+        "kind": "todo"
+      },
+      {
+        "path": "docs/FINDINGS.md",
+        "kind": "findings"
+      },
+      {
+        "path": "docs/ISSUES.md",
+        "kind": "issues"
+      },
+      {
+        "path": "docs/VALIDATION_REQUIREMENTS.md",
+        "kind": "requirements"
+      },
+      {
+        "path": "docs/VALIDATIONS.md",
+        "kind": "validations"
+      },
+      {
+        "path": "docs/CHANGELOG.md",
+        "kind": "changelog"
+      },
+      {
+        "path": "docs/HISTORY.md",
+        "kind": "history"
+      }
+    ]
+  },
+  "scopeId": "pixieengine",
+  "scopes": [
+    {
+      "path": "../.governance",
+      "optional": true,
+      "id": "void-workplace"
+    },
+    {
+      "path": "../PixieEditor",
+      "optional": true,
+      "id": "pixieeditor"
+    },
+    {
+      "path": "../PixieInspector",
+      "optional": true,
+      "id": "pixieinspector"
+    },
+    {
+      "path": "../PixieLib",
+      "optional": true,
+      "id": "pixielib"
+    }
+  ],
+  "requiredDocuments": [
+    "README.md"
+  ]
+}

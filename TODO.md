@@ -160,3 +160,22 @@ that contract through the SDK.
 Use the [history index](docs/history/README.md) for completed outcomes and the
 [legacy archive](docs/archive/README.md) for earlier records. The
 [evidence index](docs/evidence/README.md) also covers delivered slices of still-open work.
+
+<!-- vaw-tracking:1 -->
+
+<!-- vaw:block id="PXE-DOCS-T001" -->
+## Connect the existing records
+
+**Work ID:** PXE-DOCS-T001
+
+**Parent:** [Trace an investigation to its outcome](ROADMAP.md#trace-an-investigation-to-its-outcome)
+
+**Status:** completed
+
+**Evidence:** [PXE-DOCS-RUN-001](docs/VALIDATIONS.md#documentation-route-check)
+
+**Acceptance:** [Check the documentation routes](docs/VALIDATION_REQUIREMENTS.md#verify-the-documentation-routes) without replacing legacy records.
+
+**Child report:** none
+
+<!-- vaw:end -->

@@ -66,3 +66,16 @@ and the profiles that expose the Dev Channel.
 
 PixieEngine is released under the [MIT License](LICENSE). Vendored dependencies keep their own
 licenses, listed in [`DEPENDENCIES.md`](DEPENDENCIES.md).
+
+## Investigation and validation
+
+Record Engine behavior here when it affects the runtime, player, SDK or export pipeline. A disagreement with a separately released consumer needs a workspace record.
+
+| Question | Start here |
+| --- | --- |
+| What outcome was accepted, and who owns the next step? | [Roadmap](ROADMAP.md) and [accepted work](TODO.md) |
+| Has anyone confirmed this observation? | [Findings](docs/FINDINGS.md) and [confirmed issues](docs/ISSUES.md) |
+| What had to pass, and what actually ran? | [Requirements](docs/VALIDATION_REQUIREMENTS.md) and [attempts](docs/VALIDATIONS.md) |
+| What changed for readers, and why? | [Changelog](docs/CHANGELOG.md) and [technical history](docs/HISTORY.md) |
+
+From the repository root, use docs/tracking.json. Sibling repositories are optional for local reading. Use the workspace checker for cross-project acceptance. Run the VAW documentation checker with the [tracking selection](docs/tracking.json) and -TrackingOnly. Keep older planning entries and their identifiers intact. Each new tracking block carries a stable ID for exact retrieval.
