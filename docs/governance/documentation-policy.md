@@ -41,7 +41,7 @@ it requires no VAW checkout. See the
 
 ## Authority
 
-The [Pixie workspace policy](../../../.governance/workplaces/void-workplace/docs/governance/documentation-policy.md)
+The Pixie workspace policy (`../.governance/workplaces/void-workplace/docs/governance/documentation-policy.md` from the repository root, see the [public decision guide](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/COORDINATION.md#shared-decisions))
 is the adopted parent for shared constraints and coordination. Its applicable rules
 take precedence over local workflow rules; product contracts, implemented behavior,
 build wiring and measured evidence retain the owners below. A consumed peer contract

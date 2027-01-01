@@ -25,8 +25,8 @@ Choose a route by the question you need to answer. The
 owner of each kind of fact; evidence records describe specific executed baselines.
 
 For workspace work, use the [filesystem map](../FILESYSTEM.md) and
-[workspace entry](../../.governance/workplaces/void-workplace/README.md).
-The [flattened catalog](../../.governance/workplaces/void-workplace/docs/catalog/README.md)
+[workspace entry](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/README.md).
+The [public maintainer guide](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/README.md)
 routes across scopes without transferring technical ownership or active work.
 
 ## Build and use

@@ -47,8 +47,12 @@ rules.
 
 ## Build
 
-Requirements: Visual Studio 2026 with the C++ workload. It ships CMake and
-Ninja, which are on `PATH` in its developer prompt. From the repository root:
+Install Python 3 and Visual Studio 2026 with the C++ workload. Visual Studio ships CMake and
+Ninja, which are on `PATH` in its developer prompt. The deterministic capture
+test imports Pillow. To isolate it, create a virtual environment outside the
+repository, activate it before configuring and run `python -m pip install -r scripts/requirements-snapshots.txt`.
+Check `python -c "from PIL import Image"` with the interpreter CMake selected.
+From the repository root:
 
 ```bash
 cmake --preset vs2026
@@ -58,10 +62,12 @@ cmake --build --preset vs2026-release
 
 - The configure step writes `build/PixieEngine.slnx` with the engine, samples,
   and source dependencies. CMake owns its project list. Edit the CMake
-  targets and configure again to add a file or project. The Pixie workspace
-  generator reads the curated project list in `build/PixieEngine.root.slnx`.
-  Run `py -3 update_pixie_workspace.py` from the Pixie workspace root to
-  refresh the shared solution after configuring.
+  targets and configure again to add a file or project. To generate the
+  four-repository solution in a separate clean checkout, follow the
+  [workspace recipe](https://github.com/Sakamoto0110/PixieEngineWorkspace#generate-and-check-the-solution).
+  Run `Bootstrap.ps1` in the workspace root. The pinned member commits,
+  SDK and recipe determine the contents of `Integration/`. Keep source
+  changes on a development branch outside that reference checkout.
 - Executables land in `bin/Debug/` and `bin/Release/`.
 - `-DPIXIE_BUILD_SAMPLES=OFF` builds the engine alone, and
   `-DPIXIE_ENGINE_BUILD_TESTS=OFF` leaves out the tests (PixieLib owns the name
@@ -77,8 +83,8 @@ cmake --build --preset vs2026-release
 - The project's own targets compile with `/W4 /WX`: a warning is an error.
   Third-party code under `external/` compiles with its own settings.
 - On x86-64 they also compile for AVX2 (`/arch:AVX2`; `-mavx2 -mfma -mf16c`
-  elsewhere), with FMA and F16C, so the binaries need a CPU with AVX2 (Intel
-  since 2013, AMD since 2015). `-DPIXIE_AVX2=OFF` builds for an older one. The
+  elsewhere). Use a CPU with AVX2, FMA and F16C. The SDK configuration in
+  `cmake/sdk/PixieSdk.cmake` rejects `-DPIXIE_AVX2=OFF`. The compiler
   setting is in `cmake/PixieTargetDefaults.cmake`, which games built with
   `pixie_game` share.
 
@@ -240,7 +246,7 @@ Check Editor guide links against the Editor's owning checkout.
 - **Build:** Debug and Release build with 0 warnings and 0 errors.
 - **Tests:** `ctest --preset vs2026-debug` and `ctest --preset vs2026-release`
   pass. Tests live under `tests/`, with a minimal harness (`tests/Check.hpp`).
-  The C API tests (`boids-capi`, `flocks-capi`, `particles-capi`,
+  The C API tests (`boids-module`, `flocks-module`, `particles-module`,
   `pixie-scene-capi`, the samples' `<sample>-project`, and `project-code`)
   open a hidden window, so they need a
   desktop session with an OpenGL 4.5 driver. `project-code` builds a project
@@ -280,6 +286,9 @@ requests, and by hand:
   mesa-dist-win, checked by SHA-256), is placed next to the tests for the
   OpenGL 4.5 core context they open; the log shows the renderer they get.
 
+The separate Lumen route is advisory. A green build with software OpenGL
+does not establish hardware performance or interactive acceptance.
+
 PixieEditor runs its Windows build and publish workflow in its own repository.
 It downloads an explicitly selected public SDK artifact and checks its catalog hash.
 
@@ -307,7 +316,7 @@ selected profile and workplace revisions through the launcher instead of treatin
 a revision quoted in this guide as current. Product contracts remain independently owned.
 The Editor's `vaw-local` remote is a local binding identity, not publication.
 
-Use the activated workspace launcher from the project root in PowerShell 7:
+Only in an installed VAW workspace, use the activated workspace launcher from the project root in PowerShell 7:
 
 ```powershell
 & ../.governance/vaw.ps1 -Action resolve-project-binding -Arguments @{ RepositoryPath = (Get-Location).Path }

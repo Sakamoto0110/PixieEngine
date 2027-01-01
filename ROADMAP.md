@@ -22,6 +22,11 @@
 
 **Direction decision date:** 2026-11-05
 
+Shared entries below link to a dated public summary. The installed workspace owns
+the current records in `../.governance/workplaces/void-workplace/`. Use the same
+IDs there for decisions that require shared approval. The public guide explains
+how to proceed with standalone checks and where to record a new decision.
+
 ## Purpose
 
 This document owns what PixieEngine is, what it is not, where it is heading,
@@ -204,37 +209,37 @@ Engine technical contracts and the guardrails below retain their local ownership
 
 ### PIXIE-ROADMAP-053
 
-Current owner: [workspace ROADMAP entry](../.governance/workplaces/void-workplace/ROADMAP.md#pixie-roadmap-053).
+Current owner: workspace ROADMAP. [Public outcome summary](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/COORDINATION.md#pixie-053).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-roadmap-053) is historical context only.
 
 ### PIXIE-ROADMAP-054
 
-Current owner: [workspace ROADMAP entry](../.governance/workplaces/void-workplace/ROADMAP.md#pixie-roadmap-054).
+Current owner: workspace ROADMAP. [Public outcome summary](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/COORDINATION.md#pixie-054).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-roadmap-054) is historical context only.
 
 ### PIXIE-ROADMAP-055
 
-Current owner: [workspace ROADMAP entry](../.governance/workplaces/void-workplace/ROADMAP.md#pixie-roadmap-055).
+Current owner: workspace ROADMAP. [Public outcome summary](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/COORDINATION.md#pixie-055).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-roadmap-055) is historical context only.
 
 ### PIXIE-ROADMAP-056
 
-Current owner: [workspace ROADMAP entry](../.governance/workplaces/void-workplace/ROADMAP.md#pixie-roadmap-056).
+Current owner: workspace ROADMAP. [Public outcome summary](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/COORDINATION.md#pixie-056).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-roadmap-056) is historical context only.
 
 ### PIXIE-ROADMAP-060
 
-Current owner: [workspace ROADMAP entry](../.governance/workplaces/void-workplace/ROADMAP.md#pixie-roadmap-060).
+Current owner: workspace ROADMAP. [Public outcome summary](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/COORDINATION.md#pixie-060).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-roadmap-060) is historical context only.
 
 ### PIXIE-ROADMAP-061
 
-Current owner: [workspace ROADMAP entry](../.governance/workplaces/void-workplace/ROADMAP.md#pixie-roadmap-061).
+Current owner: workspace ROADMAP. [Public outcome summary](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/COORDINATION.md#pixie-061).
 This compatibility location carries no mutable status or acceptance criteria.
 [Pinned pre-transfer reference](docs/workspace-reference.md#pixie-roadmap-061) is historical context only.
 

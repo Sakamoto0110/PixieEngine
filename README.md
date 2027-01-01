@@ -1,7 +1,7 @@
 # PixieEngine
 
 Workspace contributors: start with the [Engine filesystem map](FILESYSTEM.md) for
-local ownership and the [Pixie workspace entry](../.governance/workplaces/void-workplace/README.md)
+local ownership and the [Pixie workspace entry](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/README.md)
 for applicable shared rules and cross-project navigation. These documentation routes
 do not make a workspace or sibling checkout a build/runtime dependency.
 
@@ -16,7 +16,11 @@ for [SDK setup](docs/handbook/setup.md#obtain-the-inputs), public API usage and
 examples. The [Editor walkthrough](https://github.com/Sakamoto0110/PixieEditor/blob/d1760e14549da826fecddec3550244123f9ea715/docs/handbook.md#1-choose-the-sdk-and-create-a-project)
 takes you through save, code build, Play/Stop and export.
 
-For the Windows x64 0.4.0.0 pair, download `PixieEditor-0.4.0.0-windows-x64.zip`
+For a reproducible four-repository build, use the [workspace instructions](https://github.com/Sakamoto0110/PixieEngineWorkspace#install-the-pinned-sdk).
+They identify the exact SDK by catalog hash. The Engine release ZIP with the
+same version has different contents.
+
+For the older Windows x64 0.4.0.0 pair, download `PixieEditor-0.4.0.0-windows-x64.zip`
 from the [Editor release](https://github.com/Sakamoto0110/PixieEditor/releases/tag/v0.4.0.0)
 and `PixieEngine-SDK-0.4.0.0-windows-x64.zip` from the
 [Engine release](https://github.com/Sakamoto0110/PixieEngine/releases/tag/v0.4.0.0).
@@ -38,7 +42,7 @@ supplies primitives and math; the Editor uses
 ## Build a sample
 
 From the repository root in the Visual Studio 2026 developer prompt with the
-C++ workload installed:
+C++ workload, bundled CMake and Python 3 installed:
 
 ```bash
 cmake --preset vs2026
@@ -55,8 +59,9 @@ are indexed under [evidence](docs/evidence/README.md).
 
 - [Guides, native API references and samples](docs/README.md).
 - [Engine architecture and ownership](docs/architecture.md).
-- [Taking over Pixie (PDF, 1 January 2027)](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/e1e1dcefb473893c094a14ccc2e5f72d04ae70ce/Pixie-Maintainer-Handover.pdf)
+- [Taking over Pixie (PDF, 1 January 2027)](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/Pixie-Maintainer-Handover.pdf)
   covers repository access, workspace setup and the maintainer handover checklist.
+- [Maintainer guide](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/docs/maintainer-handover/README.md) with shared decisions, reproducible checks and recovery instructions.
 - [Roadmap](ROADMAP.md): objectives, rationale, acceptance criteria and freezes.
 - [TODO](TODO.md) and [task breakdowns](TASKLIST.md): active work and dependencies.
 - [Dependencies](DEPENDENCIES.md): versions, ownership and candidates.
