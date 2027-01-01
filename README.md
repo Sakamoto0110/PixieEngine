@@ -55,6 +55,8 @@ are indexed under [evidence](docs/evidence/README.md).
 
 - [Guides, native API references and samples](docs/README.md).
 - [Engine architecture and ownership](docs/architecture.md).
+- [Taking over Pixie (PDF, 1 January 2027)](https://github.com/Sakamoto0110/PixieEngineWorkspace/blob/e1e1dcefb473893c094a14ccc2e5f72d04ae70ce/Pixie-Maintainer-Handover.pdf)
+  covers repository access, workspace setup and the maintainer handover checklist.
 - [Roadmap](ROADMAP.md): objectives, rationale, acceptance criteria and freezes.
 - [TODO](TODO.md) and [task breakdowns](TASKLIST.md): active work and dependencies.
 - [Dependencies](DEPENDENCIES.md): versions, ownership and candidates.
