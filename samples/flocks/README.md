@@ -53,7 +53,7 @@ built by `pixie_game` ([runtime reference](../../docs/modules/runtime/REFERENCE.
   it finds its entities in the scene, generates the rest, handles the pointer and the keys before
   each step, and describes the game's components for tools. `pixie::CreateProject` returns it.
 - `flocks`: the player, the engine's, which opens this folder and plays its scene.
-- `flocks-capi`: the same game as a shared library with the
+- `flocks-module`: the same game as a shared library with the
   [C API](../../docs/modules/capi/README.md), for hosts such as the editor.
 
 ## Build and run

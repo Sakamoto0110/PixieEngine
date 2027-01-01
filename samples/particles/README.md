@@ -69,7 +69,7 @@ built by `pixie_game` ([runtime reference](../../docs/modules/runtime/REFERENCE.
 - `fonts/`: Inter Regular and its license (SIL Open Font License 1.1), copied from the shared
   resources with `vdr cp inter-regular`; the engine's text tests read it too.
 - `particles`: the player, the engine's, which opens this folder and plays its scene.
-- `particles-capi`: the same game as a shared library with the
+- `particles-module`: the same game as a shared library with the
   [C API](../../docs/modules/capi/README.md), for hosts such as the editor.
 
 ## Build and run

@@ -219,8 +219,8 @@ converts eight half floats per instruction, which the size's `ToHalf` and
 on the owner's decision of 2026-10-26, every engine target and every game built
 with `pixie_game` compiles with `/arch:AVX2` (`-mavx2 -mfma -mf16c` outside MSVC)
 through `cmake/PixieTargetDefaults.cmake`, so AVX2, FMA and F16C intrinsics and the
-auto-vectorizer's 256-bit code are available in particle loops; `-DPIXIE_AVX2=OFF`
-exists only to build for a CPU without AVX2. No loop uses intrinsics yet.
+auto-vectorizer's 256-bit code are available in particle loops. The current SDK requires all three CPU features and
+rejects `-DPIXIE_AVX2=OFF`. No loop uses intrinsics yet.
 
 Costs to weigh: the affector API (from `std::span<Particle>` to a view of
 streams, for both runtime affectors and any game's), swap-removal touching every
